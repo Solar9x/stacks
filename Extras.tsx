@@ -1,0 +1,577 @@
+'use no memo'; // Damit sich der Dark Mode sofort überall ändert
+import { useEffect, useRef, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import { Alert, Animated as RN, Dimensions, Easing as RNEase, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text as RNText, View } from 'react-native';
+import Animated, { Easing, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { C, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
+import { today } from '../lib/store';
+import { SpringPressable } from './Spring';
+
+export const THEMES: Record<string, string> = { wald: '#0F5B43', nacht: '#1B2A4A', sunset: '#B5461B', neon: '#0A7D65', cyber: '#3A1C71', ocean: '#0B4F8A' };
+const THEME_ICON: Record<string, string> = { nacht: 'moon', sunset: 'sunny', neon: 'sparkles', cyber: 'hardware-chip', ocean: 'water' };
+const ICON_BADGES: Record<string, [string, string]> = { bolt: ['flash', '#F2B01E'], flame: ['flame', '#F26B3A'], trophy: ['trophy', '#D4A017'], diamond: ['diamond', '#3B9AE1'] };
+
+// Runde Schrift (Nunito) für die ganze App
+export function Text({ style, ...p }: any) {
+const w = String(StyleSheet.flatten(style)?.fontWeight ?? '600');
+const f = w === '900' ? 'Nunito_900Black' : w === '800' || w === '700' ? 'Nunito_800ExtraBold' : 'Nunito_600SemiBold';
+return <RNText {...p} style={[{ fontFamily: f }, style, { fontWeight: 'normal' }]} />;
+}
+
+// Animierte Flamme für die Streak
+export function Flame({ n, coins }: { n: number; coins: number }) {
+const s = useSharedValue(1);
+useEffect(() => { s.value = withRepeat(withSequence(withTiming(1.25, { duration: 520 }), withTiming(0.95, { duration: 520 })), -1, true); }, []);
+const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }, { rotate: `${(s.value - 1) * 24}deg` }] }));
+return (
+<View style={{ flexDirection: 'row', gap: 8 }}>
+<View style={x.chip}><Animated.View style={a}><Ionicons name="flame" size={20} color="#FF7A1A" /></Animated.View><Text style={x.chipT}>{n}</Text></View>
+<View style={x.chip}><Ionicons name="cash" size={18} color="#1F9D6B" /><Text style={x.chipT}>{coins}</Text></View>
+</View>
+);
+}
+
+// ---------- Eigene Avatare und Badges (selbst gezeichnet, keine Emojis) ----------
+const LEGACY: Record<string, string> = { '\u{1F98A}': 'fox', '\u{1F43C}': 'panda', '\u{1F981}': 'lion', '\u{1F680}': 'rocket', '\u{1F60E}': 'robot', '\u2B50': 'star', '\u{1F451}': 'crown' }; // nur zum Umwandeln alter Speicherstände
+export const norm = (v: string) => LEGACY[v] || v;
+export const AVATARS = ['fox', 'panda', 'lion', 'bear', 'cat', 'frog', 'robot', 'rocket'];
+const INK = '#2B2320';
+const FACES: Record<string, any> = {
+fox: { bg: '#FFE2C2', head: '#F28C28', ear: '#F28C28', inner: '#3A2A22', muzzle: '#FFF4E6', pointy: true },
+panda: { bg: '#DDF0E6', head: '#FFFFFF', ear: '#262626', inner: '#262626', muzzle: '#FFFFFF', patch: '#262626', eye: '#FFFFFF' },
+lion: { bg: '#FFE9A8', head: '#F4B942', ear: '#F4B942', inner: '#C9762E', muzzle: '#FFE3B0', mane: '#C9762E' },
+bear: { bg: '#E8DCCB', head: '#9A6B4B', ear: '#9A6B4B', inner: '#E9D3B8', muzzle: '#E9D3B8' },
+cat: { bg: '#D9ECFF', head: '#9AA5B1', ear: '#9AA5B1', inner: '#F5B5C0', muzzle: '#FFFFFF', pointy: true },
+};
+function Face({ bg, head, ear, inner, muzzle, pointy, patch, mane, eye }: any) {
+return (
+<>
+<Circle cx="50" cy="50" r="50" fill={bg} />
+{mane && <Circle cx="50" cy="56" r="41" fill={mane} />}
+{pointy ? (
+<>
+<Polygon points="18,50 24,14 47,32" fill={ear} /><Polygon points="82,50 76,14 53,32" fill={ear} />
+<Polygon points="26,40 28,24 38,32" fill={inner} /><Polygon points="74,40 72,24 62,32" fill={inner} />
+</>
+) : (
+<>
+<Circle cx="27" cy="31" r="13" fill={ear} /><Circle cx="73" cy="31" r="13" fill={ear} />
+<Circle cx="27" cy="31" r="6" fill={inner} /><Circle cx="73" cy="31" r="6" fill={inner} />
+</>
+)}
+<Circle cx="50" cy="58" r="31" fill={head} />
+{patch && <><Ellipse cx="37" cy="53" rx="8" ry="10" fill={patch} /><Ellipse cx="63" cy="53" rx="8" ry="10" fill={patch} /></>}
+<Ellipse cx="50" cy="69" rx="16" ry="12" fill={muzzle} />
+<Circle cx="37" cy="54" r="4.4" fill={eye || INK} /><Circle cx="63" cy="54" r="4.4" fill={eye || INK} />
+<Ellipse cx="50" cy="65" rx="5.5" ry="3.8" fill={INK} />
+<Path d="M44 72 Q50 77 56 72" stroke={INK} strokeWidth="2.2" strokeLinecap="round" fill="none" />
+</>
+);
+}
+export function Avatar({ id, size = 40 }: { id: string; size?: number }) {
+const a = norm(id);
+return (
+<View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
+<Svg width={size} height={size} viewBox="0 0 100 100">
+{FACES[a] ? <Face {...FACES[a]} /> : a === 'frog' ? (
+<>
+<Circle cx="50" cy="50" r="50" fill="#E1F5C8" />
+<Ellipse cx="50" cy="62" rx="35" ry="28" fill="#5FBF4C" />
+<Circle cx="33" cy="38" r="13" fill="#5FBF4C" /><Circle cx="67" cy="38" r="13" fill="#5FBF4C" />
+<Circle cx="33" cy="38" r="8.5" fill="#fff" /><Circle cx="67" cy="38" r="8.5" fill="#fff" />
+<Circle cx="34" cy="39" r="4.2" fill={INK} /><Circle cx="66" cy="39" r="4.2" fill={INK} />
+<Ellipse cx="24" cy="64" rx="6" ry="4" fill="#F5A3A3" /><Ellipse cx="76" cy="64" rx="6" ry="4" fill="#F5A3A3" />
+<Path d="M30 66 Q50 84 70 66" stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+</>
+) : a === 'rocket' ? (
+<>
+<Circle cx="50" cy="50" r="50" fill="#1B2A4A" />
+<Circle cx="18" cy="24" r="2" fill="#fff" /><Circle cx="82" cy="40" r="1.6" fill="#fff" /><Circle cx="26" cy="78" r="1.6" fill="#fff" />
+<Polygon points="37,56 22,78 38,70" fill="#EF5A45" /><Polygon points="63,56 78,78 62,70" fill="#EF5A45" />
+<Path d="M44 72 Q50 96 56 72 Z" fill="#FFC94A" />
+<Path d="M50 12 C67 27 69 52 62 72 L38 72 C31 52 33 27 50 12 Z" fill="#fff" />
+<Path d="M50 12 C58 18 62 24 64 30 L36 30 C38 24 42 18 50 12 Z" fill="#EF5A45" />
+<Circle cx="50" cy="46" r="8" fill="#3B9AE1" stroke="#10201A" strokeWidth="2.5" />
+</>
+) : (
+<>
+<Circle cx="50" cy="50" r="50" fill="#DDE7F0" />
+<Rect x="46" y="14" width="8" height="16" fill="#8FA3B5" /><Circle cx="50" cy="13" r="6" fill="#EF5A45" />
+<Rect x="14" y="46" width="9" height="18" rx="4.5" fill="#6F8294" /><Rect x="77" y="46" width="9" height="18" rx="4.5" fill="#6F8294" />
+<Rect x="22" y="30" width="56" height="50" rx="15" fill="#8FA3B5" />
+<Rect x="30" y="44" width="15" height="15" rx="5" fill="#D7F26B" /><Rect x="55" y="44" width="15" height="15" rx="5" fill="#D7F26B" />
+<Rect x="36" y="67" width="28" height="6" rx="3" fill="#10201A" />
+</>
+)}
+</Svg>
+</View>
+);
+}
+export function Badge({ id, size = 28 }: { id: string; size?: number }) {
+const b = norm(id);
+if (ICON_BADGES[b]) return <Ionicons name={ICON_BADGES[b][0] as any} size={size} color={ICON_BADGES[b][1]} />;
+return (
+<Svg width={size} height={size} viewBox="0 0 100 100">
+{b === 'crown' ? (
+<>
+<Path d="M12 76 L8 30 L32 50 L50 18 L68 50 L92 30 L88 76 Z" fill="#FFC94A" stroke="#E8A21A" strokeWidth="5" strokeLinejoin="round" />
+<Rect x="12" y="78" width="76" height="11" rx="4" fill="#E8A21A" />
+<Circle cx="50" cy="62" r="6.5" fill="#EF5A45" /><Circle cx="28" cy="64" r="4.5" fill="#1F9D6B" /><Circle cx="72" cy="64" r="4.5" fill="#3B9AE1" />
+</>
+) : (
+<Polygon points="50,8 61,38 93,38 67,57 77,90 50,70 23,90 33,57 7,38 39,38" fill="#FFC94A" stroke="#E8A21A" strokeWidth="5" strokeLinejoin="round" />
+)}
+</Svg>
+);
+}
+
+// Firmen-Logos (aus dem Internet, mit Buchstaben als Notlösung)
+// Echte Firmen-Logos aus dem Netz. Klappt das nicht, zeigt die Kachel ein passendes Symbol statt eines Buchstabens.
+const LOGOS: Record<string, string> = { Nintendo: 'nintendo.com', Adidas: 'adidas.com', Spotify: 'spotify.com', Apple: 'apple.com' };
+const LOGO_ICON: Record<string, string> = { Nintendo: 'game-controller', Adidas: 'shirt', Spotify: 'musical-notes', 'Coca-Cola': 'water', Apple: 'logo-apple', 'Welt-ETF': 'earth' };
+export function Logo({ x: s }: any) {
+const [bad, setBad] = useState(false);
+// Coca-Cola: rote Kachel mit Schriftzug und weißer Welle, selbst gezeichnet (läuft ohne Internet)
+if (s.n === 'Coca-Cola') return (
+<View style={[x.logo, { backgroundColor: '#F40009', overflow: 'hidden' }]}>
+<Svg width="100%" height="100%" viewBox="0 0 44 44">
+<SvgText x="22" y="19" fontSize="8.6" fontStyle="italic" fontWeight="900" fill="#fff" textAnchor="middle">Coca-Cola</SvgText>
+<Path d="M4 27 C12 20 19 33 26 28 C32 24 38 24 40 26 L40 34 C38 31 32 31 26 36 C19 41 12 28 4 35 Z" fill="#fff" />
+</Svg>
+</View>
+);
+const dom = LOGOS[s.n];
+if (!dom || bad) return <View style={[x.logo, { backgroundColor: s.c }]}><Ionicons name={(LOGO_ICON[s.n] || 'business') as any} size={24} color="#fff" /></View>;
+return (
+<View style={[x.logo, { backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.line }]}>
+<Image source={{ uri: 'https://www.google.com/s2/favicons?domain=' + dom + '&sz=128' }} onError={() => setBad(true)} style={{ width: 30, height: 30 }} resizeMode="contain" />
+</View>
+);
+}
+
+// ---------- Shop ----------
+const ITEMS = [
+{ id: 'freeze', k: 'freeze', e: 'freeze', n: 'Streak-Freeze', d: 'Rettet deine Serie 1 Tag', c: 50 },
+{ id: 'robot', k: 'avatar', e: 'robot', n: 'Robo', d: 'Avatar', c: 0 }, { id: 'bear', k: 'avatar', e: 'bear', n: 'Bär', d: 'Avatar', c: 40 },
+{ id: 'cat', k: 'avatar', e: 'cat', n: 'Katze', d: 'Avatar', c: 40 }, { id: 'frog', k: 'avatar', e: 'frog', n: 'Frosch', d: 'Avatar', c: 50 },
+{ id: 'fox', k: 'avatar', e: 'fox', n: 'Fuchs', d: 'Avatar', c: 30 }, { id: 'panda', k: 'avatar', e: 'panda', n: 'Panda', d: 'Avatar', c: 30 },
+{ id: 'lion', k: 'avatar', e: 'lion', n: 'Löwe', d: 'Avatar', c: 40 }, { id: 'rocket', k: 'avatar', e: 'rocket', n: 'Rakete', d: 'Avatar', c: 60 },
+{ id: 'nacht', k: 'theme', e: 'nacht', n: 'Nacht', d: 'Theme', c: 60 }, { id: 'sunset', k: 'theme', e: 'sunset', n: 'Sunset', d: 'Theme', c: 60 },
+{ id: 'neon', k: 'theme', e: 'neon', n: 'Neon Mint', d: 'Theme', c: 70 }, { id: 'cyber', k: 'theme', e: 'cyber', n: 'Cyberpunk', d: 'Theme', c: 90 },
+{ id: 'ocean', k: 'theme', e: 'ocean', n: 'Ocean Blue', d: 'Theme', c: 70 },
+{ id: 'star', k: 'badge', e: 'star', n: 'Star', d: 'Profil-Badge', c: 40 }, { id: 'bolt', k: 'badge', e: 'bolt', n: 'Blitz', d: 'Profil-Badge', c: 50 },
+{ id: 'flame', k: 'badge', e: 'flame', n: 'Flamme', d: 'Profil-Badge', c: 60 }, { id: 'trophy', k: 'badge', e: 'trophy', n: 'Pokal', d: 'Profil-Badge', c: 80 },
+{ id: 'crown', k: 'badge', e: 'crown', n: 'Krone', d: 'Profil-Badge', c: 100 }, { id: 'diamond', k: 'badge', e: 'diamond', n: 'Diamant', d: 'Profil-Badge', c: 120 },
+];
+function Shop({ P, upd }: any) {
+const [cat, setCat] = useState('all'); // Filter: all, avatar, theme, badge
+const val = (it: any) => (it.k === 'theme' ? it.id : it.e);
+const tap = (it: any) => {
+const has = P.owned.includes(it.id);
+if (it.k !== 'freeze' && has) { upd({ [it.k]: val(it) }); return; }
+if (P.coins < it.c) { sound('bad'); return; }
+sound('coin');
+upd(it.k === 'freeze' ? { coins: P.coins - it.c, freezes: P.freezes + 1 } : { coins: P.coins - it.c, owned: [...P.owned, it.id], [it.k]: val(it) });
+};
+return (
+<View>
+<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Text style={x.p}>{P.coins} Münzen · {P.freezes} Freeze · Du:</Text><Avatar id={P.avatar} size={28} />{P.badge ? <Badge id={P.badge} size={24} /> : null}</View>
+<View style={x.tabs}>
+{[['all', 'Alle'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Badges']].map(([k, t]) => (
+<SpringPressable key={k} onPress={() => setCat(k)} style={[x.tab, cat === k && x.tabOn]}><Text style={[x.tabT, cat === k && { color: '#fff' }]}>{t}</Text></SpringPressable>
+))}
+</View>
+{[['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => (
+<View key={k}>
+{cat === 'all' && <Text style={x.shHead}>{t.toUpperCase()}</Text>}
+{ITEMS.filter((it) => it.k === k).map((it) => {
+const has = P.owned.includes(it.id), on = norm(P[it.k]) === val(it);
+return (
+<View key={it.id} style={x.row}>
+{it.k === 'freeze' ? <Ionicons name="snow" size={30} color="#3B9AE1" /> : it.k === 'theme' ? <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: THEMES[it.id], alignItems: 'center', justifyContent: 'center' }}><Ionicons name={THEME_ICON[it.id] as any} size={24} color="#fff" /></View> : (it.k === 'badge' ? <Badge id={it.e} size={40} /> : <Avatar id={it.e} size={44} />)}
+<View style={{ flex: 1 }}><Text style={x.rn}>{it.n}</Text><Text style={x.rd}>{it.d}</Text></View>
+<SpringPressable onPress={() => tap(it)} haptic={false} style={[x.buy, it.k !== 'freeze' && has && { backgroundColor: on ? C.mint : C.tile2 }]}>
+<Text style={[x.buyT, it.k !== 'freeze' && has && !on && { color: C.ink }]}>{it.k !== 'freeze' && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
+</SpringPressable>
+</View>
+);
+})}
+</View>
+))}
+</View>
+);
+}
+
+export const QC: [string, string][] = [['#2F80ED', '#1F5FBF'], ['#EF5A45', '#C23F2E'], ['#E8A100', '#B87F00'], ['#6F7A72', '#4F5A54']];
+
+export function XPBar({ value, max = 100, dark }: { value: number; max?: number; dark?: boolean }) {
+const p = useSharedValue(0);
+useEffect(() => { p.value = withTiming(Math.max(0, Math.min(1, value / max)), { duration: 900, easing: Easing.out(Easing.cubic) }); }, [value, max]);
+const fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
+return (
+<View style={{ height: 12, borderRadius: 9, overflow: 'hidden', marginBottom: 6, backgroundColor: dark ? 'rgba(255,255,255,0.18)' : C.line }}>
+<Animated.View style={[{ height: '100%', borderRadius: 9, backgroundColor: dark ? C.lime : C.green }, fill]} />
+</View>
+);
+}
+
+// Bunter 3D-Antwortknopf (Quiz, Boss-Fight, Einstiegstest)
+export function Choice({ letter, text, color, edge, state, onPress, disabled }: any) {
+const p = useSharedValue(0);
+const a = useAnimatedStyle(() => ({ transform: [{ translateY: p.value * 4 }, { scale: 1 - p.value * 0.015 }], borderBottomWidth: 6 - p.value * 4, marginBottom: p.value * 4 }));
+const bg = state === 'ok' ? '#1F9D6B' : state === 'bad' ? '#B3261E' : color;
+const ed = state === 'ok' ? '#157A52' : state === 'bad' ? '#7A1913' : edge;
+return (
+<Pressable disabled={disabled} onPressIn={() => { p.value = withTiming(1, { duration: 70 }); }} onPressOut={() => { p.value = withSpring(0, { damping: 12, stiffness: 300 }); }} onPress={onPress}>
+<Animated.View style={[x.choice, { backgroundColor: bg, borderBottomColor: ed, opacity: state === 'dim' ? 0.4 : 1 }, a]}>
+<View style={x.cl}><Text style={x.clT}>{letter}</Text></View>
+<Text style={x.ct}>{text}</Text>
+{state === 'ok' && <Ionicons name="checkmark-circle" size={26} color="#fff" />}
+{state === 'bad' && <Ionicons name="close-circle" size={26} color="#fff" />}
+</Animated.View>
+</Pressable>
+);
+}
+
+// ---------- Ränge und Wochen-Liga ----------
+const RANKS = [
+{ n: 'Holz', c: '#9A6B3F', ic: 'trophy', at: 0 }, { n: 'Bronze', c: '#CD7F32', ic: 'medal', at: 100 }, { n: 'Silber', c: '#9AA5B1', ic: 'medal', at: 250 },
+{ n: 'Gold', c: '#F2B01E', ic: 'trophy', at: 500 }, { n: 'Platin', c: '#4CC3D1', ic: 'ribbon', at: 900 }, { n: 'Diamant', c: '#4FA3F7', ic: 'diamond', at: 1500 }, { n: 'Meister', c: '#EF5A45', ic: 'crown', at: 2500 },
+];
+const rankOf = (P: any) => {
+const pts = P.xp + (P.quizzes || 0) * 10 + P.owned.length * 10 + P.streak * 5;
+let i = 0; RANKS.forEach((r, k) => { if (pts >= r.at) i = k; });
+return { pts, i };
+};
+function RankIcon({ i, size, dim }: any) {
+const r = RANKS[i];
+return <View style={{ opacity: dim ? 0.3 : 1 }}>{r.ic === 'crown' ? <Badge id="crown" size={size} /> : <Ionicons name={r.ic as any} size={size} color={r.c} />}</View>;
+}
+const BOTS = ['Mia', 'Noah', 'Lina', 'Ben', 'Emma', 'Leo', 'Zoe', 'Finn', 'Ida'];
+function League({ P }: any) {
+const { pts, i } = rankOf(P), r = RANKS[i], nx = RANKS[i + 1];
+const rows = [...BOTS.map((n, k) => ({ n, x: ((k * 47 + P.weekId * 31) % 11) * 18 + 20, me: false, av: AVATARS[k % AVATARS.length] })), { n: 'Du', av: P.avatar, x: P.weekXp, me: true }].sort((a, b) => b.x - a.x);
+const L = rows.length;
+return (
+<View>
+<View style={[x.rankCard, { borderColor: r.c }]}>
+<View style={[x.rankCircle, { backgroundColor: r.c + '26' }]}><RankIcon i={i} size={64} /></View>
+<Text style={x.rankN}>{r.n}</Text>
+<Text style={x.p}>{pts} Punkte</Text>
+<View style={{ alignSelf: 'stretch' }}><XPBar value={nx ? pts - r.at : 1} max={nx ? nx.at - r.at : 1} /></View>
+<Text style={x.rd}>{nx ? 'Noch ' + (nx.at - pts) + ' Punkte bis ' + nx.n : 'Höchster Rang erreicht!'}</Text>
+</View>
+<Text style={x.sec}>Dein Weg</Text>
+<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
+{RANKS.map((q, k) => (
+<View key={q.n} style={[x.step, k === i && { borderColor: q.c, borderWidth: 2.5 }]}>
+<RankIcon i={k} size={32} dim={k > i} />
+<Text style={x.stepT}>{q.n}</Text>
+{k > i ? <Ionicons name="lock-closed" size={12} color={C.mute} /> : <Ionicons name="checkmark-circle" size={14} color={C.mint} />}
+</View>
+))}
+</ScrollView>
+<Text style={[x.rd, { marginTop: 8 }]}>Punkte = XP + 10 pro Quiz ({P.quizzes || 0}) + 10 pro Item ({P.owned.length}) + 5 pro Streak-Tag ({P.streak})</Text>
+<Text style={x.sec}>Wochen-Liga</Text>
+{rows.map((q, k) => (
+<View key={q.n}>
+{(k === 0 || k === L - 3) && (
+<View style={x.zone}>
+<Ionicons name={k === 0 ? 'arrow-up-circle' : 'arrow-down-circle'} size={18} color={k === 0 ? C.mint : C.coral} />
+<Text style={[x.zoneT, { color: k === 0 ? C.mint : C.coral }]}>{k === 0 ? 'Aufstiegszone (Top 3)' : 'Abstiegszone (letzte 3)'}</Text>
+</View>
+)}
+<View style={[x.row, k < 3 && { backgroundColor: C.okBg }, k >= L - 3 && { backgroundColor: C.badBg }, q.me && { borderColor: C.green, borderWidth: 2 }]}>
+<Text style={x.rank}>{k + 1}</Text><Avatar id={q.av} size={40} /><Text style={[x.rn, { flex: 1 }]}>{q.n}</Text><Text style={x.rn}>{q.x} XP</Text>
+</View>
+</View>
+))}
+</View>
+);
+}
+
+// ---------- Daily Stories ----------
+const SL = [
+['cash', 'Inflation', 'Alles wird mit der Zeit teurer. Deine 10 € kaufen nächstes Jahr weniger. Darum lässt man Geld nicht nur rumliegen.'],
+['leaf', 'Zinseszins', 'Dein Geld verdient Geld. Und das Geld vom Geld verdient auch Geld. Je früher du startest, desto krasser.'],
+['basket', 'Streuung', 'Pack nie alles auf eine Karte. Verteile dein Geld auf mehrere Firmen, dann haut ein Flop nicht alles raus.'],
+['game-controller', 'Aktien', 'Mit einer Aktie gehört dir ein Mini-Stück einer Firma. Läuft sie gut, wird dein Stück mehr wert.'],
+['hourglass', 'Geduld', 'Börse ist kein Zocken. Wer langfristig denkt, schlägt die meisten Hypes.'],
+['search', 'Erst checken', 'Verstehe ich die Firma? Wenn nicht, lass die Finger weg. Kein Tipp von Fremden ist ein Plan.'],
+];
+const SH = Math.min(600, Dimensions.get('window').height - 260); // Höhe der Story-Karte
+const SW = Dimensions.get('window').width;
+const GR: [string, string][] = [['#6D3FD6', '#2F80ED'], ['#F2994A', '#EF5A45'], ['#1F9D6B', '#0F5B43']];
+const SQ = [
+{ q: 'Was passiert mit Geld, das nur rumliegt?', o: ['Es verliert langsam an Kaufkraft', 'Es wird von allein mehr', 'Es bleibt immer gleich viel wert'], a: 0, why: 'Alles wird teurer, darum kaufst du später weniger davon.' },
+{ q: 'Was ist ein kluger erster Schritt bei einer neuen Aktie?', o: ['Dem Tipp eines Fremden folgen', 'Erst checken, ob ich die Firma verstehe', 'Sofort alles Geld investieren'], a: 1, why: 'Wer die Firma versteht, entscheidet besser.' },
+];
+
+// Farbverlauf als Hintergrund (ohne Zusatzpaket, mit react-native-svg)
+function Grad({ a, b }: { a: string; b: string }) {
+const id = 'g' + a.slice(1) + b.slice(1);
+return (
+<Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
+<Defs><LinearGradient id={id} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs>
+<Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+</Svg>
+);
+}
+// Schwebendes, leicht wackelndes Symbol
+function Float({ children }: any) {
+const v = useRef(new RN.Value(0)).current;
+useEffect(() => {
+const loop = RN.loop(RN.sequence([
+RN.timing(v, { toValue: 1, duration: 1300, easing: RNEase.inOut(RNEase.sin), useNativeDriver: true }),
+RN.timing(v, { toValue: 0, duration: 1300, easing: RNEase.inOut(RNEase.sin), useNativeDriver: true }),
+]));
+loop.start();
+return () => loop.stop();
+}, []);
+return <RN.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-3deg', '3deg'] }) }] }}>{children}</RN.View>;
+}
+// Ein Segment des Story-Balkens: füllt und leert sich sanft
+function Seg({ st, auto }: { st: number; auto: boolean }) {
+const v = useRef(new RN.Value(0)).current;
+useEffect(() => {
+const t = (to: number, ms: number, easing: any = RNEase.out(RNEase.cubic)) => RN.timing(v, { toValue: to, duration: ms, easing, useNativeDriver: false });
+if (st === 2) t(1, 320).start();
+else if (st === 1 && auto) RN.sequence([t(0, 220), t(1, 5780, RNEase.linear)]).start();
+else if (st === 1) t(1, 450).start();
+else t(0, 260).start();
+return () => v.stopAnimation();
+}, [st]);
+return <View style={x.seg2}><RN.View style={[x.segF2, { width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} /></View>;
+}
+function Stories({ P, upd, reward }: any) {
+const day = today() % 2, set = SL.slice(day * 3, day * 3 + 3), q = SQ[day];
+const [i, setI] = useState(0); // 0-2 Story-Karten, 3 Mini-Frage, 4 fertig
+const [pick, setPick] = useState<number | null>(null);
+const [earned, setEarned] = useState(false);
+const drag = useRef(new RN.Value(0)).current; // Verschiebung der Karte (folgt dem Finger)
+const fade = useRef(new RN.Value(1)).current; // Durchsichtigkeit der Karte
+const busy = useRef(false);
+const live = useRef<any>({});
+
+// Kartenwechsel: alte Karte gleitet raus und verblasst, neue gleitet von der Gegenseite rein
+const nav = (n: number) => {
+if (busy.current || i > 3 || n < 0 || n > 3 || n === i) return false;
+busy.current = true;
+const dir = n > i ? 1 : -1; // 1 = weiter (Karte geht nach links raus), -1 = zurück (nach rechts raus)
+RN.parallel([
+RN.timing(drag, { toValue: -dir * SW * 0.5, duration: 180, easing: RNEase.in(RNEase.cubic), useNativeDriver: true }),
+RN.timing(fade, { toValue: 0, duration: 180, useNativeDriver: true }),
+]).start(() => {
+setI(n);
+drag.setValue(dir * SW * 0.5);
+RN.parallel([
+RN.timing(drag, { toValue: 0, duration: 300, easing: RNEase.out(RNEase.cubic), useNativeDriver: true }),
+RN.timing(fade, { toValue: 1, duration: 300, useNativeDriver: true }),
+]).start(() => { busy.current = false; });
+});
+return true;
+};
+const back = () => RN.parallel([RN.spring(drag, { toValue: 0, friction: 7, useNativeDriver: true }), RN.timing(fade, { toValue: 1, duration: 150, useNativeDriver: true })]).start();
+live.current = { i, nav, back };
+
+// Wischen mit dem Finger: Die Karte folgt dem Finger, beim Loslassen wechselt sie oder federt zurück
+const pan = useRef(PanResponder.create({
+onMoveShouldSetPanResponderCapture: (_, g) => !busy.current && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3,
+onPanResponderMove: (_, g) => { if (busy.current) return; drag.setValue(g.dx * 0.7); fade.setValue(1 - Math.min(Math.abs(g.dx) / 320, 0.5)); },
+onPanResponderTerminationRequest: () => false,
+onPanResponderRelease: (_, g) => {
+const c = live.current;
+const go = g.dx < -55 || g.vx < -0.45 ? 1 : g.dx > 55 || g.vx > 0.45 ? -1 : 0;
+if (go && c.nav(c.i + go)) return;
+c.back();
+},
+onPanResponderTerminate: () => live.current.back(),
+})).current;
+
+const finish = () => { const first = P.storyDay !== today(); if (first) { reward(0, 10); upd({ storyDay: today() }); } setEarned(first); sound('done'); setI(4); };
+useEffect(() => { if (i > 2) return; const id = setTimeout(() => live.current.nav(i + 1), 6000); return () => clearTimeout(id); }, [i]);
+const ans = (k: number) => { if (pick === q.a) return; setPick(k); sound(k === q.a ? 'ok' : 'bad'); };
+const cols = i < 3 ? GR[i] : i === 3 ? ['#10201A', '#0F5B43'] : ['#E8A100', '#EF5A45'];
+return (
+<View style={x.sc} {...pan.panHandlers}>
+<Grad a={cols[0]} b={cols[1]} />
+<View style={{ position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.10)', top: -90, right: -80 }} />
+<View style={{ position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.08)', bottom: -60, left: -60 }} />
+<View style={x.segs}>{[0, 1, 2, 3].map((k) => <Seg key={k} st={i > 3 || k < i ? 2 : k === i ? 1 : 0} auto={k < 3} />)}</View>
+<RN.View style={{ minHeight: SH, opacity: fade, transform: [{ translateX: drag }] }}>
+{i < 3 && (
+<View style={x.sbody}>
+<Text style={x.chipS}>TAGES-STORY {i + 1} VON 3</Text>
+<Float><View style={x.bubble}><Ionicons name={set[i][0] as any} size={72} color="#fff" /></View></Float>
+<Text style={x.sh}>{set[i][1]}</Text>
+<Text style={x.sp}>{set[i][2]}</Text>
+<Text style={x.hint}>Tippen oder wischen: rechts weiter, links zurück</Text>
+</View>
+)}
+{i === 3 && (
+<View style={x.qbody}>
+<Text style={x.chipS}>MINI-FRAGE</Text>
+<Text style={[x.sh, { fontSize: 26, marginBottom: 6, marginTop: 16 }]}>{q.q}</Text>
+{q.o.map((o, k) => (
+<Choice key={o} letter={'ABC'[k]} text={o} color={QC[k][0]} edge={QC[k][1]} disabled={pick === q.a} state={k === q.a && pick === q.a ? 'ok' : pick === k ? 'bad' : pick === q.a ? 'dim' : ''} onPress={() => ans(k)} />
+))}
+{pick === q.a && (
+<Animated.View entering={FadeInDown.duration(300)}>
+<Text style={x.fbOk}>Richtig! {q.why}</Text>
+<SpringPressable onPress={finish} style={x.wbtn}><Text style={x.wbtnT}>Story abschließen</Text></SpringPressable>
+</Animated.View>
+)}
+{pick !== null && pick !== q.a && <Text style={x.fbBad}>Nicht ganz. Versuch es nochmal!</Text>}
+</View>
+)}
+{i === 4 && (
+<View style={x.sbody}>
+<Float><View style={x.bubble}><Ionicons name="trophy" size={72} color="#fff" /></View></Float>
+<Text style={x.sh}>Story geschafft!</Text>
+<Text style={x.sp}>{earned ? '+10 Münzen Tagesbonus. Morgen gibt es neue Stories.' : 'Den Tagesbonus hast du heute schon. Morgen gibt es neue Stories.'}</Text>
+<SpringPressable onPress={() => { setI(0); setPick(null); }} style={[x.wbtn, { alignSelf: 'stretch' }]}><Text style={x.wbtnT}>Nochmal ansehen</Text></SpringPressable>
+</View>
+)}
+</RN.View>
+{i < 3 && (
+<View style={x.zones}>
+<Pressable style={{ flex: 1 }} onPress={() => nav(i - 1)} />
+<Pressable style={{ flex: 2 }} onPress={() => nav(i + 1)} />
+</View>
+)}
+{i === 3 && <Pressable onPress={() => nav(2)} hitSlop={14} style={{ position: 'absolute', top: 28, left: 14, zIndex: 6 }}><Ionicons name="chevron-back" size={24} color="#fff" /></Pressable>}
+</View>
+);
+}
+
+// ---------- Einstellungen ----------
+function Settings({ P, upd, extra, onReset }: any) {
+const off = prefs.dark ? '#4B5550' : '#B4B8BD'; // Farbe der Schalter im Aus-Zustand (grau)
+const [s, setS] = useState({ sound: prefs.sound, haptics: prefs.haptics, dark: !!prefs.dark });
+const row = (k: 'sound' | 'haptics' | 'dark', icon: any, t: string, d: string) => (
+<View style={x.row}>
+<Ionicons name={icon} size={24} color={C.green} />
+<View style={{ flex: 1 }}><Text style={x.rn}>{t}</Text><Text style={x.rd}>{d}</Text></View>
+<Switch value={s[k]} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => { if (k === 'dark') setDark(v); else setPref(k, v); setS({ ...s, [k]: v }); if (v && k === 'sound') sound('ok'); }} />
+</View>
+);
+return (
+<View>
+{row('sound', 'volume-high', 'Töne', 'Sanfte Töne bei richtig, falsch und Belohnungen')}
+{row('haptics', 'phone-portrait', 'Vibration', 'Leichtes Feedback beim Tippen und bei Antworten')}
+{row('dark', 'moon', 'Dark Mode', 'Dunkles Design für den Abend')}
+{extra}
+<Text style={x.p}>Dein Handy muss nicht auf lautlos sein: Bei lautlos bleiben die Töne aus.</Text>
+<Text style={[x.p, { fontWeight: '800', letterSpacing: 1.2, marginTop: 20, textAlign: 'left' }]}>ENTWICKLER (ZUM TESTEN)</Text>
+<View style={x.row}>
+<Ionicons name="lock-open" size={24} color={C.green} />
+<View style={{ flex: 1 }}><Text style={x.rn}>Alle Lektionen freischalten</Text><Text style={x.rd}>Alle Schlösser sind offen. Nur zum Testen.</Text></View>
+<Switch value={!!P.unlockAll} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => upd({ unlockAll: v })} />
+</View>
+<SpringPressable
+onPress={() => Alert.alert('Lernpfad zurücksetzen?', 'Alle Lektionen, XP, Level und der Kapitel-Stand werden gelöscht. Du startest wieder bei Lektion 1. Münzen, Shop, Erfolge und Streak bleiben.', [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Zurücksetzen', style: 'destructive', onPress: () => { if (onReset) onReset(); else upd({ lessons: [], lessonDone: false, unlockAll: false }); Alert.alert('Erledigt', 'Der Lernpfad ist zurückgesetzt.'); } }])}
+style={[x.row, { justifyContent: 'center' }]}
+>
+<Ionicons name="refresh" size={22} color={C.coral} />
+<Text style={[x.rn, { color: C.coral }]}>Lernpfad zurücksetzen</Text>
+</SpringPressable>
+</View>
+);
+}
+
+const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Text style={x.btnT}>{t}</Text></SpringPressable>;
+
+// ---------- Kacheln auf der Startseite ----------
+export function Hub({ P, upd, reward, settingsExtra, onBoss, onReset }: any) {
+const [sc, setSc] = useState<string | null>(null);
+const T: [string, string, string][] = [['boss', 'flash', 'Boss'], ['shop', 'storefront', 'Shop'], ['liga', 'trophy', 'Liga'], ['story', 'phone-portrait', 'Story'], ['set', 'options', 'Mehr']];
+const names: any = { boss: 'Boss-Fight', shop: 'Shop', liga: 'Ränge und Liga', story: 'Daily Story', set: 'Einstellungen' };
+return (
+<>
+<View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+{T.map(([k, e, l]) => (
+<View key={k} style={{ flex: 1 }}>
+<SpringPressable onPress={() => (k === 'boss' && onBoss ? onBoss() : setSc(k))} style={x.tile}><Ionicons name={e as any} size={28} color={C.green} /><Text style={x.tl}>{l}</Text></SpringPressable>
+</View>
+))}
+</View>
+<Modal visible={!!sc} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSc(null)}>
+<View style={x.sheet}>
+<View style={x.grab} />
+<View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={() => setSc(null)} style={x.close}><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View>
+<ScrollView showsVerticalScrollIndicator={false} scrollEnabled={sc !== 'story'}>
+{sc === 'shop' && <Shop P={P} upd={upd} />}
+{sc === 'liga' && <League P={P} />}
+{sc === 'story' && <Stories P={P} upd={upd} reward={reward} />}
+{sc === 'set' && <Settings P={P} upd={upd} extra={settingsExtra} onReset={onReset} />}
+</ScrollView>
+</View>
+</Modal>
+</>
+);
+}
+
+const mkX = () => StyleSheet.create({
+choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, paddingVertical: 15, paddingHorizontal: 14, borderBottomWidth: 6, marginTop: 12 },
+cl: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' },
+clT: { color: '#fff', fontWeight: '900', fontSize: 16 },
+ct: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800' },
+rankCard: { backgroundColor: C.card, borderRadius: 28, borderWidth: 2.5, padding: 20, alignItems: 'center' },
+rankCircle: { width: 110, height: 110, borderRadius: 55, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+rankN: { fontSize: 32, fontWeight: '900', color: C.ink, letterSpacing: -1 },
+sec: { fontSize: 20, fontWeight: '900', color: C.ink, marginTop: 22, marginBottom: 8 },
+step: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, gap: 4, minWidth: 78 },
+stepT: { fontWeight: '800', color: C.ink, fontSize: 13 },
+zone: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, marginBottom: 2 },
+zoneT: { fontWeight: '800', fontSize: 13 },
+chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.card, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1.5, borderColor: C.line },
+logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+logoT: { color: '#fff', fontWeight: '900', fontSize: 19 },
+chipT: { fontWeight: '800', color: C.ink, fontSize: 14 },
+tile: { backgroundColor: C.card, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', paddingVertical: 14, gap: 4 },
+tl: { fontWeight: '800', color: C.ink, fontSize: 13 },
+sheet: { flex: 1, backgroundColor: C.bg, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 20 },
+grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 22 },
+head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+h: { fontSize: 28, fontWeight: '900', color: C.ink, letterSpacing: -0.8, textAlign: 'center' },
+close: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.tile2, alignItems: 'center', justifyContent: 'center' },
+mid: { alignItems: 'center', paddingTop: 40 }, mid2: { alignItems: 'center', marginBottom: 12 },
+big: { fontSize: 84, marginBottom: 8, textAlign: 'center' },
+p: { fontSize: 16, lineHeight: 23, color: C.mute, textAlign: 'center', marginVertical: 10 },
+btn: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 40, marginTop: 14, borderBottomWidth: 4, borderBottomColor: '#093B2C' },
+btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+track: { height: 12, backgroundColor: C.line, borderRadius: 9, overflow: 'hidden' }, fill: { height: '100%', borderRadius: 9 },
+cnt: { textAlign: 'center', color: C.mute, fontWeight: '800', marginVertical: 12 },
+q: { fontSize: 24, fontWeight: '900', color: C.ink, letterSpacing: -0.5, marginBottom: 8 },
+opt: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 16, marginTop: 10 }, optT: { fontSize: 17, fontWeight: '600', color: C.ink },
+row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 10 },
+rn: { fontSize: 16, fontWeight: '800', color: C.ink }, rd: { fontSize: 13, color: C.mute }, rank: { width: 26, fontWeight: '900', color: C.mute, fontSize: 16 },
+buy: { backgroundColor: C.pill, paddingVertical: 9, paddingHorizontal: 13, borderRadius: 13 }, buyT: { color: C.lime, fontWeight: '900' },
+seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }, segF: { height: '100%', backgroundColor: C.deep },
+story: { borderRadius: 30, padding: 26, minHeight: 400, justifyContent: 'center', alignItems: 'center' },
+sc: { borderRadius: 32, minHeight: SH, overflow: 'hidden' },
+segs: { position: 'absolute', top: 16, left: 16, right: 16, flexDirection: 'row', gap: 6, zIndex: 5 },
+seg2: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
+segF2: { height: '100%', backgroundColor: '#fff', borderRadius: 3 },
+sbody: { flex: 1, minHeight: SH, justifyContent: 'center', alignItems: 'center', padding: 26, paddingTop: 50 },
+qbody: { padding: 22, paddingTop: 54, paddingBottom: 26 },
+bubble: { width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginVertical: 14 },
+chipS: { color: '#fff', fontWeight: '800', fontSize: 12, letterSpacing: 1.4, backgroundColor: 'rgba(0,0,0,0.22)', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, overflow: 'hidden', alignSelf: 'center' },
+sh: { color: '#fff', fontSize: 34, fontWeight: '900', letterSpacing: -1, textAlign: 'center', marginTop: 8 },
+sp: { color: 'rgba(255,255,255,0.95)', fontSize: 19.5, lineHeight: 28, textAlign: 'center', marginTop: 12, fontWeight: '600' },
+hint: { color: 'rgba(255,255,255,0.75)', marginTop: 22, fontWeight: '700', fontSize: 13 },
+zones: { position: 'absolute', top: 40, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
+fbOk: { color: '#fff', fontWeight: '800', fontSize: 16, marginTop: 16, lineHeight: 22 },
+fbBad: { color: '#FFD1CA', fontWeight: '800', fontSize: 15, marginTop: 14 },
+wbtn: { backgroundColor: '#fff', borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 16, borderBottomWidth: 4, borderBottomColor: 'rgba(0,0,0,0.18)' },
+wbtnT: { color: '#10201A', fontWeight: '900', fontSize: 17 },
+tabs: { flexDirection: 'row', gap: 8, marginTop: 14, marginBottom: 4 },
+tab: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: C.tile, alignItems: 'center' },
+tabOn: { backgroundColor: C.deep },
+tabT: { color: C.ink, fontWeight: '800', fontSize: 14 },
+shHead: { color: C.mute, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 18, marginBottom: 2 },
+});
+
+let x: any;
+onStyles(() => { x = mkX(); });

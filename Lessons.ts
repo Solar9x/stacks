@@ -1,0 +1,211 @@
+// Hier stehen ALLE Lektionen der App, in der Reihenfolge des Lernpfads.
+// Eine Lektion wird erst frei, wenn die davor geschafft ist (Schloss-Logik in MainApp).
+// Neue Lektion = einfach einen neuen Block an der richtigen Stelle einfügen.
+// icon = Ionicons-Symbol, a = Nummer der richtigen Antwort (0 = erste, 1 = zweite, ...)
+
+// Fragetypen (Feld "type"; ohne type ist es Mehrfachauswahl wie bisher):
+//   mc    { q, o, a, why, hint }                              o = Antworten, a = Nummer der richtigen
+//   tf    { type: 'tf', q, a, why, hint }                     Wahr oder Falsch, a = true oder false
+//   fill  { type: 'fill', q, text, bank, answer, why, hint }  Lückentext: ___ = eine Lücke, answer = die Wörter der Reihe nach, bank = alle Wörter zum Antippen
+//   match { type: 'match', q, pairs, why, hint }              Zuordnen: pairs = [['links', 'rechts'], ...], 2 bis 5 Paare
+// q = Frage oder Aufgabe, why = Erklärung bei "Richtig!", hint = Tipp nach einem Fehler
+export type MC = { type?: 'mc'; q: string; o: string[]; a: number; why: string; hint: string };
+export type TF = { type: 'tf'; q: string; a: boolean; why: string; hint: string };
+export type Fill = { type: 'fill'; q: string; text: string; bank: string[]; answer: string[]; why: string; hint: string };
+export type Match = { type: 'match'; q: string; pairs: [string, string][]; why: string; hint: string };
+export type Question = MC | TF | Fill | Match;
+export type Lesson = {
+  id: string;
+  title: string;
+  icon: string;
+  min: number;
+  xp: number; // XP-Belohnung beim ersten Abschluss
+  coins: number; // Münzen-Belohnung beim ersten Abschluss
+  soon?: boolean;
+  cards: { e: string; t: string; x: string; fact: string }[];
+  quiz: Question[];
+  reward: string;
+};
+
+export const LESSONS: Lesson[] = [
+  // 1 ------------------------------------------------------------
+  {
+    id: 'inflation', title: 'Warum nicht einfach Sparbuch?', icon: 'wallet', min: 2, xp: 40, coins: 20,
+    cards: [
+      { e: 'pricetag', t: 'Dein Eis wird teurer', x: 'Heute kostet ein Eis 2 €. In ein paar Jahren vielleicht 3 €. Alles wird mit der Zeit etwas teurer. Das nennt man Inflation.', fact: 'Inflation = alles wird nach und nach teurer.' },
+      { e: 'wallet', t: 'Dein Geld wird weniger wert', x: 'Du hast 100 € im Schrank. Die Preise steigen, also kannst du später weniger dafür kaufen. Die Zahl bleibt gleich, aber der Wert schrumpft.', fact: 'Rumliegendes Geld verliert langsam an Kaufkraft.' },
+      { e: 'trending-down', t: 'Das Sparbuch hinkt hinterher', x: 'Aufs Sparbuch gibt es oft nur wenig Zinsen. Steigen die Preise schneller, ist dein Geld am Ende trotzdem weniger wert. Es fühlt sich sicher an, kann aber still verlieren.', fact: 'Zu wenig Zinsen: Die Preise laufen davon.' },
+      { e: 'rocket', t: 'Darum investieren Leute', x: 'Mit Aktien kann dein Geld mitwachsen, denn Firmen verkaufen ihre Sachen auch teurer. Sicher ist das nie, aber auf lange Sicht oft besser als nur rumliegen.', fact: 'Investieren kann helfen, mit den Preisen mitzuwachsen.' },
+    ],
+    quiz: [
+      { q: 'Dein Lieblingssnack kostet heute 2 €. In 5 Jahren kostet er 3 €. Wie heißt das?', o: ['Inflation', 'Dividende', 'Streuung'], a: 0, why: 'Alles wird teurer: Das ist Inflation.', hint: 'Denk an Preise, die langsam steigen.' },
+      { q: 'Du lässt 100 € zehn Jahre im Schrank liegen. Was stimmt?', o: ['Die 100 € werden von allein mehr', 'Du kannst später weniger dafür kaufen', 'Nichts ändert sich'], a: 1, why: 'Die Preise steigen, dein Geld kauft weniger.', hint: 'Was kostet dein Eis in zehn Jahren?' },
+      { q: 'Warum reicht ein Sparbuch manchmal nicht?', o: ['Weil man sein Geld dort nie zurückbekommt', 'Weil Sparbücher verboten sind', 'Weil die Preise schneller steigen können als die Zinsen'], a: 2, why: 'Dann wächst das Geld langsamer als die Preise.', hint: 'Wer rennt schneller: die Zinsen oder die Preise?' },
+      { type: 'tf', q: 'Wenn die Preise steigen, kannst du mit demselben Geld später mehr kaufen.', a: false, why: 'Bei steigenden Preisen kaufst du mit demselben Geld später weniger.', hint: 'Dein Eis wird teurer.' },
+    ],
+    reward: 'Du kennst jetzt den Gegner Nummer 1: die Inflation.\nWeiter geht es mit den Aktien!',
+  },
+  // 2 ------------------------------------------------------------
+  {
+    id: 'aktie', title: 'Was ist eine Aktie?', icon: 'briefcase', min: 2, xp: 50, coins: 25,
+    cards: [
+      { e: 'pizza', t: 'Eine Aktie ist ein Pizzastück', x: 'Eine Firma ist wie eine riesige Pizza. Sie teilt sie in winzige Stücke. Jedes Stück ist eine Aktie.', fact: 'Aktie = ein winziges Stück einer Firma.' },
+      { e: 'game-controller', t: 'Dir gehört ein Stück von Nintendo', x: 'Kaufst du eine Nintendo-Aktie, gehört dir ein kleiner Teil der Firma. Läuft das Geschäft gut, wird dein Stück mehr wert.', fact: 'Läuft die Firma gut, wird dein Stück mehr wert.' },
+      { e: 'swap-horizontal', t: 'Viele wollen, Preis steigt', x: 'Wollen viele eine Aktie haben, steigt der Preis, so wie bei einem seltenen Sammelkärtchen. Floppt die neue Konsole, wollen alle ihre Aktie loswerden und der Preis sinkt.', fact: 'Viele Käufer: Preis hoch. Viele Verkäufer: Preis runter.' },
+    ],
+    quiz: [
+      { q: 'Du kaufst eine Nintendo-Aktie. Was gehört dir dann?', o: ['Ein winziges Stück von Nintendo', 'Eine Konsole gratis', 'Ein Kredit von Nintendo'], a: 0, why: 'Eine Aktie ist ein Mini-Stück einer Firma.', hint: 'Denk an das Pizzastück.' },
+      { q: 'Nintendo bringt eine Konsole raus, die alle haben wollen. Was macht die Aktie wohl?', o: ['Der Preis fällt sofort', 'Der Preis steigt wahrscheinlich', 'Dem Preis ist das egal'], a: 1, why: 'Viele Käufer treiben den Preis hoch.', hint: 'Viele wollen etwas haben. Was passiert mit dem Preis?' },
+      { q: 'Alle wollen ihre Aktie loswerden und kaum jemand kauft. Was passiert?', o: ['Der Preis steigt', 'Der Preis bleibt gleich', 'Der Preis sinkt'], a: 2, why: 'Zu viele Verkäufer drücken den Preis.', hint: 'Stell dir ein Sammelkärtchen vor, das keiner mehr will.' },
+      { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Eine ___ ist ein winziges Stück einer Firma.', bank: ['Steuer', 'Aktie', 'Rechnung'], answer: ['Aktie'], why: 'Mit einer Aktie gehört dir ein Mini-Stück der Firma.', hint: 'Denk an das Pizzastück.' },
+    ],
+    reward: 'Du weißt jetzt, was eine Aktie ist.\nDein Depot ist frei: 1.000 € Spielgeld wartet!',
+  },
+  // 3 ------------------------------------------------------------
+  {
+    id: 'boerse', title: 'Wie funktioniert die Börse?', icon: 'storefront', min: 3, xp: 50, coins: 25,
+    cards: [
+      { e: 'storefront', t: 'Die Börse ist ein Marktplatz', x: 'Stell dir einen riesigen Flohmarkt im Internet vor. Dort treffen sich Leute, die Aktien kaufen wollen, und Leute, die Aktien verkaufen wollen.', fact: 'Börse = digitaler Marktplatz für Aktien.' },
+      { e: 'swap-horizontal', t: 'Käufer treffen Verkäufer', x: 'Du willst eine Aktie kaufen, jemand anderes will seine verkaufen. Die Börse bringt euch zusammen. Der Preis ist das, was beide gerade bereit sind zu zahlen.', fact: 'Der Preis entsteht aus Angebot und Nachfrage.' },
+      { e: 'cart', t: 'Dein Depot ist dein Einkaufskonto', x: 'Du gehst nicht selbst an die Börse. Du kaufst über ein Depot bei einer Bank oder App. Dort liegen deine Aktien sicher, so wie Geld auf einem Konto.', fact: 'Depot = das Konto für deine Aktien.' },
+      { e: 'time', t: 'Der Kurs wackelt ständig', x: 'Der Kurs ist einfach der aktuelle Preis einer Aktie. Solange die Börse offen ist, ändert er sich dauernd. Ein Tag mit Minus ist ganz normal.', fact: 'Kurs = der aktuelle Preis einer Aktie.' },
+    ],
+    quiz: [
+      { q: 'Was ist die Börse?', o: ['Ein Marktplatz für Aktien', 'Eine Bank für Taschengeld', 'Ein Spiele-Shop'], a: 0, why: 'Dort treffen sich Käufer und Verkäufer.', hint: 'Denk an einen Flohmarkt im Internet.' },
+      { q: 'Wer bestimmt den Preis einer Aktie?', o: ['Ein Chef würfelt ihn aus', 'Er steht für immer fest', 'Käufer und Verkäufer zusammen'], a: 2, why: 'Angebot und Nachfrage machen den Preis.', hint: 'Wie auf dem Flohmarkt: Es zählt, was beide zahlen wollen.' },
+      { q: 'Wo liegen deine gekauften Aktien?', o: ['Im Briefkasten', 'In deinem Depot', 'Unter dem Kopfkissen'], a: 1, why: 'Das Depot ist das Konto für deine Aktien.', hint: 'Es ist wie ein Konto, nur für Aktien.' },
+      { type: 'match', q: 'Verbinde jeden Begriff mit seiner Bedeutung.', pairs: [['Börse', 'Marktplatz für Aktien'], ['Depot', 'Konto für deine Aktien'], ['Kurs', 'Aktueller Preis einer Aktie']], why: 'Die Börse ist der Marktplatz, das Depot dein Konto und der Kurs der Preis.', hint: 'Marktplatz, Konto, Preis: Was passt wozu?' },
+    ],
+    reward: 'Du kennst jetzt den Marktplatz der Aktien.\nIm Depot kannst du ihn live ausprobieren!',
+  },
+  // 4 ------------------------------------------------------------
+  {
+    id: 'chart', title: 'Wie lese ich einen Chart?', icon: 'stats-chart', min: 3, xp: 60, coins: 30,
+    cards: [
+      { e: 'stats-chart', t: 'Ein Chart ist ein Kurs-Tagebuch', x: 'Ein Chart zeigt, wie sich der Kurs einer Aktie über die Zeit verändert. Unten läuft die Zeit von links nach rechts, an der Seite steht der Preis. Steigt die Linie, wird die Aktie teurer. Fällt sie, wird sie billiger.', fact: 'Chart = der Kurs im Zeitverlauf.' },
+      { e: 'analytics', t: 'Kerzen zeigen mehr', x: 'Statt einer Linie gibt es auch Kerzen-Charts. Jede Kerze steht für einen Zeitabschnitt, zum Beispiel einen Tag. Sie zeigt, wo der Kurs gestartet und geendet hat und wie hoch und tief er dazwischen war. Oft sind steigende Kerzen grün und fallende rot.', fact: 'Eine Kerze = Start, Ende, Hoch und Tief eines Zeitraums.' },
+      { e: 'trending-up', t: 'Zeitraum und Trend', x: 'Über eine Woche wirkt ein Kurs oft wild, über zehn Jahre meist ruhiger. Geht die Linie über längere Zeit nach oben, nennt man das Aufwärtstrend. Geht sie nach unten, ist es ein Abwärtstrend. Kleine Zacken dazwischen sind normal.', fact: 'Trend = die Richtung über längere Zeit.' },
+      { e: 'pulse', t: 'Schwankung und Vorsicht', x: 'Wie stark der Kurs hin und her springt, nennt man Schwankung. Ein Chart zeigt aber nur, was schon passiert ist. Er kann dir Muster zeigen, doch die Zukunft verrät er nicht. Auch ein langer Aufwärtstrend kann drehen.', fact: 'Ein Chart zeigt die Vergangenheit, keine Garantie.' },
+    ],
+    quiz: [
+      { q: 'Was zeigt ein Chart?', o: ['Wie sich ein Kurs über die Zeit verändert', 'Wie viele Leute in einer Firma arbeiten', 'Was ein Unternehmen herstellt'], a: 0, why: 'Ein Chart zeigt den Kurs im Zeitverlauf.', hint: 'Denk an das Kurs-Tagebuch.' },
+      { type: 'tf', q: 'Ein Chart zeigt dir, was schon passiert ist. Die Zukunft verrät er nicht sicher.', a: true, why: 'Genau: Charts zeigen die Vergangenheit. Eine Garantie für morgen gibt es nie.', hint: 'Schaut ein Chart nach vorn oder zurück?' },
+      { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Geht der Kurs über längere Zeit nach oben, nennt man das einen ___.', bank: ['Abwärtstrend', 'Seitwärtstrend', 'Aufwärtstrend'], answer: ['Aufwärtstrend'], why: 'Steigt der Kurs über längere Zeit, ist das ein Aufwärtstrend.', hint: 'Die Linie geht nach oben.' },
+      { type: 'match', q: 'Verbinde jeden Begriff mit seiner Bedeutung.', pairs: [['Aufwärtstrend', 'Kurs steigt über längere Zeit'], ['Abwärtstrend', 'Kurs fällt über längere Zeit'], ['Schwankung', 'Wie stark der Kurs springt'], ['Kerze', 'Start, Ende, Hoch und Tief']], why: 'Trend ist die Richtung, Schwankung die Sprunghaftigkeit und eine Kerze ein Zeitabschnitt.', hint: 'Richtung, Sprünge und Zeitabschnitt.' },
+    ],
+    reward: 'Du kannst jetzt Charts lesen.\nIm Depot siehst du die Kurse gleich als Linie!',
+  },
+  // 5 ------------------------------------------------------------
+  {
+    id: 'wege', title: 'Zwei Wege zum Erfolg', icon: 'trending-up', min: 3, xp: 60, coins: 30,
+    cards: [
+      { e: 'trending-up', t: 'Weg 1: Der Kurs steigt', x: 'Du kaufst eine Aktie für 50 € und verkaufst sie später für 60 €. Die 10 € Plus sind dein Kursgewinn. Dafür muss der Preis aber steigen.', fact: 'Kursgewinn = Verkaufspreis minus Kaufpreis.' },
+      { e: 'gift', t: 'Weg 2: Die Firma teilt aus', x: 'Manche Firmen zahlen ihren Aktionären regelmäßig Geld aus. Das ist die Dividende. Wie ein kleines Dankeschön dafür, dass dir ein Stück gehört.', fact: 'Dividende = Geld von der Firma, einfach so.' },
+      { e: 'cash', t: 'Beides zusammen zählt', x: 'Dein Gesamtgewinn ist Kursgewinn plus Dividende. Manche Aktien steigen stark und zahlen nichts aus. Andere steigen langsamer und zahlen dafür regelmäßig.', fact: 'Gesamtgewinn = Kursgewinn + Dividende.' },
+      { e: 'bulb', t: 'Keine Dividende ist okay', x: 'Spotify zahlt zum Beispiel keine Dividende, die Firma steckt ihr Geld lieber ins Wachstum. Coca-Cola zahlt dagegen regelmäßig. Beides kann sinnvoll sein.', fact: 'Keine Dividende heißt nicht schlecht.' },
+    ],
+    quiz: [
+      { q: 'Du kaufst für 50 € und verkaufst für 60 €. Wie heißen die 10 € Plus?', o: ['Kursgewinn', 'Dividende', 'Steuer'], a: 0, why: 'Der Preis ist gestiegen: Das ist dein Kursgewinn.', hint: 'Du hast teurer verkauft, als du gekauft hast.' },
+      { q: 'Eine Firma schickt dir Geld, weil dir ein Stück von ihr gehört. Wie heißt das?', o: ['Inflation', 'Dividende', 'Streuung'], a: 1, why: 'Das Geld von der Firma heißt Dividende.', hint: 'Wie ein Dankeschön der Firma.' },
+      { q: 'Deine Aktie zahlt keine Dividende. Wie kannst du trotzdem Gewinn machen?', o: ['Gar nicht, ohne Dividende gibt es nie Gewinn', 'Nur wenn die Firma pleitegeht', 'Wenn der Kurs steigt und du später verkaufst'], a: 2, why: 'Auch ein steigender Kurs bringt dir Gewinn.', hint: 'Es gibt noch Weg 1.' },
+      { type: 'tf', q: 'Auch eine Aktie ohne Dividende kann dir Gewinn bringen.', a: true, why: 'Steigt der Kurs und du verkaufst später, hast du Kursgewinn.', hint: 'Es gibt noch den Kursgewinn.' },
+    ],
+    reward: 'Du kennst jetzt beide Wege, mit Aktien Geld zu verdienen.\nIm Depot gibt es Dividenden alle 13 Wochen!',
+  },
+  // 6 ------------------------------------------------------------
+  {
+    id: 'risiko', title: 'Risiko und Streuung', icon: 'pie-chart', min: 3, xp: 60, coins: 30,
+    cards: [
+      { e: 'basket', t: 'Nicht alle Eier in einen Korb', x: 'Stell dir vor, du trägst alle deine Eier in einem einzigen Korb. Fällt er runter, ist alles kaputt. Bei Aktien ist das genauso: Steckt dein ganzes Geld in einer Firma und die hat Pech, ist viel davon weg.', fact: 'Nicht alles in einen Korb legen!' },
+      { e: 'trending-down', t: 'Firmen-Risiko: Eine Firma hat Pech', x: 'Adidas hat Lieferprobleme und der Kurs rutscht ab. Wer nur Adidas-Aktien hat, spürt das voll. Das ist das Firmen-Risiko: Es trifft nur eine Firma.', fact: 'Firmen-Risiko: Nur eine Firma ist betroffen.' },
+      { e: 'pie-chart', t: 'Streuung: Verteile dein Geld', x: 'Du kaufst ein bisschen Nintendo, ein bisschen Adidas und ein bisschen Spotify. Hat eine Firma einen schlechten Monat, fangen die anderen das auf. Das nennt man Streuung.', fact: 'Streuung = Geld auf mehrere Firmen verteilen.' },
+      { e: 'shield-checkmark', t: 'Markt-Risiko: Alles wackelt', x: 'Manchmal fällt der ganze Markt, zum Beispiel bei einer Krise. Streuung hilft gegen Firmen-Pech, aber nicht gegen jeden Absturz.', fact: 'Streuung schützt vor Firmen-Pech, nicht vor jedem Absturz.' },
+    ],
+    quiz: [
+      { q: 'Dein ganzes Taschengeld steckt in einer einzigen Firma. Die hat Pech. Was passiert?', o: ['Fast dein ganzes Geld ist betroffen', 'Nichts, Aktien sind immer sicher', 'Die Bank zahlt alles zurück'], a: 0, why: 'Ein Korb bedeutet ein Risiko.', hint: 'Denk an den Korb mit den Eiern.' },
+      { q: 'Welcher Plan verteilt das Risiko am besten?', o: ['Alles in Nintendo', 'Alles in Adidas, weil der Kurs gerade fällt', 'Etwas in Nintendo, Adidas und Spotify'], a: 2, why: 'Drei Firmen sind drei Körbe, nicht nur einer.', hint: 'Nicht alles auf eine Karte setzen.' },
+      { q: 'Der ganze Markt rutscht wegen einer Krise ab. Was stimmt?', o: ['Streuung verhindert jeden Verlust', 'Auch ein gestreutes Depot kann fallen', 'Dann steigen alle Aktien sofort'], a: 1, why: 'Streuung hilft, aber sie ist kein Schutzschild.', hint: 'Streuung hilft gegen Firmen-Pech, nicht gegen alles.' },
+      { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Wer sein Geld auf mehrere Firmen verteilt, nutzt die ___.', bank: ['Inflation', 'Streuung', 'Dividende'], answer: ['Streuung'], why: 'Streuung verteilt das Risiko auf mehrere Firmen.', hint: 'Nicht alle Eier in einen Korb.' },
+    ],
+    reward: 'Du weißt jetzt, warum man nicht alles auf eine Karte setzt.\nProbier es im Depot aus!',
+  },
+  // 7 ------------------------------------------------------------
+  {
+    id: 'etf', title: 'Einzelaktien vs. ETFs', icon: 'layers', min: 3, xp: 70, coins: 35,
+    cards: [
+      { e: 'musical-notes', t: 'Einzelaktie = ein Song', x: 'Bei einer Einzelaktie suchst du dir eine einzelne Firma aus, wie einen einzelnen Song. Läuft sie gut, freust du dich. Floppt sie, hörst du den Flop ganz laut.', fact: 'Einzelaktie = du wählst selbst eine Firma.' },
+      { e: 'albums', t: 'ETF = die ganze Playlist', x: 'Ein ETF ist ein Paket mit Hunderten Firmen. Statt einen Song zu kaufen, nimmst du die ganze Playlist. Mit einem einzigen Kauf bist du bei vielen Firmen dabei.', fact: 'ETF = Playlist aus Aktien.' },
+      { e: 'earth', t: 'Welt-ETF: einmal um den Globus', x: 'Ein Welt-ETF enthält Firmen aus vielen Ländern. Du musst nichts aussuchen, die Streuung ist schon eingebaut. Man nennt das passiv investieren: Der ETF folgt einfach dem Markt.', fact: 'Passiv = der ETF folgt einfach dem Markt.' },
+      { e: 'trending-up', t: 'Einfach, aber nicht risikofrei', x: 'Einzelaktien brauchen Zeit und Wissen. ETFs sind einfacher und oft günstiger. Aber Achtung: Fällt der ganze Markt, fällt auch dein ETF.', fact: 'Einfach heißt nicht ohne Risiko.' },
+    ],
+    quiz: [
+      { q: 'Eine Einzelaktie ist wie ...', o: ['ein einzelner Song', 'eine ganze Playlist', 'ein Radiosender'], a: 0, why: 'Du wählst genau eine Firma aus.', hint: 'Ein Song ist nur ein Lied, keine ganze Liste.' },
+      { q: 'Du willst mit nur einem Kauf bei vielen Firmen dabei sein. Was passt?', o: ['Eine Einzelaktie', 'Ein ETF', 'Ein Sparstrumpf'], a: 1, why: 'Ein ETF packt viele Firmen in ein Paket.', hint: 'Welches Wort steht für die Playlist?' },
+      { q: 'Dein Welt-ETF fällt mal. Warum kann das passieren?', o: ['Weil er kaputt ist', 'Weil ihn jemand vergessen hat', 'Weil auch ganze Märkte mal fallen'], a: 2, why: 'Ein ETF folgt dem Markt, auch nach unten.', hint: 'Er folgt dem Markt, egal wohin der geht.' },
+      { type: 'match', q: 'Was passt zusammen?', pairs: [['Einzelaktie', 'Ein einzelner Song'], ['ETF', 'Die ganze Playlist'], ['Welt-ETF', 'Firmen aus vielen Ländern']], why: 'Einzelaktie = Song, ETF = Playlist, Welt-ETF = Firmen aus aller Welt.', hint: 'Song, Playlist, Globus.' },
+    ],
+    reward: 'Du kannst jetzt Einzelaktien und ETFs auseinanderhalten.\nDer Welt-ETF wartet im Depot auf dich!',
+  },
+  // 8 ------------------------------------------------------------
+  {
+    id: 'zins', title: 'Zinseszins', icon: 'leaf', min: 3, xp: 80, coins: 40,
+    cards: [
+      { e: 'leaf', t: 'Dein Geld macht Babys', x: 'Auf dein Geld kannst du Zinsen oder Gewinne bekommen. Das ist wie ein Samen, der wächst. Und jetzt kommt der Trick ...', fact: 'Zinsen sind Geld auf dein Geld.' },
+      { e: 'snow', t: 'Der Schneeball-Effekt', x: 'Das Geld, das du bekommst, bleibt im Depot. Nächstes Jahr bringt auch dieses Geld wieder Geld. Wie ein Schneeball, der beim Rollen immer größer wird.', fact: 'Zinseszins = Zinsen auf deine Zinsen.' },
+      { e: 'calculator', t: 'Ein Rechenbeispiel', x: '100 € mit 10 % Plus pro Jahr: nach 1 Jahr 110 €, nach 2 Jahren 121 €, nach 3 Jahren 133 €. Jedes Jahr kommt mehr dazu als im Jahr davor. Das ist nur ein Beispiel, keine Garantie.', fact: 'Jedes Jahr wächst es ein Stück schneller.' },
+      { e: 'hourglass', t: 'Zeit ist dein Turbo', x: 'Je früher du startest, desto länger rollt der Schneeball. Auch kleine Beträge können über viele Jahre groß werden. Aber: Kurse schwanken und Gewinne sind nie sicher.', fact: 'Früh anfangen und Geduld haben.' },
+    ],
+    quiz: [
+      { q: 'Was ist Zinseszins?', o: ['Zinsen auf deine Zinsen', 'Eine Gebühr der Bank', 'Ein Geschenk zum Geburtstag'], a: 0, why: 'Dein Gewinn bekommt selbst wieder Gewinn.', hint: 'Denk an den Schneeball.' },
+      { q: '100 € wachsen um 10 % im Jahr. Wie viel sind es nach einem Jahr?', o: ['100 €', '110 €', '200 €'], a: 1, why: '10 % von 100 € sind 10 €. Also 110 €.', hint: '10 Prozent von 100 sind 10.' },
+      { q: 'Wer hat beim Schneeball-Effekt die besten Karten?', o: ['Wer sein Geld versteckt', 'Wer hektisch und spät einsteigt', 'Wer früh anfängt und Geduld hat'], a: 2, why: 'Zeit lässt den Schneeball wachsen.', hint: 'Je länger der Schneeball rollt, desto größer wird er.' },
+      { type: 'tf', q: 'Beim Zinseszins bekommst du Zinsen nur auf dein Startgeld.', a: false, why: 'Beim Zinseszins bringen auch die schon verdienten Zinsen wieder Zinsen.', hint: 'Denk an den Schneeball.' },
+    ],
+    reward: 'Du kennst jetzt den Schneeball-Effekt.\nFrüh starten und Geduld haben zahlt sich aus!',
+  },
+  // 9 ------------------------------------------------------------
+  {
+    id: 'panik', title: 'Warum Panik teuer wird', icon: 'alert-circle', min: 3, xp: 70, coins: 35,
+    cards: [
+      { e: 'rainy', t: 'Plötzlich fallen die Kurse', x: 'Manchmal fallen die Kurse schnell, zum Beispiel in einer Krise. Im Frühjahr 2020 verloren viele Börsen innerhalb weniger Wochen rund ein Drittel an Wert. Sein Depot im Minus zu sehen, fühlt sich schlimm an. Das ist ganz normal.', fact: 'Kursrutsche gehören zur Börse dazu.' },
+      { e: 'flash', t: 'Panik: Alle wollen raus', x: 'Bekommen viele gleichzeitig Angst, verkaufen sie hektisch. Zu viele Verkäufer drücken die Kurse noch tiefer. Wer dabei verkauft, macht aus einem Verlust auf dem Papier einen echten Verlust.', fact: 'Panikverkauf = der Verlust wird echt.' },
+      { e: 'calculator', t: 'Die gemeine Rechnung', x: 'Fällt dein Depot um 50 %, brauchst du danach 100 % Plus, um wieder beim Startwert zu landen. Aus 100 € werden erst 50 €, und diese 50 € müssen sich verdoppeln. Je tiefer der Absturz, desto länger der Weg zurück.', fact: 'Minus 50 % braucht Plus 100 % zum Ausgleich.' },
+      { e: 'shield-checkmark', t: 'Ruhe bewahren hilft', x: '2020 erholten sich viele große Märkte nach einigen Monaten. Nach anderen Krisen dauerte es Jahre. Sicher ist nur: Wer in der Panik verkauft, verpasst jede Erholung. Hilfreich sind ein Plan vor dem Kauf, Streuung und nur Geld, das du lange nicht brauchst.', fact: 'Plan, Streuung und Geduld helfen gegen Panik.' },
+    ],
+    quiz: [
+      { q: 'Dein Depot ist um 50 % gefallen. Wie viel Plus brauchst du, um wieder auf den Startwert zu kommen?', o: ['50 %', '75 %', '100 %'], a: 2, why: 'Aus 50 € brauchst du 100 % Plus, damit wieder 100 € daraus werden.', hint: 'Rechne: Aus 100 € werden 50 €. Wie viel muss dazukommen, um wieder 100 € zu haben?' },
+      { type: 'tf', q: 'Ein Kursverlust wird erst echt, wenn du die Aktie verkaufst.', a: true, why: 'Bis dahin ist es ein Verlust auf dem Papier. Ob sich der Kurs erholt, weiß aber niemand sicher.', hint: 'Was ändert sich, solange du deine Aktie behältst?' },
+      { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Wer in der Panik verkauft, macht aus einem Verlust auf dem ___ einen echten Verlust.', bank: ['Konto', 'Papier', 'Sparbuch'], answer: ['Papier'], why: 'Ein Verlust auf dem Papier wird erst beim Verkauf echt.', hint: 'Der Verlust steht erst nur auf dem Kontoauszug, nicht in deiner Tasche.' },
+      { type: 'match', q: 'Was passt zusammen?', pairs: [['Panikverkauf', 'Der Verlust wird echt'], ['Minus 50 %', 'Plus 100 % nötig'], ['Streuung', 'Firmen-Pech trifft nicht alles'], ['Plan vor dem Kauf', 'Hilft, ruhig zu bleiben']], why: 'Ein Plan und Streuung helfen dir, in Krisen ruhig zu bleiben.', hint: 'Überlege, was Panik auslöst und was dagegen hilft.' },
+    ],
+    reward: 'Du weißt jetzt, warum Panik teuer wird.\nProbier im Depot das Szenario Börsen-Krise aus!',
+  },
+  // 10 ------------------------------------------------------------
+  {
+    id: 'sparplan', title: 'Dein erster Sparplan', icon: 'calendar', min: 4, xp: 90, coins: 45,
+    cards: [
+      { e: 'calendar', t: 'Klein anfangen, dranbleiben', x: 'Bei einem Sparplan legst du jeden Monat einen festen Betrag an, zum Beispiel 25 €. Das läuft automatisch, wie ein Abo für deine Zukunft. Du musst nicht auf den perfekten Moment warten.', fact: 'Sparplan = fester Betrag, regelmäßig, automatisch.' },
+      { e: 'layers', t: 'Am besten mit einem ETF', x: 'Viele Sparpläne laufen in einen Welt-ETF. Mit jeder Rate kaufst du ein kleines Stück vom ganzen Paket. Die Streuung ist schon eingebaut und du musst keine einzelne Firma aussuchen.', fact: 'Sparplan + ETF = einfach und gestreut.' },
+      { e: 'swap-horizontal', t: 'Mal teuer, mal günstig', x: 'Für 25 € bekommst du bei hohen Kursen weniger Anteile und bei niedrigen mehr. Über die Zeit mittelt sich das zu einem Durchschnittspreis. Das ist der Durchschnittskosten-Effekt. Er nimmt dir den Druck, den perfekten Zeitpunkt zu finden.', fact: 'Mal teuer, mal günstig gekauft: Der Preis mittelt sich.' },
+      { e: 'calculator', t: 'Was kleine Beträge schaffen', x: '50 € im Monat sind in 10 Jahren 6.000 €. Bei angenommenen 5 % Plus pro Jahr könnten daraus etwa 7.700 € werden. Das ist nur ein Rechenbeispiel, keine Garantie. Je früher du startest, desto mehr hilft dir der Zinseszins.', fact: 'Früh starten, regelmäßig sparen, Geduld haben.' },
+      { e: 'shield-checkmark', t: 'Das solltest du vorher wissen', x: 'Für ein echtes Depot brauchst du unter 18 deine Eltern. Vergleiche vorher die Gebühren und lege nur Geld an, das du lange nicht brauchst. Diese App ist ein Lernspiel und keine Anlageberatung.', fact: 'Gebühren prüfen und nur Geld anlegen, das du lange nicht brauchst.' },
+    ],
+    quiz: [
+      { q: 'Du sparst jeden Monat 25 €. Der Kurs fällt. Was passiert beim nächsten Kauf?', o: ['Du bekommst für 25 € mehr Anteile', 'Der Sparplan wird gelöscht', 'Du bekommst für 25 € weniger Anteile'], a: 0, why: 'Ist der Kurs niedriger, bekommst du für denselben Betrag mehr Anteile.', hint: 'Niedriger Preis: Wie viele Stücke bekommst du für 25 €?' },
+      { type: 'tf', q: 'Für einen Sparplan musst du den perfekten Einstiegszeitpunkt finden.', a: false, why: 'Genau das musst du nicht: Du kaufst regelmäßig und musst nicht raten, wann der Kurs am tiefsten ist.', hint: 'Wann kaufst du bei einem Sparplan: einmal oder regelmäßig?' },
+      { type: 'fill', q: 'Setze die richtigen Wörter ein.', text: 'Ein Sparplan in einen ___ verteilt dein Geld auf viele ___.', bank: ['Firmen', 'Steuern', 'ETF'], answer: ['ETF', 'Firmen'], why: 'Ein ETF bündelt viele Firmen, so streust du dein Geld.', hint: 'Welches Paket enthält viele Firmen?' },
+      { type: 'match', q: 'Verbinde jeden Begriff mit seiner Bedeutung.', pairs: [['Sparplan', 'Fester Betrag, jeden Monat'], ['ETF', 'Ein Paket aus vielen Aktien'], ['Zinseszins', 'Zinsen auf deine Zinsen'], ['Streuung', 'Nicht alles in einen Korb']], why: 'Mit einem Sparplan in einen ETF nutzt du Streuung und Zinseszins.', hint: 'Regelmäßig, Paket, Schneeball, Korb.' },
+    ],
+    reward: 'Du kennst jetzt den Weg zum ersten Sparplan.\nKlein anfangen, dranbleiben, Geduld haben!',
+  },
+];
+
+// Bei Mehrfachauswahl werden die Antworten pro Frage fest durchgedreht, damit die richtige Antwort nicht immer an der gleichen Stelle steht.
+LESSONS.forEach((l, li) =>
+  l.quiz.forEach((q) => {
+    if (q.type && q.type !== 'mc') return; // Wahr/Falsch, Lückentext und Zuordnen mischen sich selbst
+    const m = q as MC;
+    const r = (li + 1) % m.o.length;
+    if (r) { m.o = [...m.o.slice(r), ...m.o.slice(0, r)]; m.a = (m.a - r + m.o.length) % m.o.length; }
+  })
+);

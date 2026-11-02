@@ -1,0 +1,361 @@
+'use no memo'; // Damit sich der Dark Mode sofort überall ändert
+import { useState } from 'react';
+import { Alert, Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
+import { Logo, Text } from './Extras';
+import { C, feedback, onStyles, sound } from '../lib/feedback';
+import { SpringPressable as Tap } from './Spring';
+import * as M from '../lib/market';
+
+const W = Dimensions.get('window').width;
+const fmt0 = (x: number) => M.fmt(x).replace(',00', '');
+
+// Liniendiagramm mit gestrichelter Startlinie
+function Spark({ data, base, w, h, id }: any) {
+  const n = data.length;
+  const lo = Math.min(...data, base), hi = Math.max(...data, base), rg = hi - lo || 1;
+  const P = data.map((v: number, i: number) => ({ x: n > 1 ? (i / (n - 1)) * (w - 12) + 6 : w / 2, y: h - 8 - ((v - lo) / rg) * (h - 16) }));
+  const L = P[P.length - 1], by = h - 8 - ((base - lo) / rg) * (h - 16);
+  const d = P.map((p: any, i: number) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
+  return (
+    <Svg width={w} height={h}>
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#D7F26B" stopOpacity="0.4" />
+          <Stop offset="1" stopColor="#D7F26B" stopOpacity="0" />
+        </LinearGradient>
+      </Defs>
+      <Line x1="0" x2={w} y1={by} y2={by} stroke="rgba(255,255,255,0.28)" strokeDasharray="4 5" />
+      {n > 1 && <Path d={d + ` L${L.x} ${h} L${P[0].x} ${h} Z`} fill={`url(#${id})`} />}
+      <Path d={d} stroke="#D7F26B" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Circle cx={L.x} cy={L.y} r={6} fill="#fff" stroke="#D7F26B" strokeWidth={3} />
+    </Svg>
+  );
+}
+
+const Btn = ({ t, go, alt, off, icon }: any) => (
+  <Tap onPress={go} disabled={off} style={[D.btn, alt && D.btnAlt, off && { opacity: 0.4 }]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+      {icon ? <Ionicons name={icon} size={20} color={alt ? C.green : '#fff'} /> : null}
+      <Text style={[D.btnT, alt && { color: C.green }]}>{t}</Text>
+    </View>
+  </Tap>
+);
+
+// ---------- Szenario wählen ----------
+function Picker({ onPick }: any) {
+  return (
+    <>
+      <Text style={D.hi}>Neues Depot</Text>
+      <Text style={D.sub}>Wähle dein Szenario. Alles ist Spielgeld.</Text>
+      {M.SC.map((x) => (
+        <Tap key={x.id} onPress={() => onPick(x.id)} style={D.card}>
+          <View style={[D.ic, { backgroundColor: x.riskC + '2E' }]}><Ionicons name={x.icon as any} size={26} color={x.riskC} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={D.cardT}>{x.name}</Text>
+            <Text style={D.sub2}>{x.blurb}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <View style={[D.pill, { backgroundColor: x.riskC }]}><Text style={D.pillT}>{x.risk}</Text></View>
+              <View style={D.pillAlt}><Text style={D.pillAltT}>{fmt0(x.capital)}</Text></View>
+            </View>
+          </View>
+        </Tap>
+      ))}
+      <Text style={D.note}>Simulierte Kurse mit Spielgeld. Keine Anlageberatung.</Text>
+    </>
+  );
+}
+
+// ---------- Einzelne Position: Details, Kaufen, Verkaufen ----------
+function PositionSheet({ d, id, onClose, put }: any) {
+  const s = M.STOCKS.find((x) => x.id === id)!;
+  const [amt, setAmt] = useState('50');
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const px = d.px[id], v = M.val(d, id), g = M.gain(d, id), sh = d.pos[id] ? d.pos[id].sh : 0;
+  const cost = d.pos[id] ? d.pos[id].cost : 0, wk = M.weekly(d, id);
+  const n = Math.round(parseFloat(amt.replace(',', '.')) * 100) / 100 || 0;
+  const buyErr = n < 1 ? 'Mindestens 1 €' : n > d.cash + 1e-9 ? 'Mehr als verfügbar (' + M.fmt(d.cash) + ')' : '';
+  const sellErr = sh === 0 ? 'Du besitzt noch keine Anteile' : n < 1 ? 'Mindestens 1 €' : n > v + 0.005 ? 'Mehr als im Depot (' + M.fmt(v) + ')' : '';
+  const go = (kind: 'buy' | 'sell') => {
+    const r = kind === 'buy' ? M.buy(d, id, n) : M.sell(d, id, n);
+    if (!r.ok) { feedback.bad(); setMsg({ ok: false, t: r.err }); return; }
+    feedback.ok(); put(r.d);
+    setMsg({ ok: true, t: (kind === 'buy' ? 'Gekauft: ' : 'Verkauft: ') + M.fmt(n) });
+  };
+  const Stat = ({ l, v: val, c, h }: any) => (
+    <View style={D.stat}><Text style={D.statL}>{l}</Text><Text style={[D.statV, c && { color: c }]}>{val}</Text>{h ? <Text style={D.statH}>{h}</Text> : null}</View>
+  );
+  const gc = g.eur >= 0 ? C.mint : C.coral;
+  return (
+    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={D.back}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <View style={D.sheet}>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Logo x={s} />
+              <View style={{ flex: 1 }}>
+                <Text style={D.cardT}>{s.n}</Text>
+                <Text style={D.sub2}>{s.sector} · {s.about}</Text>
+              </View>
+              <Pressable onPress={onClose} hitSlop={12} style={D.close}><Ionicons name="close" size={20} color={C.ink} /></Pressable>
+            </View>
+
+            <View style={[D.total, { marginTop: 14 }]}>
+              <Text style={D.totalL}>KURS HEUTE</Text>
+              <Text style={[D.totalN, { fontSize: 34 }]}>{M.fmt(px)}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}><Ionicons name={wk >= 0 ? 'caret-up' : 'caret-down'} size={16} color={wk >= 0 ? C.lime : '#FF9D8F'} /><Text style={{ color: wk >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {M.pc(Math.abs(wk), false)} zur Vorwoche</Text></View>
+              <Spark data={d.ph[id]} base={d.ph[id][0]} w={W - 40 - 36} h={90} id={'p' + id} />
+            </View>
+
+            <View style={D.grid}>
+              <Stat l="ANTEILE" v={sh.toFixed(3).replace('.', ',')} h="So viele Stücke besitzt du" />
+              <Stat l="EINSTAND" v={M.fmt(cost)} h="Einstand = dein Einkaufspreis" />
+              <Stat l="AKTUELLER WERT" v={M.fmt(v)} h="So viel ist es heute wert" />
+              <Stat l="RENDITE IN €" v={(g.eur > 0 ? '+' : '') + M.fmt(g.eur)} c={sh > 0 ? gc : undefined} h="Gewinn oder Verlust in Euro" />
+              <Stat l="RENDITE IN %" v={M.pc(g.pct)} c={sh > 0 ? gc : undefined} h="Gewinn oder Verlust in Prozent" />
+              <Stat l="DIVIDENDE P. A." v={s.div > 0 ? M.pc(s.div, false) : 'keine'} h="Geld pro Jahr von der Firma" />
+            </View>
+
+            <Text style={D.sec}>Betrag</Text>
+<View style={[D.avail, n > d.cash + 1e-9 && { borderColor: C.coral, backgroundColor: C.badBg }]}>
+<View style={[D.availIc, n > d.cash + 1e-9 && { backgroundColor: C.coral }]}><Ionicons name="wallet" size={22} color="#fff" /></View>
+<View style={{ flex: 1 }}>
+<Text style={D.availL}>VERFÜGBARES GUTHABEN</Text>
+<Text style={D.availN}>{M.fmt(d.cash)}</Text>
+</View>
+{!buyErr && <View style={{ alignItems: 'flex-end' }}><Text style={D.availL}>NACH DEM KAUF</Text><Text style={D.availS}>{M.fmt(d.cash - n)}</Text></View>}
+</View>
+            <View style={D.inputRow}>
+              <TextInput value={amt} onChangeText={(t) => { setAmt(t); setMsg(null); }} keyboardType="decimal-pad" style={D.input} placeholderTextColor={C.mute} />
+              <Text style={D.inputU}>€</Text>
+            </View>
+            <View style={D.chips}>
+              {[10, 50, 100, 250].map((x) => (
+                <Pressable key={x} onPress={() => { setAmt(String(x)); setMsg(null); }} style={[D.chip, n === x && D.chipOn]}><Text style={[D.chipT, n === x && { color: '#fff' }]}>{x} €</Text></Pressable>
+              ))}
+              <Pressable onPress={() => { setAmt(String(Math.floor(d.cash * 100) / 100)); setMsg(null); }} style={D.chip}><Text style={D.chipT}>Max. kaufen</Text></Pressable>
+              {sh > 0 && <Pressable onPress={() => { setAmt(String(Math.round(v * 100) / 100)); setMsg(null); }} style={D.chip}><Text style={D.chipT}>Alles verkaufen</Text></Pressable>}
+            </View>
+                        {msg && <Text style={[D.msg, { color: msg.ok ? C.mint : C.coral }]}>{msg.t}</Text>}
+            {!msg && n > 0 && !!buyErr && <Text style={[D.msg, { color: C.coral }]}>Kaufen: {buyErr}</Text>}
+
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <View style={{ flex: 1 }}><Btn t="Kaufen" go={() => go('buy')} off={!!buyErr} /></View>
+              <View style={{ flex: 1 }}><Btn t="Verkaufen" alt go={() => go('sell')} off={!!sellErr} /></View>
+            </View>
+            <View style={{ height: 24 }} />
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+// ---------- Hauptansicht ----------
+export default function Depot({ dep, onLearn }: any) {
+  const { d, put } = dep;
+  const [open, setOpen] = useState<string | null>(null);
+  const [allTx, setAllTx] = useState(false);
+  if (d === undefined) return null;
+  if (d === null) return <Picker onPick={(id: string) => put(M.newGame(id))} />;
+
+  const sc = M.SC.find((x) => x.id === d.sc) || M.SC[0];
+  const tot = M.total(d), inv = M.invested(d), diff = tot - d.start, pct = diff / d.start;
+  const over = d.w >= M.WEEKS;
+  const today = d.log.filter((l: any) => l.w === d.w);
+  const held = M.STOCKS.filter((s) => d.pos[s.id]).length;
+  const bought = new Set(d.tx.filter((t: any) => t.t === 'buy').map((t: any) => t.id)).size;
+  const al = M.alloc(d);
+
+  const next = (untilNews: boolean) => {
+    const r = M.advance(d, untilNews);
+    put(r);
+    if (r.divs > d.divs) sound('coin');
+    else if (r.log.length > d.log.length) feedback.ok();
+  };
+  const restart = () => Alert.alert('Neues Szenario wählen?', 'Dein jetziges Depot wird gelöscht.', [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Neu starten', style: 'destructive', onPress: () => put(null) }]);
+
+  const tip = held === 0 ? 'Noch nichts investiert. Tippe unten auf eine Firma, um zu kaufen.'
+    : held === 1 ? 'Nur eine Position: Hat diese Firma Pech, trifft es dein ganzes investiertes Geld. Probier Streuung!'
+    : d.pos.etf ? 'Der Welt-ETF streut dein Geld schon automatisch auf viele Firmen.'
+    : 'Gut verteilt: Mehrere Firmen verteilen das Risiko.';
+
+  return (
+    <>
+      <Text style={D.hi}>Mein Depot</Text>
+      <Text style={D.sub}>Woche {d.w} von {M.WEEKS} · {sc.name}</Text>
+
+      <View style={D.total}>
+        <Text style={D.totalL}>GESAMTWERT</Text>
+        <Text style={D.totalN}>{M.fmt(tot)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><Ionicons name={diff >= 0 ? 'caret-up' : 'caret-down'} size={18} color={diff >= 0 ? C.lime : '#FF9D8F'} /><Text style={{ color: diff >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {diff >= 0 ? '+' : ''}{M.fmt(diff)} ({M.pc(pct)}) seit Start</Text></View>
+        <Spark data={d.vh} base={d.start} w={W - 76} h={100} id="tot" />
+        <View style={D.two}>
+          <View style={D.tile}><Text style={D.tileL}>VERFÜGBAR</Text><Text style={D.tileN}>{M.fmt(d.cash)}</Text></View>
+          <View style={D.tile}><Text style={D.tileL}>INVESTIERT</Text><Text style={D.tileN}>{M.fmt(inv)}</Text></View>
+        </View>
+      </View>
+
+      {today.map((l: any, k: number) => (
+        <View key={k} style={[D.news, { backgroundColor: l.up ? C.okBg : C.badBg }]}>
+          <Ionicons name={l.icon} size={24} color={l.up ? C.mint : C.coral} />
+          <Text style={D.newsT}>Nachricht: {l.text}</Text>
+        </View>
+      ))}
+
+      {!over ? (
+        <>
+          <View style={D.time}>
+            <View style={D.timeIc}><Ionicons name="play-forward" size={20} color={C.green} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={D.timeT}>Zeit vorspulen</Text>
+              <Text style={D.timeS}>Die Zeit läuft nur, wenn du sie vorspulst. Jede Woche ändern sich die Kurse. So siehst du, wie sich dein Depot entwickelt.</Text>
+            </View>
+          </View>
+          <Btn t="Eine Woche vorspulen" icon="play-forward" go={() => next(false)} />
+          <Btn t="Bis zur nächsten Nachricht" icon="play-skip-forward" alt go={() => next(true)} />
+        </>
+      ) : (
+        <View style={[D.total, { marginTop: 16 }]}>
+          <Text style={D.totalL}>JAHRESBILANZ</Text>
+          <Text style={D.totalN}>{diff >= 0 ? '+' : ''}{M.fmt(diff)}</Text>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Rendite {M.pc(pct)} · Dividenden {M.fmt(d.divs)} · Verkaufsgewinn {M.fmt(d.real)}</Text>
+          <Text style={{ color: '#fff', marginTop: 8, lineHeight: 21 }}>
+            {bought >= 3 || d.pos.etf ? 'Stark! Du hast dein Geld auf mehrere Firmen verteilt. Das ist Streuung.' : bought === 2 ? 'Gut! Zwei Firmen verteilen das Risiko. Mit mehr wird es noch ruhiger.' : 'Fast alles auf eine Karte gesetzt. Probier es mit mehreren Firmen oder dem Welt-ETF.'}
+          </Text>
+          <Btn t="Neues Szenario wählen" go={() => put(null)} />
+          <Btn t="Weiter lernen" alt go={onLearn} />
+        </View>
+      )}
+
+      <Text style={D.sec}>Aufteilung</Text>
+      <View style={D.box}>
+        <View style={D.stack}>{al.map((a) => <View key={a.id} style={{ flex: a.v, backgroundColor: a.c }} />)}</View>
+        {al.map((a) => (
+          <View key={a.id} style={D.leg}>
+            <View style={[D.dot, { backgroundColor: a.c }]} />
+            <Text style={D.legN}>{a.n}</Text>
+            <Text style={D.legV}>{M.fmt(a.v)} · {((a.v / tot) * 100).toFixed(0)} %</Text>
+          </View>
+        ))}
+        <Text style={D.hint}>{tip}</Text>
+      </View>
+
+      <Text style={D.sec}>Märkte</Text>
+      {M.STOCKS.map((s) => {
+        const v = M.val(d, s.id), g = M.gain(d, s.id), wk = M.weekly(d, s.id);
+        return (
+          <Tap key={s.id} onPress={() => setOpen(s.id)} style={[D.card, v > 0 && { borderColor: C.mint }]}>
+            <Logo x={s} />
+            <View style={{ flex: 1 }}>
+              <Text style={D.cardT}>{s.n}</Text>
+              <Text style={D.sub2} numberOfLines={1}>{v > 0 ? M.fmt(v) + ' · ' + M.pc(g.pct) : s.sector + ' · ' + M.fmt(d.px[s.id])}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}><Ionicons name={wk >= 0 ? 'caret-up' : 'caret-down'} size={16} color={wk >= 0 ? C.mint : C.coral} /><Text style={{ color: wk >= 0 ? C.mint : C.coral, fontWeight: '800' }}> {M.pc(Math.abs(wk), false)}</Text></View>
+            <Ionicons name="chevron-forward" size={18} color={C.mute} />
+          </Tap>
+        );
+      })}
+
+      <Text style={D.sec}>Verlauf</Text>
+      {d.tx.length === 0 ? <Text style={D.sub}>Noch keine Käufe oder Verkäufe.</Text> : d.tx.slice().reverse().slice(0, allTx ? 200 : 5).map((t: any, k: number) => {
+        const s = M.STOCKS.find((x) => x.id === t.id)!;
+        const lab = t.t === 'buy' ? 'Kauf' : t.t === 'sell' ? 'Verkauf' : 'Dividende';
+        return (
+          <View key={k} style={D.txRow}>
+            <Ionicons name={(t.t === 'buy' ? 'cart' : t.t === 'sell' ? 'cash' : 'gift') as any} size={24} color={t.t === 'buy' ? C.ink : C.mint} />
+            <View style={{ flex: 1 }}>
+              <Text style={D.txT}>{lab} · {s.n}</Text>
+              <Text style={D.sub2}>Woche {t.w} · {t.sh.toFixed(3).replace('.', ',')} Anteile à {M.fmt(t.px)}</Text>
+            </View>
+            <Text style={[D.txV, { color: t.t === 'buy' ? C.ink : C.mint }]}>{t.t === 'buy' ? '-' : '+'}{M.fmt(t.eur)}</Text>
+          </View>
+        );
+      })}
+      {d.tx.length > 5 && <Text style={D.more} onPress={() => setAllTx(!allTx)}>{allTx ? 'Weniger anzeigen' : 'Alle ' + d.tx.length + ' anzeigen'}</Text>}
+
+      <Tap onPress={restart} style={D.newCard}>
+<View style={D.newIc}><Ionicons name="refresh" size={28} color={C.deep} /></View>
+<View style={{ flex: 1 }}>
+<Text style={D.newT}>Neues Szenario wählen</Text>
+<Text style={D.newS}>Starte ein frisches Depot mit einem anderen Markt.</Text>
+</View>
+<Ionicons name="chevron-forward" size={22} color={C.lime} />
+</Tap>
+      <Text style={D.note}>Simulierte Kurse mit Spielgeld. Keine Anlageberatung.</Text>
+
+      {open && <PositionSheet d={d} id={open} onClose={() => setOpen(null)} put={put} />}
+    </>
+  );
+}
+
+const mkD = () => StyleSheet.create({
+  hi: { fontSize: 32, fontWeight: '900', letterSpacing: -1, color: C.ink },
+  sub: { fontSize: 14, color: C.mute, fontWeight: '500', marginTop: 2 },
+  sub2: { fontSize: 13.5, color: C.mute, fontWeight: '500', marginTop: 2 },
+  sec: { fontSize: 20, fontWeight: '900', color: C.ink, letterSpacing: -0.4, marginTop: 24, marginBottom: 2 },
+  total: { backgroundColor: C.deep, borderRadius: 26, padding: 18, marginTop: 16 },
+  totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
+  totalN: { color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: -1.5, marginVertical: 2 },
+  two: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  tile: { flex: 1, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, padding: 12 },
+  tileL: { color: C.lime, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  tileN: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 2 },
+  news: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, padding: 14, marginTop: 14 },
+  newsT: { flex: 1, color: C.ink, fontWeight: '800', fontSize: 15, lineHeight: 20 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, padding: 14, marginTop: 12 },
+  cardT: { fontSize: 17, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },
+  ic: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  pill: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 99 },
+  pillT: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  pillAlt: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 99, backgroundColor: C.tile },
+  pillAltT: { color: C.ink, fontWeight: '800', fontSize: 12 },
+  box: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, padding: 14, marginTop: 10 },
+  stack: { flexDirection: 'row', height: 16, borderRadius: 9, overflow: 'hidden', marginBottom: 12, backgroundColor: C.line },
+  leg: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  legN: { flex: 1, color: C.ink, fontWeight: '700', fontSize: 15 },
+  legV: { color: C.mute, fontWeight: '700', fontSize: 14 },
+  hint: { color: C.mute, fontSize: 13.5, lineHeight: 19, marginTop: 8 },
+  txRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
+  txT: { color: C.ink, fontWeight: '800', fontSize: 15 },
+  txV: { fontWeight: '900', fontSize: 15 },
+  newCard: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.deep, borderRadius: 26, padding: 18, marginTop: 26, borderBottomWidth: 5, borderBottomColor: C.dark },
+  newIc: { width: 56, height: 56, borderRadius: 28, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
+  newT: { color: '#fff', fontSize: 19, fontWeight: '900', letterSpacing: -0.4 },
+  newS: { color: 'rgba(255,255,255,0.8)', fontSize: 13.5, fontWeight: '600', marginTop: 2 },
+  more: { textAlign: 'center', color: C.green, fontWeight: '800', fontSize: 15, marginTop: 16, padding: 6 },
+  btn: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 16, alignItems: 'center', marginTop: 14, borderBottomWidth: 4, borderBottomColor: C.dark },
+  btnAlt: { backgroundColor: C.tile2, borderBottomColor: C.tile3 },
+  btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  note: { textAlign: 'center', color: C.mute, fontSize: 12.5, marginTop: 16 },
+  back: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { maxHeight: '90%', backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 8 },
+  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
+  stat: { width: (W - 40 - 10) / 2, backgroundColor: C.card, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, padding: 12 },
+  statL: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
+  statV: { color: C.ink, fontSize: 17, fontWeight: '900', marginTop: 3 },
+  statH: { color: C.mute, fontSize: 12, fontWeight: '600', marginTop: 4, lineHeight: 16 },
+  time: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 14, marginBottom: 2 },
+  timeIc: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
+  timeT: { color: C.ink, fontSize: 16, fontWeight: '800' },
+  timeS: { color: C.mute, fontSize: 13.5, fontWeight: '600', lineHeight: 19, marginTop: 1 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 14, marginTop: 8 },
+  input: { flex: 1, fontSize: 24, fontWeight: '900', color: C.ink, paddingVertical: 12 },
+  inputU: { fontSize: 22, fontWeight: '900', color: C.mute },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  chip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 99, backgroundColor: C.tile },
+  chipOn: { backgroundColor: C.deep },
+  chipT: { color: C.ink, fontWeight: '800', fontSize: 14 },
+  avail: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.okBg, borderRadius: 18, borderWidth: 1.5, borderColor: C.mint, padding: 12, marginTop: 8 },
+  availIc: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' },
+  availL: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 0.9 },
+  availN: { color: C.ink, fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
+  availS: { color: C.ink, fontSize: 16, fontWeight: '900' },
+  msg: { fontWeight: '800', fontSize: 14.5, marginTop: 8 },
+});
+let D: any;
+onStyles(() => { D = mkD(); });
