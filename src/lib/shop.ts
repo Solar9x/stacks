@@ -1,0 +1,22 @@
+// Shop items (bought with learning coins, never with real money). Shared by the app and the server.
+// k = which profile slot the item fills, e = artwork id, c = price in coins.
+export type ShopItem = { id: string; k: 'freeze' | 'avatar' | 'theme' | 'badge'; e: string; n: string; d: string; c: number };
+
+export const ITEMS: ShopItem[] = [
+  { id: 'freeze', k: 'freeze', e: 'freeze', n: 'Streak-Freeze', d: 'Rettet deine Serie 1 Tag', c: 50 },
+  { id: 'robot', k: 'avatar', e: 'robot', n: 'Robo', d: 'Avatar', c: 0 }, { id: 'bear', k: 'avatar', e: 'bear', n: 'Bär', d: 'Avatar', c: 40 },
+  { id: 'cat', k: 'avatar', e: 'cat', n: 'Katze', d: 'Avatar', c: 40 }, { id: 'frog', k: 'avatar', e: 'frog', n: 'Frosch', d: 'Avatar', c: 50 },
+  { id: 'fox', k: 'avatar', e: 'fox', n: 'Fuchs', d: 'Avatar', c: 30 }, { id: 'panda', k: 'avatar', e: 'panda', n: 'Panda', d: 'Avatar', c: 30 },
+  { id: 'lion', k: 'avatar', e: 'lion', n: 'Löwe', d: 'Avatar', c: 40 }, { id: 'rocket', k: 'avatar', e: 'rocket', n: 'Rakete', d: 'Avatar', c: 60 },
+  { id: 'nacht', k: 'theme', e: 'nacht', n: 'Nacht', d: 'Theme', c: 60 }, { id: 'sunset', k: 'theme', e: 'sunset', n: 'Sunset', d: 'Theme', c: 60 },
+  { id: 'neon', k: 'theme', e: 'neon', n: 'Neon Mint', d: 'Theme', c: 70 }, { id: 'cyber', k: 'theme', e: 'cyber', n: 'Cyberpunk', d: 'Theme', c: 90 },
+  { id: 'ocean', k: 'theme', e: 'ocean', n: 'Ocean Blue', d: 'Theme', c: 70 },
+  { id: 'star', k: 'badge', e: 'star', n: 'Star', d: 'Profil-Badge', c: 40 }, { id: 'bolt', k: 'badge', e: 'bolt', n: 'Blitz', d: 'Profil-Badge', c: 50 },
+  { id: 'flame', k: 'badge', e: 'flame', n: 'Flamme', d: 'Profil-Badge', c: 60 }, { id: 'trophy', k: 'badge', e: 'trophy', n: 'Pokal', d: 'Profil-Badge', c: 80 },
+  { id: 'crown', k: 'badge', e: 'crown', n: 'Krone', d: 'Profil-Badge', c: 100 }, { id: 'diamond', k: 'badge', e: 'diamond', n: 'Diamant', d: 'Profil-Badge', c: 120 },
+];
+
+// Value stored in the profile slot when the item is equipped (themes store their id, the rest their artwork).
+export const slotValue = (it: ShopItem) => (it.k === 'theme' ? it.id : it.e);
+// Always available without buying: the default avatar and theme.
+export const FREE = new Set(['robot', 'wald']);

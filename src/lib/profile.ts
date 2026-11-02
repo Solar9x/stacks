@@ -1,0 +1,48 @@
+// Learning profile: shape and pure rules. Shared by the app and the server (no React Native imports here).
+// The server is the source of truth; the app only displays it and sends actions.
+import type { Saved } from './progress';
+
+export type Profile = {
+  onboarded: boolean; level: 1 | 2 | 3; xp: number; coins: number; streak: number; lastDay: number; freezes: number;
+  avatar: string; badge: string; theme: string; owned: string[]; weekXp: number; weekId: number; storyDay: number; lessonDone: boolean; quizzes: number; lessons: string[]; lvlPaid: number; unlockAll: boolean; ach: string[]; terms: string[]; perfect: number; prog: Record<string, Saved>; bossBest: number; chests: string[];
+  // Daily goal: XP earned today (dayId = local day number) and the chosen target.
+  dayXp: number; dayId: number; dailyGoal: number; goalDay: number;
+};
+
+export const DAILY_GOALS = [10, 20, 30, 50];
+
+export const emptyProfile: Profile = { onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: 'robot', badge: '', theme: 'wald', owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0 };
+
+// Local day number for a UTC timestamp and the client's timezone offset (minutes, as Date#getTimezoneOffset).
+export const dayNumber = (ms: number, tzOffsetMin = 0) => Math.floor((ms - tzOffsetMin * 60000) / 864e5);
+
+// Reset of the learning path: lessons, saved state, XP, level and chests go back to the start.
+// Coins, shop, streak, achievements and glossary stay.
+export const freshProfile = (o: Profile): Profile => ({
+  ...emptyProfile, onboarded: true, level: 1,
+  coins: o.coins, streak: o.streak, lastDay: o.lastDay, freezes: o.freezes, avatar: o.avatar, badge: o.badge, theme: o.theme,
+  owned: o.owned, storyDay: o.storyDay, weekId: o.weekId, ach: o.ach, terms: o.terms, bossBest: o.bossBest, dailyGoal: o.dailyGoal,
+});
+
+// Day rollover when the profile is loaded: weekly league XP, daily XP, and a streak that was missed.
+export function rollover(p: Profile, today: number): Profile {
+  const n = { ...p };
+  if (n.weekId !== Math.floor(today / 7)) { n.weekId = Math.floor(today / 7); n.weekXp = 0; }
+  if (n.dayId !== today) { n.dayId = today; n.dayXp = 0; }
+  const gap = today - n.lastDay;
+  // A streak survives one missed day if a streak freeze is available (it is used when you learn again).
+  if (n.lastDay && n.streak > 0 && (gap > 2 || (gap === 2 && n.freezes <= 0))) n.streak = 0;
+  return n;
+}
+
+// A day counts for the streak as soon as you earn XP on it (finish a lesson, a boss fight or a story quiz).
+export function markActive(p: Profile, today: number): Profile {
+  const n = { ...p };
+  const gap = today - n.lastDay;
+  if (n.lastDay === today && n.streak > 0) return n;
+  if (n.lastDay && gap === 1 && n.streak > 0) n.streak++;
+  else if (n.lastDay && gap === 2 && n.freezes > 0 && n.streak > 0) { n.freezes--; n.streak++; }
+  else n.streak = 1;
+  n.lastDay = today;
+  return n;
+}

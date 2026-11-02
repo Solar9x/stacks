@@ -41,3 +41,9 @@ app-example
 # generated native folders
 /ios
 /android
+
+# local env and data
+.env
+server/data/
+server/node_modules/
+
