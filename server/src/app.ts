@@ -9,14 +9,29 @@ import { tx, type DB } from './db';
 import * as L from './learning/service';
 import type { MarketService, QuoteResult } from './market/service';
 import { HISTORY_RANGES, MarketDataError, type HistoryRange } from './market/types';
+import { catalogByKey, catalogCard, searchCatalog, seedCatalog } from './market/catalog';
 import { curated, UNIVERSE } from './market/universe';
+import { ASSET_ID } from './knowledge/policy';
+import { readKnowledge } from './knowledge/service';
 import { cancelOrder, openAccount, OrderError, placeOrder, processPendingOrders, type TradingDeps } from './trading/engine';
 import { history, valuePortfolio, verifyLedger } from './trading/portfolio';
+import { browseUniverse, classCounts, universeItem, universeStatus, type UniverseItem } from './universe/browse';
+import { typeLabel } from './universe/classify';
+import { logoFile, logoMapping, type LogoCategory } from './universe/logos';
+import type { UniverseRunner } from './universe/runner';
+import type { SearchResult } from './market/types';
 
-export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number };
+export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null };
 type Env = { Variables: { userId: string; token: string } };
 
-const KEY = /^[A-Z0-9.\-]{1,12}:[A-Za-z0-9 .\-]{2,20}$/;
+const KEY = /^[A-Za-z0-9.\-]{1,24}:[A-Za-z0-9 .\-]{2,20}$/;
+const notTradable = (key: string) => key.endsWith(':INDEX') || key.endsWith(':FX');
+const CATALOG_CATEGORY: Record<string, LogoCategory> = { stock: 'equity', etf: 'fund', crypto: 'crypto' };
+
+function searchRow(u: UniverseItem): SearchResult {
+  const [, venue] = u.key.split(':');
+  return { key: u.key, symbol: u.ticker, name: u.name, exchange: venue, mic: u.exchange, currency: u.currency, type: typeLabel(u.class, u.type), country: null };
+}
 const err = (c: Context, status: number, code: string, message: string) => c.json({ error: { code, message } }, status as any);
 
 export function quoteJson(r: QuoteResult) {
@@ -26,11 +41,14 @@ export function quoteJson(r: QuoteResult) {
 export function createApp(deps: AppDeps) {
   const { db, market, cfg } = deps;
   const now = deps.now ?? Date.now;
+  seedCatalog(db, now());
   const trading: TradingDeps = { db, market, cfg: cfg.trading, now };
   const throttle = new LoginThrottle();
   const app = new Hono<Env>();
 
-  app.use('*', secureHeaders());
+  const headers = secureHeaders();
+  // Logo files are embedded cross-origin by the web client, so they get their own locked-down headers instead.
+  app.use('*', (c, next) => (c.req.path.startsWith('/api/logo/') ? next() : headers(c, next)));
   app.use('/api/*', cors({ origin: (o) => (!o || cfg.corsOrigins.includes(o) || cfg.corsOrigins.includes('*') ? o : null), allowHeaders: ['Authorization', 'Content-Type', 'X-TZ-Offset'], allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }));
   app.use('/api/*', bodyLimit({ maxSize: 512 * 1024, onError: (c) => err(c, 413, 'too_large', 'Anfrage zu groß.') }));
 
@@ -61,6 +79,17 @@ export function createApp(deps: AppDeps) {
 
   // ---------- public ----------
   app.get('/api/health', (c) => c.json({ ok: true }));
+  // Verified Massive branding, already fetched with the server key and checked against the branding path.
+  // The browser receives these bytes only. It never sees the Massive URL or the API key, and it cannot pass its own URL.
+  app.get('/api/logo/:id', (c) => {
+    const id = Number(c.req.param('id'));
+    const f = Number.isSafeInteger(id) && id > 0 ? logoFile(db, id) : undefined;
+    const base = { 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
+    if (!f) return c.body(null, 404, base);
+    const etag = '"' + f.sha256 + '"';
+    if (c.req.header('If-None-Match') === etag) return c.body(null, 304, { ...base, ETag: etag });
+    return c.body(new Uint8Array(f.bytes), 200, { ...base, 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=86400', ETag: etag });
+  });
   app.get('/api/config', (c) =>
     c.json({
       devTools: cfg.devTools,
@@ -177,20 +206,92 @@ export function createApp(deps: AppDeps) {
     const group = c.req.query('group') ?? 'popular';
     const items = UNIVERSE.filter((u) => u.group === group);
     const quotes = await market.getQuotes(items.map((i) => i.key), { priority: 'low' });
-    return c.json({ items: items.map((i) => ({ ...i, quote: quoteJson(quotes[i.key]) })) });
+    return c.json({ items: items.map((i) => ({ key: i.key, name: i.name, group: i.group, quote: quoteJson(quotes[i.key]) })) });
   });
   app.get('/api/market/quotes', async (c) => {
     const keys = (c.req.query('keys') ?? '').split(',').map((s) => s.trim()).filter((k) => KEY.test(k)).slice(0, 30);
     const quotes = await market.getQuotes(keys, { priority: 'low' });
     return c.json({ quotes: Object.fromEntries(keys.map((k) => [k, quoteJson(quotes[k])])) });
   });
-  app.get('/api/market/search', async (c) => c.json({ results: await market.search(c.req.query('q') ?? '') }));
+  // Curated catalog first, then the synced Massive universe, then the live provider search as a fallback.
+  app.get('/api/market/search', async (c) => {
+    const q = (c.req.query('q') ?? '').trim().slice(0, 40);
+    if (!q) return c.json({ results: [] });
+    const out: SearchResult[] = [];
+    const seen = new Set<string>();
+    const add = (r: SearchResult) => {
+      if (!seen.has(r.key) && out.length < 20) { seen.add(r.key); out.push(r); }
+    };
+    searchCatalog(q).forEach(add);
+    browseUniverse(db, { q, limit: 20 }).items.map(searchRow).forEach(add);
+    if (out.length < 20) (await market.search(q)).forEach(add);
+    return c.json({ results: out });
+  });
   app.get('/api/market/instrument/:key', async (c) => {
     const key = keyParam(c);
     const [q, p] = await Promise.all([market.getQuote(key, { priority: 'normal' }), market.profile(key)]);
     const cur = curated(key);
+    const u = universeItem(db, key);
+    if (u) void deps.universe?.viewed(key);
     const watched = !!db.prepare('SELECT 1 FROM watchlist WHERE user_id = ? AND symbol = ?').get(c.get('userId'), key);
-    return c.json({ key, name: cur?.name ?? null, about: p.about, profile: p.profile, quote: quoteJson(q), watched });
+    const fx = q.ok && !key.endsWith(':INDEX') ? await market.fxToEur(q.quote.currency, { priority: 'normal' }) : null;
+    const logo = logoMapping(db, key, CATALOG_CATEGORY[catalogByKey(key)?.kind ?? ''] ?? 'other');
+    const universe = u && {
+      name: u.name, assetName: u.assetName, market: u.market, class: u.class, type: typeLabel(u.class, u.type), exchange: u.exchange, currency: u.currency, base: u.base, quote: u.quote,
+      active: u.active, delistedAt: u.delistedAt, compositeFigi: u.compositeFigi, shareClassFigi: u.shareClassFigi, cik: u.cik, canonicalId: u.canonicalId, network: u.network,
+      contract: u.contract, homepage: u.homepage, lastSyncedAt: u.lastSyncedAt,
+    };
+    return c.json({
+      key, name: cur?.name ?? u?.name ?? null, about: null, catalog: catalogCard(key), universe, logo, tradable: !notTradable(key) && (u ? u.active : true),
+      profile: p.profile, quote: quoteJson(q), watched, fx: fx && fx.ok ? { rate: fx.rate.toDecimalPlaces(8).toFixed(), pair: fx.pair, asOf: fx.asOf } : null,
+    });
+  });
+
+  // ---------- synced asset universe ----------
+  app.get('/api/universe', (c) => {
+    const page = browseUniverse(db, {
+      cls: c.req.query('class') || undefined, market: c.req.query('market') || undefined, q: c.req.query('q') || undefined,
+      cursor: c.req.query('cursor') || undefined, limit: Number(c.req.query('limit') ?? 40) || 40,
+    });
+    // Names return immediately. A cold grouped-daily download covers every US stock and would hold this response shut.
+    return c.json({
+      items: page.items.map((i) => ({ key: i.key, name: i.name, ticker: i.ticker, class: i.class, market: i.market, type: typeLabel(i.class, i.type), exchange: i.exchange, currency: i.currency, quote: null })),
+      next: page.next,
+    });
+  });
+  app.get('/api/universe/counts', (c) => {
+    const s = universeStatus(db);
+    return c.json({ classes: classCounts(db), complete: s.complete, markets: s.markets.map((m) => ({ market: m.market, active: m.active, lastCompleteAt: m.lastCompleteAt })) });
+  });
+  app.get('/api/logos', (c) => {
+    const keys = (c.req.query('keys') ?? '').split(',').map((s) => s.trim()).filter((k) => KEY.test(k)).slice(0, 60);
+    return c.json({ logos: Object.fromEntries(keys.map((k) => [k, logoMapping(db, k, CATALOG_CATEGORY[catalogByKey(k)?.kind ?? ''] ?? 'other')])) });
+  });
+  app.get('/api/admin/universe/status', (c) => {
+    if (!cfg.devTools) return err(c, 404, 'not_found', 'Nicht gefunden.');
+    return c.json({ ...universeStatus(db), syncing: deps.universe?.syncing ?? false, configured: !!deps.universe });
+  });
+  app.post('/api/admin/universe/sync', (c) => {
+    if (!cfg.devTools) return err(c, 404, 'not_found', 'Nicht gefunden.');
+    if (!deps.universe) return err(c, 503, 'not_configured', 'Ohne MASSIVE_API_KEY ist kein Abgleich möglich.');
+    const already = deps.universe.syncing;
+    deps.universe.syncNow().catch(() => {});
+    return c.json({ started: !already, syncing: true }, 202);
+  });
+  app.post('/api/admin/logos/:id/review', async (c) => {
+    if (!cfg.devTools) return err(c, 404, 'not_found', 'Nicht gefunden.');
+    const b = await body(c, z.object({ decision: z.enum(['approve', 'reject']), note: z.string().max(300).optional() }));
+    const row = db.prepare("SELECT id, asset_id, bytes FROM asset_logos WHERE id = ? AND status = 'pending_review'").get(Number(c.req.param('id'))) as { id: number; asset_id: string; bytes: Uint8Array | null } | undefined;
+    if (!row || !row.bytes) return err(c, 404, 'not_found', 'Kein Logo zur Prüfung gefunden.');
+    const status = b.decision === 'approve' ? 'verified' : 'rejected';
+    db.prepare('UPDATE asset_logos SET status = ?, status_reason = ?, verified_at = ?, checked_at = ? WHERE id = ?').run(status, 'Manuelle Prüfung' + (b.note ? ': ' + b.note : ''), b.decision === 'approve' ? now() : null, now(), row.id);
+    db.prepare('UPDATE market_assets SET branding_status = ? WHERE id = ?').run(status, row.asset_id);
+    return c.json({ ok: true, status });
+  });
+  app.get('/api/knowledge/:key', (c) => {
+    const key = decodeURIComponent(c.req.param('key') ?? '');
+    if (!ASSET_ID.test(key)) throw new OrderError(422, 'invalid_key', 'Ungültiges Wertpapier-Kürzel.');
+    return c.json(readKnowledge(db, key, now()));
   });
   app.get('/api/market/history/:key', async (c) => {
     const key = keyParam(c);
@@ -216,7 +317,7 @@ export function createApp(deps: AppDeps) {
     const count = (db.prepare('SELECT COUNT(*) AS n FROM watchlist WHERE user_id = ?').get(c.get('userId')) as { n: number }).n;
     if (count >= 50) return err(c, 422, 'watchlist_full', 'Deine Watchlist ist voll (maximal 50 Einträge).');
     const [, exchange] = key.split(':');
-    db.prepare('INSERT OR IGNORE INTO watchlist (user_id, symbol, name, exchange, added_at) VALUES (?, ?, ?, ?, ?)').run(c.get('userId'), key, b.name ?? curated(key)?.name ?? null, exchange, now());
+    db.prepare('INSERT OR IGNORE INTO watchlist (user_id, symbol, name, exchange, added_at) VALUES (?, ?, ?, ?, ?)').run(c.get('userId'), key, b.name ?? curated(key)?.name ?? universeItem(db, key)?.name ?? null, exchange, now());
     return c.json({ ok: true, ...withStats(c, L.getProfile(lctx(c))) });
   });
   app.delete('/api/watchlist/:key', (c) => {

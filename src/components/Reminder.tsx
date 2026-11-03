@@ -72,7 +72,7 @@ export function ReminderRow({ streak }: { streak: number }) {
               const on = r.h === h && r.m === m;
               return (
                 <Tap key={h + ':' + m} onPress={() => apply({ ...r, h, m })} style={[R.chip, on && R.chipOn]}>
-                  <Text style={[R.chipT, on && { color: '#fff' }]}>{timeLabel({ h, m }).replace(' Uhr', '')}</Text>
+                  <Text style={[R.chipT, on && { color: C.onAccent }]}>{timeLabel({ h, m }).replace(' Uhr', '')}</Text>
                 </Tap>
               );
             })}
@@ -86,21 +86,21 @@ export function ReminderRow({ streak }: { streak: number }) {
 }
 
 const mkR = () => StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
   rn: { fontSize: 16, fontWeight: '800', color: C.ink },
   rd: { fontSize: 13, color: C.mute },
   warn: { flexDirection: 'row', gap: 10, backgroundColor: C.badBg, borderRadius: 18, padding: 14, marginTop: 10 },
   warnT: { color: C.ink, fontWeight: '700', fontSize: 14, lineHeight: 20 },
   warnBtn: { alignSelf: 'flex-start', backgroundColor: C.coral, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14, marginTop: 10 },
   warnBtnT: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  card: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, padding: 14, marginTop: 10 },
+  card: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 10 },
   cl: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   step: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   sq: { width: 48, height: 48, borderRadius: 16, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   time: { color: C.ink, fontSize: 30, fontWeight: '900', letterSpacing: -0.8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 99, backgroundColor: C.tile },
-  chipOn: { backgroundColor: C.deep },
+  chipOn: { backgroundColor: C.accent },
   chipT: { color: C.ink, fontWeight: '800', fontSize: 14 },
   test: { alignItems: 'center', backgroundColor: C.tile2, borderRadius: 14, paddingVertical: 12, marginTop: 14, borderBottomWidth: 3, borderBottomColor: C.tile3 },
   testT: { color: C.green, fontWeight: '800', fontSize: 15 },

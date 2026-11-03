@@ -1,17 +1,31 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { feedback } from '../lib/feedback';
 
-// Button mit federndem Scale-Effekt und Vibration
-export function SpringPressable({ onPress, style, children, disabled, haptic = true }: any) {
+const pressIn = { damping: 22, stiffness: 520, mass: 0.35 };
+const pressOut = { damping: 16, stiffness: 260, mass: 0.45 };
+
+// Leichtes Eindrücken statt eines harten Sprungs
+export function SpringPressable({ onPress, style, children, disabled, haptic = true, accessibilityLabel }: any) {
   const scale = useSharedValue(1);
-  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const dim = useSharedValue(1);
+  const anim = useAnimatedStyle(() => ({ opacity: dim.value, transform: [{ scale: scale.value }] }));
   return (
     <Pressable
       disabled={disabled}
-      onPressIn={() => { scale.value = withSpring(0.95, { damping: 14, stiffness: 420 }); }}
-      onPressOut={() => { scale.value = withSpring(1, { damping: 9, stiffness: 260 }); }}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled }}
+      style={Platform.OS === 'web' ? ({ cursor: disabled ? 'default' : 'pointer' } as any) : undefined}
+      onPressIn={() => {
+        scale.value = withSpring(0.975, pressIn);
+        dim.value = withTiming(0.9, { duration: 90 });
+      }}
+      onPressOut={() => {
+        scale.value = withSpring(1, pressOut);
+        dim.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
+      }}
       onPress={() => { if (haptic) feedback.tap(); onPress?.(); }}
     >
       <Animated.View style={[style, anim]}>{children}</Animated.View>
@@ -23,7 +37,7 @@ export function SpringPressable({ onPress, style, children, disabled, haptic = t
 export function XPBar({ value, max = 100, dark }: { value: number; max?: number; dark?: boolean }) {
   const p = useSharedValue(0);
   useEffect(() => {
-    p.value = withTiming(Math.max(0, Math.min(1, value / max)), { duration: 900, easing: Easing.out(Easing.cubic) });
+    p.value = withTiming(Math.max(0, Math.min(1, value / max)), { duration: 720, easing: Easing.out(Easing.cubic) });
   }, [value, max]);
   const fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
   return (
@@ -34,9 +48,8 @@ export function XPBar({ value, max = 100, dark }: { value: number; max?: number;
 }
 
 const st = StyleSheet.create({
-  track: { height: 12, backgroundColor: '#E2DCCD', borderRadius: 9, overflow: 'hidden', marginBottom: 6 },
-  trackDark: { backgroundColor: 'rgba(255,255,255,0.18)' },
-  fill: { height: '100%', backgroundColor: '#0F5B43', borderRadius: 9 },
-  fillDark: { backgroundColor: '#D7F26B' },
+  track: { height: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 99, overflow: 'hidden', marginBottom: 6 },
+  trackDark: { backgroundColor: 'rgba(255,255,255,0.16)' },
+  fill: { height: '100%', backgroundColor: '#D6F25A', borderRadius: 99 },
+  fillDark: { backgroundColor: '#D6F25A' },
 });
-

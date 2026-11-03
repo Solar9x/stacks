@@ -7,7 +7,7 @@ import { Choice, QC, Text } from './Extras';
 import { QuestionBody, Q_LABEL, qType } from './Questions';
 import { SpringPressable as Tap } from './Spring';
 import { C, feedback, onStyles } from '../lib/feedback';
-import { BOSS_HEARTS, BOSS_HP, POOL, buildPool, damage, loseReward, multiplier, rightAnswer, timeFor, winReward } from '../lib/boss';
+import { BOSS_HEARTS, BOSS_HP, POOL, buildPool, damage, multiplier, rightAnswer, timeFor } from '../lib/boss';
 import type { MC, Question } from './Lessons';
 
 // Der Boss-Fight: Start-Seite, Kampf, Sieg oder Niederlage.
@@ -17,9 +17,9 @@ type Fight = {
   deck: Question[]; n: number; asked: number; // Fragenstapel, Nummer im Stapel, wie viele Fragen schon dran waren
   hp: number; hearts: number; combo: number; best: number; hits: number;
   res: null | 'hit' | 'miss'; pick: number | null; note: string;
-  dmg: number; mult: number; xp: number; coins: number; rec: boolean; done: boolean;
+  dmg: number; mult: number; xp: number; coins: number; rec: boolean; done: boolean; paid: boolean | null;
 };
-const fresh = (): Fight => ({ phase: 'intro', deck: [], n: 0, asked: 0, hp: BOSS_HP, hearts: BOSS_HEARTS, combo: 0, best: 0, hits: 0, res: null, pick: null, note: '', dmg: 0, mult: 1, xp: 0, coins: 0, rec: false, done: false });
+const fresh = (): Fight => ({ phase: 'intro', deck: [], n: 0, asked: 0, hp: BOSS_HP, hearts: BOSS_HEARTS, combo: 0, best: 0, hits: 0, res: null, pick: null, note: '', dmg: 0, mult: 1, xp: 0, coins: 0, rec: false, done: false, paid: null });
 
 // Wackeln: der Wert springt nacheinander zu den Zahlen in xs
 const wobble = (v: any, xs: number[], ms: number) =>
@@ -33,10 +33,10 @@ const RULES: [string, string][] = [
 ];
 
 // show = Fenster offen, getQs() = alle Quizfragen der freigeschalteten Lektionen
-export default function BossFight({ show, onClose, getQs, P, upd, reward }: any) {
+export default function BossFight({ show, onClose, getQs, P, onResult }: any) {
   const F = useRef<Fight>(fresh());
-  const props = useRef({ P, upd, reward, getQs });
-  props.current = { P, upd, reward, getQs };
+  const props = useRef({ P, onResult, getQs });
+  props.current = { P, onResult, getQs };
   const [, bump] = useState(0);
   const render = () => bump((v) => v + 1);
   const timers = useRef<any[]>([]);
@@ -122,14 +122,17 @@ export default function BossFight({ show, onClose, getQs, P, upd, reward }: any)
     const f = F.current;
     if (f.done) return;
     f.done = true; f.phase = win ? 'win' : 'lose';
-    const r = win ? winReward(f.hearts, f.best) : loseReward(f.hits);
-    f.xp = r.xp; f.coins = r.coins;
     const cur = props.current;
-    if (r.xp || r.coins) cur.reward(r.xp, r.coins);
     f.rec = f.best > (cur.P.bossBest || 0);
-    if (f.rec) cur.upd({ bossBest: f.best });
     if (win) feedback.levelUp(); else feedback.bad();
     render();
+    // Der Server prüft das Ergebnis und bucht die Belohnung (mit Pause zwischen zwei Kämpfen)
+    Promise.resolve(cur.onResult({ won: win, hearts: Math.max(0, f.hearts), hits: f.hits, best: f.best })).then((res: any) => {
+      if (F.current !== f) return;
+      f.xp = res ? res.events.xp : 0; f.coins = res ? res.events.coins : 0;
+      f.paid = !!res;
+      render();
+    });
   };
 
   const start = () => {
@@ -268,11 +271,15 @@ export default function BossFight({ show, onClose, getQs, P, upd, reward }: any)
             ))}
           </View>
           {f.rec ? <Text style={B.rec}>Neuer Rekord: {f.best} in Folge</Text> : null}
-          {f.xp || f.coins ? (
+          {f.paid === null ? (
+            <Text style={B.p}>Belohnung wird gespeichert …</Text>
+          ) : f.paid && (f.xp || f.coins) ? (
             <View style={B.gain}>
               <Ionicons name="cash" size={18} color={C.green} />
               <Text style={B.gainT}>{f.xp ? '+' + f.xp + ' XP und ' : ''}+{f.coins} Münzen</Text>
             </View>
+          ) : f.paid ? (
+            <Text style={B.p}>Belohnungen gibt es nach einer kurzen Pause wieder (höchstens 10 pro Tag). Üben lohnt sich trotzdem.</Text>
           ) : null}
           <Tap onPress={start} style={B.btn}><Text style={B.btnT}>Nochmal kämpfen</Text></Tap>
           <Tap onPress={onClose} style={[B.btn, B.btnAlt]}><Text style={[B.btnT, { color: C.green }]}>Fertig</Text></Tap>
@@ -295,7 +302,7 @@ const mkB = () => StyleSheet.create({
   page: { flex: 1, backgroundColor: C.bg },
   pad: { padding: 20, paddingBottom: 40 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
-  back: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center', shadowColor: '#10201A', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  back: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', shadowColor: '#10201A', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   hearts: { flexDirection: 'row', gap: 4 },
   // Boss
   boss: { backgroundColor: '#1B0F12', borderRadius: 26, borderWidth: 2, borderColor: '#4A1D22', padding: 16, overflow: 'hidden' },
@@ -313,7 +320,7 @@ const mkB = () => StyleSheet.create({
   combo: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFC94A', borderRadius: 99, paddingVertical: 7, paddingHorizontal: 14, marginTop: 12 },
   comboT: { color: '#10201A', fontSize: 14, fontWeight: '900' },
   timerTrack: { height: 10, borderRadius: 9, backgroundColor: C.line, overflow: 'hidden', marginTop: 14 },
-  qCard: { backgroundColor: C.deep, borderRadius: 26, padding: 20, marginTop: 14, borderBottomWidth: 6, borderBottomColor: C.dark },
+  qCard: { backgroundColor: C.deep, borderRadius: 22, padding: 20, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
   qL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.3 },
   qT: { color: '#fff', fontSize: 22, fontWeight: '900', lineHeight: 28, letterSpacing: -0.3, marginTop: 6 },
   fbOk: { color: C.mint, fontSize: 17, fontWeight: '800', marginTop: 16, textAlign: 'center' },
@@ -323,15 +330,15 @@ const mkB = () => StyleSheet.create({
   bigIc: { width: 110, height: 110, borderRadius: 55, backgroundColor: '#EF5A45', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   h1: { fontSize: 32, fontWeight: '900', letterSpacing: -1, color: C.ink, textAlign: 'center', marginTop: 16 },
   p: { fontSize: 16.5, lineHeight: 24, color: C.mute, textAlign: 'center', marginTop: 8, marginBottom: 6 },
-  rule: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 10, alignSelf: 'stretch' },
+  rule: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10, alignSelf: 'stretch' },
   ruleIc: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   ruleT: { flex: 1, color: C.ink, fontSize: 15.5, fontWeight: '700', lineHeight: 21 },
   rec: { color: C.green, fontSize: 15, fontWeight: '800', marginTop: 14, textAlign: 'center' },
-  btn: { alignSelf: 'stretch', backgroundColor: C.deep, borderRadius: 18, paddingVertical: 16, alignItems: 'center', marginTop: 16, borderBottomWidth: 4, borderBottomColor: C.dark },
+  btn: { alignSelf: 'stretch', backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 16, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   btnAlt: { backgroundColor: C.tile2, borderBottomColor: C.tile3 },
-  btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
   stats: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 18 },
-  stat: { flex: 1, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, paddingVertical: 12, alignItems: 'center' },
+  stat: { flex: 1, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, paddingVertical: 12, alignItems: 'center' },
   statN: { color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.8 },
   statL: { color: C.mute, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6 },
   gain: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.okBg, borderRadius: 99, paddingVertical: 9, paddingHorizontal: 16, marginTop: 14 },

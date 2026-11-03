@@ -109,7 +109,7 @@ const mkA = () => StyleSheet.create({
   sumL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   sumN: { color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: -1.5, marginVertical: 2 },
   sec: { color: C.ink, fontSize: 20, fontWeight: '900', letterSpacing: -0.4, marginTop: 22, marginBottom: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
   ic: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   rt: { color: C.ink, fontSize: 16, fontWeight: '800' },
   rs: { color: C.mute, fontSize: 13.5, fontWeight: '600', marginTop: 1 },
@@ -128,8 +128,8 @@ const mkA = () => StyleSheet.create({
   giftT: { color: C.ink, fontWeight: '800', fontSize: 15 },
   coin: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.okBg, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14, marginTop: 14 },
   coinT: { color: C.ink, fontWeight: '800', fontSize: 15 },
-  btn: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 20, borderBottomWidth: 4, borderBottomColor: C.dark, alignSelf: 'stretch' },
-  btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 20, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2, alignSelf: 'stretch' },
+  btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
 });
 let A: any;
 onStyles(() => { A = mkA(); });

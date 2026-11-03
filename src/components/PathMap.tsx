@@ -1,6 +1,6 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Dimensions, Easing, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Text } from './Extras';
@@ -12,22 +12,20 @@ import type { Chapter, ChapterStat, PNode } from '../lib/chapters';
 // ---------- Kapitel-Tabs (oben, bleiben beim Scrollen kleben) ----------
 export function ChapterTabs({ chapters, stats, activeId, onSelect }: { chapters: Chapter[]; stats: ChapterStat[]; activeId: string; onSelect: (id: string) => void }) {
   return (
-    <View style={PM.tabs}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={PM.tabScroll} contentContainerStyle={PM.tabs}>
       {chapters.map((c, i) => {
         const on = c.id === activeId, st = stats[i], fin = st.total > 0 && st.done === st.total;
         return (
-          <View key={c.id} style={{ flex: 1 }}>
-            <Tap onPress={() => onSelect(c.id)} style={[PM.tab, on && { backgroundColor: c.color, borderColor: c.edge }, !st.open && !on && { opacity: 0.55 }]}>
-              <View style={PM.tabTop}>
-                <Ionicons name={(fin ? 'checkmark-circle' : !st.open ? 'lock-closed' : c.icon) as any} size={16} color={on ? '#fff' : fin ? C.mint : C.mute} />
-                <Text style={[PM.tabT, on && { color: '#fff' }]}>Kapitel {i + 1}</Text>
-              </View>
-              <Text style={[PM.tabS, on && { color: 'rgba(255,255,255,0.85)' }]}>{st.done} von {st.total}</Text>
-            </Tap>
-          </View>
+          <Tap key={c.id} onPress={() => onSelect(c.id)} style={[PM.tab, on && { backgroundColor: c.color, borderColor: c.edge }, !st.open && !on && { opacity: 0.55 }]}>
+            <View style={PM.tabTop}>
+              <Ionicons name={(fin ? 'checkmark-circle' : !st.open ? 'lock-closed' : c.icon) as any} size={16} color={on ? '#fff' : fin ? C.mint : C.mute} />
+              <Text style={[PM.tabT, on && { color: '#fff' }]} numberOfLines={1}>Kapitel {i + 1}</Text>
+            </View>
+            <Text style={[PM.tabS, on && { color: 'rgba(255,255,255,0.85)' }]} numberOfLines={1}>{st.done} von {st.total}</Text>
+          </Tap>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -110,7 +108,7 @@ function Ring({ prog }: { prog: number }) {
   return (
     <Svg width={GEO.BOX} height={GEO.BOX} style={{ position: 'absolute' }} pointerEvents="none">
       <Circle cx={c} cy={c} r={RR} stroke={C.line} strokeWidth={6} fill="none" />
-      {p > 0 ? <Circle cx={c} cy={c} r={RR} stroke={C.mint} strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={CIRC * p + ' ' + CIRC} rotation={-90} origin={c + ', ' + c} /> : null}
+      {p > 0 ? <Circle cx={c} cy={c} r={RR} stroke={C.mint} strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={CIRC * p + ' ' + CIRC} transform={'rotate(-90 ' + c + ' ' + c + ')'} /> : null}
     </Svg>
   );
 }
@@ -165,20 +163,21 @@ export function PathMap({ nodes, onPress }: { nodes: PNode[]; onPress: (n: PNode
 
 const mkPM = () => StyleSheet.create({
   // Tabs
-  tabs: { flexDirection: 'row', gap: 8, paddingTop: 6, paddingBottom: 10, backgroundColor: C.bg },
-  tab: { backgroundColor: C.card, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, paddingVertical: 9, paddingHorizontal: 10 },
+  tabScroll: { backgroundColor: C.bg, flexGrow: 0 },
+  tabs: { flexDirection: 'row', gap: 8, paddingTop: 6, paddingBottom: 10 },
+  tab: { minWidth: 132, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 9, paddingHorizontal: 12 },
   tabTop: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  tabT: { color: C.ink, fontSize: 14, fontWeight: '800' },
+  tabT: { color: C.ink, fontSize: 13, fontWeight: '700' },
   tabS: { color: C.mute, fontSize: 12, fontWeight: '700', marginTop: 2 },
   // "Weiter lernen"-Banner
-  next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 24, padding: 14, borderBottomWidth: 6, borderBottomColor: '#B7D44A', marginTop: 12 },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 18, padding: 14, marginTop: 12, shadowColor: '#8EA83A', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   nextIc: { width: 54, height: 54, borderRadius: 18, backgroundColor: '#10201A', alignItems: 'center', justifyContent: 'center' },
   nextL: { color: '#10201A', opacity: 0.7, fontSize: 12, fontWeight: '800', letterSpacing: 1.3 },
   nextT: { color: '#10201A', fontSize: 19, fontWeight: '900', letterSpacing: -0.4, lineHeight: 23 },
   nextS: { color: '#10201A', opacity: 0.75, fontSize: 13.5, fontWeight: '700', marginTop: 1 },
   nextGo: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#10201A', alignItems: 'center', justifyContent: 'center' },
   // Banner
-  banner: { borderRadius: 26, padding: 18, borderBottomWidth: 6, marginTop: 4 },
+  banner: { borderRadius: 22, padding: 18, marginTop: 4 },
   bnRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bnIc: { width: 50, height: 50, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
   bnK: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
@@ -191,11 +190,11 @@ const mkPM = () => StyleSheet.create({
   // Knoten
   item: { alignItems: 'center' },
   box: { width: GEO.BOX, height: GEO.BOX, alignItems: 'center', justifyContent: 'center' },
-  node: { alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderBottomWidth: 7 },
-  tag: { position: 'absolute', top: -2, backgroundColor: C.deep, borderRadius: 99, paddingVertical: 3, paddingHorizontal: 10 },
-  tagT: { color: '#fff', fontSize: 11, fontWeight: '900', letterSpacing: 0.8 },
+  node: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5 },
+  tag: { position: 'absolute', top: -2, backgroundColor: C.accent, borderRadius: 99, paddingVertical: 3, paddingHorizontal: 10 },
+  tagT: { color: C.onAccent, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   badge: { position: 'absolute', right: 16, top: 18, width: 22, height: 22, borderRadius: 11, backgroundColor: C.mint, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' },
-  chip: { maxWidth: GEO.CHIP, backgroundColor: C.card, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' },
+  chip: { maxWidth: GEO.CHIP, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' },
   chipCur: { backgroundColor: C.okBg, borderColor: C.green },
   chipT: { color: C.ink, fontSize: 14, fontWeight: '800', textAlign: 'center', lineHeight: 18 },
   chipS: { color: C.mute, fontSize: 12, fontWeight: '700', marginTop: 1, textAlign: 'center' },

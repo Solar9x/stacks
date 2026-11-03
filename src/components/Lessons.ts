@@ -1,3 +1,5 @@
+import { MORE_LESSONS } from '../content/moreLessons';
+
 // Hier stehen ALLE Lektionen der App, in der Reihenfolge des Lernpfads.
 // Eine Lektion wird erst frei, wenn die davor geschafft ist (Schloss-Logik in MainApp).
 // Neue Lektion = einfach einen neuen Block an der richtigen Stelle einfügen.
@@ -198,6 +200,7 @@ export const LESSONS: Lesson[] = [
     ],
     reward: 'Du kennst jetzt den Weg zum ersten Sparplan.\nKlein anfangen, dranbleiben, Geduld haben!',
   },
+  ...MORE_LESSONS,
 ];
 
 // Bei Mehrfachauswahl werden die Antworten pro Frage fest durchgedreht, damit die richtige Antwort nicht immer an der gleichen Stelle steht.

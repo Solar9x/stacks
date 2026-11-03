@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LESSONS } from '../../src/components/Lessons';
 import { LEVELS } from '../../src/lib/levels';
-import { markActive, rollover, emptyProfile } from '../../src/lib/profile';
+import { dayNumber, emptyProfile, markActive, rollover, weekNumber } from '../../src/lib/profile';
 import * as L from '../src/learning/service';
 import { setup } from './helpers';
 
@@ -100,6 +100,14 @@ describe('daily goal and streak', () => {
     const n = markActive(kept, 102);
     expect(n.streak).toBe(6);
     expect(n.freezes).toBe(0);
+  });
+
+  it('starts the weekly XP count on Monday', () => {
+    const sun = dayNumber(Date.UTC(2026, 10, 1, 12)), mon = dayNumber(Date.UTC(2026, 10, 2, 12));
+    expect(weekNumber(mon)).toBe(weekNumber(sun) + 1);
+    expect(weekNumber(mon + 6)).toBe(weekNumber(mon));
+    const p = rollover({ ...emptyProfile, weekId: weekNumber(sun), weekXp: 80 }, mon);
+    expect(p.weekXp).toBe(0);
   });
 });
 

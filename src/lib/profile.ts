@@ -15,6 +15,8 @@ export const emptyProfile: Profile = { onboarded: false, level: 1, xp: 0, coins:
 
 // Local day number for a UTC timestamp and the client's timezone offset (minutes, as Date#getTimezoneOffset).
 export const dayNumber = (ms: number, tzOffsetMin = 0) => Math.floor((ms - tzOffsetMin * 60000) / 864e5);
+// Weeks start on Monday (day 0 = Thursday, 1 January 1970).
+export const weekNumber = (day: number) => Math.floor((day + 3) / 7);
 
 // Reset of the learning path: lessons, saved state, XP, level and chests go back to the start.
 // Coins, shop, streak, achievements and glossary stay.
@@ -27,7 +29,8 @@ export const freshProfile = (o: Profile): Profile => ({
 // Day rollover when the profile is loaded: weekly league XP, daily XP, and a streak that was missed.
 export function rollover(p: Profile, today: number): Profile {
   const n = { ...p };
-  if (n.weekId !== Math.floor(today / 7)) { n.weekId = Math.floor(today / 7); n.weekXp = 0; }
+  const week = weekNumber(today);
+  if (n.weekId !== week) { n.weekId = week; n.weekXp = 0; }
   if (n.dayId !== today) { n.dayId = today; n.dayXp = 0; }
   const gap = today - n.lastDay;
   // A streak survives one missed day if a streak freeze is available (it is used when you learn again).

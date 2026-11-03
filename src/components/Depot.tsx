@@ -38,7 +38,7 @@ const Btn = ({ t, go, alt, off, icon }: any) => (
   <Tap onPress={go} disabled={off} style={[D.btn, alt && D.btnAlt, off && { opacity: 0.4 }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
       {icon ? <Ionicons name={icon} size={20} color={alt ? C.green : '#fff'} /> : null}
-      <Text style={[D.btnT, alt && { color: C.green }]}>{t}</Text>
+      <Text style={[D.btnT, { color: alt ? C.green : C.onAccent }]}>{t}</Text>
     </View>
   </Tap>
 );
@@ -133,7 +133,7 @@ function PositionSheet({ d, id, onClose, put }: any) {
             </View>
             <View style={D.chips}>
               {[10, 50, 100, 250].map((x) => (
-                <Pressable key={x} onPress={() => { setAmt(String(x)); setMsg(null); }} style={[D.chip, n === x && D.chipOn]}><Text style={[D.chipT, n === x && { color: '#fff' }]}>{x} €</Text></Pressable>
+                <Pressable key={x} onPress={() => { setAmt(String(x)); setMsg(null); }} style={[D.chip, n === x && D.chipOn]}><Text style={[D.chipT, n === x && { color: C.onAccent }]}>{x} €</Text></Pressable>
               ))}
               <Pressable onPress={() => { setAmt(String(Math.floor(d.cash * 100) / 100)); setMsg(null); }} style={D.chip}><Text style={D.chipT}>Max. kaufen</Text></Pressable>
               {sh > 0 && <Pressable onPress={() => { setAmt(String(Math.round(v * 100) / 100)); setMsg(null); }} style={D.chip}><Text style={D.chipT}>Alles verkaufen</Text></Pressable>}
@@ -305,14 +305,14 @@ const mkD = () => StyleSheet.create({
   tileN: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 2 },
   news: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, padding: 14, marginTop: 14 },
   newsT: { flex: 1, color: C.ink, fontWeight: '800', fontSize: 15, lineHeight: 20 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, padding: 14, marginTop: 12 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12 },
   cardT: { fontSize: 17, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },
   ic: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   pill: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 99 },
   pillT: { color: '#fff', fontWeight: '800', fontSize: 12 },
   pillAlt: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 99, backgroundColor: C.tile },
   pillAltT: { color: C.ink, fontWeight: '800', fontSize: 12 },
-  box: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, padding: 14, marginTop: 10 },
+  box: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 10 },
   stack: { flexDirection: 'row', height: 16, borderRadius: 9, overflow: 'hidden', marginBottom: 12, backgroundColor: C.line },
   leg: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   dot: { width: 12, height: 12, borderRadius: 6 },
@@ -327,28 +327,28 @@ const mkD = () => StyleSheet.create({
   newT: { color: '#fff', fontSize: 19, fontWeight: '900', letterSpacing: -0.4 },
   newS: { color: 'rgba(255,255,255,0.8)', fontSize: 13.5, fontWeight: '600', marginTop: 2 },
   more: { textAlign: 'center', color: C.green, fontWeight: '800', fontSize: 15, marginTop: 16, padding: 6 },
-  btn: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 16, alignItems: 'center', marginTop: 14, borderBottomWidth: 4, borderBottomColor: C.dark },
+  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 14, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   btnAlt: { backgroundColor: C.tile2, borderBottomColor: C.tile3 },
-  btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
   note: { textAlign: 'center', color: C.mute, fontSize: 12.5, marginTop: 16 },
   back: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { maxHeight: '90%', backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 8 },
   close: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 },
-  stat: { width: (W - 40 - 10) / 2, backgroundColor: C.card, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, padding: 12 },
+  stat: { width: (W - 40 - 10) / 2, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 12 },
   statL: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   statV: { color: C.ink, fontSize: 17, fontWeight: '900', marginTop: 3 },
   statH: { color: C.mute, fontSize: 12, fontWeight: '600', marginTop: 4, lineHeight: 16 },
-  time: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 14, marginBottom: 2 },
+  time: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 14, marginBottom: 2 },
   timeIc: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   timeT: { color: C.ink, fontSize: 16, fontWeight: '800' },
   timeS: { color: C.mute, fontSize: 13.5, fontWeight: '600', lineHeight: 19, marginTop: 1 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 14, marginTop: 8 },
-  input: { flex: 1, fontSize: 24, fontWeight: '900', color: C.ink, paddingVertical: 12 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, marginTop: 8 },
+  input: { flex: 1, fontSize: 24, fontWeight: '600', color: C.ink, paddingVertical: 12, fontFamily: 'Outfit_600SemiBold' },
   inputU: { fontSize: 22, fontWeight: '900', color: C.mute },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 99, backgroundColor: C.tile },
-  chipOn: { backgroundColor: C.deep },
+  chipOn: { backgroundColor: C.accent },
   chipT: { color: C.ink, fontWeight: '800', fontSize: 14 },
   avail: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.okBg, borderRadius: 18, borderWidth: 1.5, borderColor: C.mint, padding: 12, marginTop: 8 },
   availIc: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' },

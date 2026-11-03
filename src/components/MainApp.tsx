@@ -1,11 +1,12 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Animated, Dimensions, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Animated, Dimensions, Easing, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Avatar, Badge, Choice, Flame, QC, XPBar, Hub, Logo as StockLogo, THEMES, Text } from './Extras';
+import { Avatar, Badge, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
+import { btnLift, floatLift, lift } from '../lib/surface';
 import { SpringPressable as Tap } from './Spring';
 import { LESSONS, type MC } from './Lessons';
 import { GText, GlossaryScreen, TermSheetHost } from './Glossary';
@@ -13,7 +14,7 @@ import { AchievementsScreen, AchPopup } from './Achievements';
 import { QuestionBody, Q_LABEL, qType } from './Questions';
 import { ReminderRow } from './Reminder';
 import { syncReminders } from '../lib/reminders';
-import { ACH, isDone as achDone } from '../lib/achievements';
+import { ACH } from '../lib/achievements';
 import { GLOSSARY } from '../lib/glossary';
 import BossFight from './Boss';
 import { resumeText, savedValid } from '../lib/progress';
@@ -24,6 +25,13 @@ import Depot from './Depot';
 import { LevelSheet, LevelUp } from './Levels';
 import { LEVELS, levelOf } from '../lib/levels';
 import { useDepot } from '../lib/depotStore';
+import { usePortfolio } from '../lib/portfolio';
+import { today, type ProfileStore } from '../lib/store';
+import type { LearnResult, ServerConfig } from '../lib/api';
+import { Markets } from './Markets';
+import { InstrumentScreen } from './Instrument';
+import { PortfolioScreen } from './Portfolio';
+import { Drawer, MobileBar, NAV_LABEL, Sidebar, type NavId } from './Nav';
 
 const buzz = (k: 'l' | 'ok' | 'bad' = 'l') => (k === 'l' ? feedback.tap() : k === 'ok' ? feedback.ok() : feedback.bad());
 
@@ -33,14 +41,27 @@ const eur = (x: number) => x.toFixed(2).replace('.', ',') + '\u00A0€';
 
 const Btn = ({ t, go, alt, off }: any) => (
 <Tap onPress={go} disabled={off} style={[s.btn, alt && s.btnAlt, off && { opacity: 0.4 }]}>
-<Text style={[s.btnT, alt && { color: C.green }]}>{t}</Text>
+<Text style={[s.btnT, { color: alt ? C.green : C.onAccent }]}>{t}</Text>
 </Tap>
 );
 
 function Appear({ i = 0, children, style }: any) {
 const v = useRef(new Animated.Value(0)).current;
-useEffect(() => { Animated.timing(v, { toValue: 1, duration: 480, delay: i * 70, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
-return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }] }]}>{children}</Animated.View>;
+useEffect(() => { Animated.timing(v, { toValue: 1, duration: 420, delay: i * 45, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
+return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}>{children}</Animated.View>;
+}
+
+function ScreenFade({ k, children }: { k: string; children: any }) {
+const v = useRef(new Animated.Value(0)).current;
+const y = useRef(new Animated.Value(8)).current;
+useEffect(() => {
+v.setValue(0); y.setValue(8);
+Animated.parallel([
+Animated.timing(v, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+Animated.timing(y, { toValue: 0, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+]).start();
+}, [k]);
+return <Animated.View style={{ flex: 1, opacity: v, transform: [{ translateY: y }] }}>{children}</Animated.View>;
 }
 
 const Bar = ({ p, dark }: { p: number; dark?: boolean }) => <XPBar value={p} dark={dark} />;
@@ -107,8 +128,8 @@ function Toast({ text }: { text: string }) {
 const v = useRef(new Animated.Value(0)).current;
 const [t, setT] = useState('');
 useEffect(() => {
-if (text) { setT(text); Animated.spring(v, { toValue: 1, bounciness: 9, useNativeDriver: true }).start(); }
-else Animated.timing(v, { toValue: 0, duration: 250, useNativeDriver: true }).start();
+if (text) { setT(text); Animated.timing(v, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }
+else Animated.timing(v, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
 }, [text]);
 return (
 <Animated.View pointerEvents="none" style={[s.toast, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-100, 0] }) }] }]}>
@@ -119,28 +140,11 @@ return (
 
 function Sheet({ show, children }: any) {
 const v = useRef(new Animated.Value(0)).current;
-useEffect(() => { Animated.spring(v, { toValue: show ? 1 : 0, bounciness: 6, useNativeDriver: true }).start(); }, [show]);
+useEffect(() => { Animated.timing(v, { toValue: show ? 1 : 0, duration: show ? 380 : 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [show]);
 return (
 <View pointerEvents={show ? 'auto' : 'none'} style={StyleSheet.absoluteFill}>
-<Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(16,32,26,.62)', opacity: v }]} />
-<Animated.View style={[s.sheet, { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [560, 0] }) }] }]}>{children}</Animated.View>
-</View>
-);
-}
-
-function Tabs({ tab, set }: any) {
-const v = useRef(new Animated.Value(0)).current;
-const tw = (W - 40 - 12) / 2;
-useEffect(() => { Animated.spring(v, { toValue: tab === 'learn' ? 0 : 1, bounciness: 7, useNativeDriver: true }).start(); }, [tab]);
-return (
-<View style={s.tabs}>
-<Animated.View style={[s.pill, { width: tw, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, tw] }) }] }]} />
-{[['learn', 'map', 'Lernen'], ['depot', 'trending-up', 'Depot']].map(([k, e, l]) => (
-<Pressable key={k} style={s.tab} onPress={() => { buzz(); set(k); }}>
-<Ionicons name={e as any} size={20} color={tab === k ? C.dk : '#A9B5AD'} />
-<Text style={[s.tabT, tab === k && { color: C.dk }]}>{l}</Text>
-</Pressable>
-))}
+<Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(16,32,26,.42)', opacity: v }]} />
+<Animated.View style={[s.sheet, { transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [H, 0] }) }] }]}>{children}</Animated.View>
 </View>
 );
 }
@@ -148,28 +152,23 @@ return (
 const PAL = [['#2F80ED', '#1F5FBF'], ['#EF5A45', '#C23F2E'], ['#E8A100', '#B87F00'], ['#1F9D6B', '#137552'], ['#8B5CF6', '#6D3FD6']];
 
 // Bunte Kopf-Fläche der Lernkarten: Symbol springt rein und schwebt leicht
-function Hero({ icon, color, edge }: any) {
+function Hero({ icon, color }: any) {
 const pop = useRef(new Animated.Value(0.5)).current;
 const fl = useRef(new Animated.Value(0)).current;
 useEffect(() => {
-Animated.spring(pop, { toValue: 1, friction: 4, tension: 90, useNativeDriver: true }).start();
+Animated.spring(pop, { toValue: 1, friction: 8, tension: 70, useNativeDriver: true }).start();
 const loop = Animated.loop(Animated.sequence([
-Animated.timing(fl, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-Animated.timing(fl, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+Animated.timing(fl, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+Animated.timing(fl, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
 ]));
 loop.start();
 return () => loop.stop();
 }, []);
 const dot = { position: 'absolute' as const, backgroundColor: 'rgba(255,255,255,0.14)' };
 return (
-<View style={{ height: 200, borderRadius: 32, backgroundColor: color, borderBottomWidth: 6, borderBottomColor: edge, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 8 }}>
-<View style={[dot, { width: 190, height: 190, borderRadius: 95, top: -60, left: -50 }]} />
-<View style={[dot, { width: 130, height: 130, borderRadius: 65, bottom: -45, right: -30 }]} />
-<View style={[dot, { width: 46, height: 46, borderRadius: 23, top: 30, right: 44 }]} />
-<Ionicons name="star" size={18} color="rgba(255,255,255,0.75)" style={{ position: 'absolute', top: 28, left: 40 }} />
-<Ionicons name="star" size={12} color="rgba(255,255,255,0.6)" style={{ position: 'absolute', bottom: 34, left: 64 }} />
-<Ionicons name="star" size={14} color="rgba(255,255,255,0.6)" style={{ position: 'absolute', bottom: 40, right: 56 }} />
-<Animated.View style={{ transform: [{ scale: pop }, { translateY: fl.interpolate({ inputRange: [0, 1], outputRange: [5, -7] }) }] }}>
+<View style={{ height: 168, borderRadius: 18, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 8 }}>
+<View style={[dot, { width: 220, height: 220, borderRadius: 110, top: -90, right: -50 }]} />
+<Animated.View style={{ transform: [{ scale: pop }, { translateY: fl.interpolate({ inputRange: [0, 1], outputRange: [2, -3] }) }] }}>
 <View style={{ width: 118, height: 118, borderRadius: 59, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 5, borderBottomColor: 'rgba(0,0,0,0.12)' }}>
 <Ionicons name={icon} size={62} color={color} />
 </View>
@@ -183,12 +182,25 @@ const BackBtn = ({ onPress }: any) => (
 <Tap onPress={onPress} style={s.back}><Ionicons name="chevron-back" size={28} color={C.ink} /></Tap>
 );
 
-export default function MainApp({ level = 1, P, upd, reward, reset }: any) {
-const [tab, setTab] = useState('learn');
+export default function MainApp({ store, cfg, onLogout }: { store: ProfileStore; cfg: ServerConfig; onLogout: () => void }) {
+const P: any = store.profile!;
+const upd = store.update, act = store.act;
+const level = P.level || 1;
+const xp: number = P.xp || 0;
+const { width: winW } = useWindowDimensions();
+const wide = winW >= 960;
+const [collapsed, setCollapsed] = useState(false);
+const [drawer, setDrawer] = useState(false);
+const [dest, setDest] = useState<NavId>('home');
+const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' } | null>(null);
+const [tab, setTabRaw] = useState('learn');
+const [inst, setInst] = useState<string | null>(null); // geöffnetes Wertpapier (Märkte/Depot)
+const [scen, setScen] = useState(false); // Übungs-Szenarien geöffnet
 const [scr, setScr] = useState('home');
 const [step, setStep] = useState(0);
 const [pick, setPick] = useState<number | null>(null);
-const [xp, setXp] = useState(P.xp);
+const [busy, setBusy] = useState(false);
+const [gainCoins, setGainCoins] = useState(0);
 const [hearts, setHearts] = useState(3);
 const [li, setLi] = useState(0); // welche Lektion läuft gerade
 const [qi, setQi] = useState(0); // welche Quizfrage
@@ -196,8 +208,8 @@ const [gain, setGain] = useState(0); // XP, die es gerade gab
 const [burst, setBurst] = useState(0);
 const [lvOpen, setLvOpen] = useState(false); // Level-Fenster offen?
 const [up, setUp] = useState<any>(null); // Level-Up-Glückwunsch
-const paidLv = useRef(P.lvlPaid || 1); // bis zu welchem Level die Belohnung schon da ist
-const dep = useDepot(); // Depot-Stand (bleibt beim Tab-Wechsel erhalten)
+const dep = useDepot(act.apply); // Übungs-Szenario (bleibt beim Tab-Wechsel erhalten)
+const pf = usePortfolio(true); // echtes Übungsdepot
 const shake = useRef(new Animated.Value(0)).current;
 const [ok, setOk] = useState(false); // aktuelle Quizfrage richtig gelöst?
 const [bad, setBad] = useState(false); // letzter Versuch war falsch?
@@ -213,39 +225,38 @@ const scrollY = useRef(0);
 
 const xl = levelOf(xp); // Level nach XP: 100 XP ergeben Level 4
 const lvl = Math.min(LEVELS.length, Math.max(level, xl));
+// Belohnungen rechnet der Server aus. Hier werden nur seine Ereignisse angezeigt: Level-Up, neue Erfolge, Tagesziel.
 useEffect(() => {
-// automatischer Level-Up: Belohnungen für alle neu erreichten Level auszahlen
-if (xl <= paidLv.current) return;
-let coins = 0; const items: string[] = [], lines: string[] = [];
-for (let k = paidLv.current; k < xl; k++) {
-const l = LEVELS[k]; coins += l.coins;
-lines.push('+' + l.coins + ' Münzen' + (l.itemName ? ' und ' + l.itemName : ''));
-if (l.item) items.push(l.item);
-}
-paidLv.current = xl;
-if (coins) reward(0, coins);
-upd({ lvlPaid: xl, owned: Array.from(new Set([...(P.owned || []), ...items])) });
-setUp({ lv: xl, lines });
-feedback.levelUp();
-}, [xl]);
-// Erfolge: Alle Abzeichen prüfen, neu erreichte freischalten und die Münzen dafür auszahlen
-const awarded = useRef(new Set<string>(P.ach || [])); // schon ausgezahlte Abzeichen (schützt vor doppelter Auszahlung)
-useEffect(() => {
-if (dep.d === undefined) return; // Depot lädt noch
-const ctx = { P, d: dep.d, xp: Math.max(xp, P.xp || 0), lessonTotal: LESSONS.length };
-const fresh = ACH.filter((a) => !awarded.current.has(a.id) && achDone(a, ctx));
-if (!fresh.length) return;
-fresh.forEach((a) => awarded.current.add(a.id));
-const coins = fresh.reduce((t, a) => t + a.coins, 0);
-upd({ ach: Array.from(awarded.current) });
-if (coins) reward(0, coins);
-setAchPop((q) => [...(q || []), ...fresh]);
-feedback.levelUp();
-}, [P.streak, P.lessons, P.perfect, P.coins, P.owned, P.terms, P.xp, xp, dep.d]);
+const ev = store.events?.ev;
+if (!ev) return;
+if (ev.levelUp) setUp(ev.levelUp);
+const fresh = ACH.filter((a) => ev.achievements.includes(a.id));
+if (fresh.length) setAchPop((q) => [...(q || []), ...fresh]);
+if (ev.goalReached) showToast('Tagesziel geschafft! +5 Münzen');
+if (ev.levelUp || fresh.length) feedback.levelUp();
+}, [store.events?.n]);
+// Fehler vom Server (zum Beispiel keine Verbindung) kurz anzeigen
+useEffect(() => { if (store.notice) { showToast(store.notice); store.clearNotice(); } }, [store.notice]);
 // Streak-Erinnerung neu planen (beim Start und wenn sich die Serie ändert)
 useEffect(() => { syncReminders(P.streak); }, [P.streak]);
-// XP aus Boss-Fight, Story oder Zurücksetzen gleich im Level anzeigen
-useEffect(() => { if ((P.xp || 0) !== xp) setXp(P.xp || 0); }, [P.xp]);
+const setTab = (t: string) => {
+setTabRaw(t); setInst(null); setScen(false); setHubReq(null);
+if (t === 'depot') { pf.reload(); setDest('depot'); }
+else if (t === 'markets') setDest('markets');
+else setDest('home');
+};
+const go = (id: NavId) => {
+setDest(id); setDrawer(false); setInst(null); setScen(false);
+if (id === 'home' || id === 'path') { setTabRaw('learn'); setScr('home'); setHubReq(null); }
+else if (id === 'story') { setTabRaw('learn'); setScr('home'); setHubReq({ n: Date.now(), screen: 'story' }); }
+else if (id === 'ach') { setTabRaw('learn'); setScr('ach'); setHubReq(null); }
+else if (id === 'markets' || id === 'watch') { setTabRaw('markets'); setHubReq(null); }
+else if (id === 'depot' || id === 'history') { setTabRaw('depot'); setHubReq(null); pf.reload(); }
+else if (id === 'profile') { setTabRaw('learn'); setScr('home'); setHubReq({ n: Date.now(), screen: 'profile' }); }
+else { setTabRaw('learn'); setScr('home'); setHubReq({ n: Date.now(), screen: 'set' }); }
+};
+const openInst = (k: string) => { setInst(k); scrollRef.current?.scrollTo({ y: 0, animated: false }); };
+const onTraded = (r: LearnResult) => { act.apply(r); pf.reload(); };
 // Fortschritt der laufenden Lektion merken (Karte oder Quizfrage), damit man später genau dort weitermachen kann
 useEffect(() => {
 if (scr !== 'lesson' && scr !== 'quiz') return;
@@ -257,9 +268,21 @@ upd({ prog: { ...(P.prog || {}), [id]: v } });
 }, [scr, step, qi]);
 // Android: Die Zurück-Taste des Handys führt aus Lektion, Quiz, Glossar oder Erfolgen zur Startseite
 useEffect(() => {
-const h = BackHandler.addEventListener('hardwareBackPress', () => { if (tab !== 'depot' && scr !== 'home') { setScr('home'); return true; } return false; });
+const h = BackHandler.addEventListener('hardwareBackPress', () => {
+if (drawer) { setDrawer(false); return true; }
+if (tab !== 'learn' && (inst || scen)) { setInst(null); setScen(false); return true; }
+if (tab === 'learn' && scr !== 'home') { setScr('home'); return true; }
+return false;
+});
 return () => h.remove();
-}, [tab, scr]);
+}, [tab, scr, inst, scen, drawer]);
+useEffect(() => { if (wide) setDrawer(false); }, [wide]);
+useEffect(() => {
+if (dest === 'history') return;
+const y = dest === 'path' ? Math.max(0, chipsY.current - 8) : 0;
+const t = setTimeout(() => scrollRef.current?.scrollTo({ y, animated: true }), 70);
+return () => clearTimeout(t);
+}, [dest]);
 const doneIds: string[] = P.lessons || [];
 const isDone = (id: string) => doneIds.includes(id) || (id === 'aktie' && !!P.lessonDone);
 // Freischalten streng der Reihe nach (auch von Kapitel zu Kapitel): siehe unlocked() in lib/chapters.ts
@@ -285,7 +308,7 @@ const chStats = chapters.map((c) => chapterStats(c, pathCtx));
 const pathNodes = buildNodes(actCh, pathCtx);
 // Beim Öffnen der Startseite (auch nach einer Lektion) so scrollen, dass die aktuelle Lektion im Bild ist
 useEffect(() => {
-if (scr !== 'home' || tab === 'depot') return;
+if (scr !== 'home' || tab !== 'learn') return;
 const row = pathNodes.findIndex((n) => n.state === 'current');
 if (row < 1) return; // ganz oben im Pfad: nichts zu tun
 const id = setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, chipsY.current + 40 + row * GEO.ROW), animated: true }), 450);
@@ -299,20 +322,27 @@ setChap(id);
 if (scrollY.current > chipsY.current) scrollRef.current?.scrollTo({ y: chipsY.current, animated: true }); // Pfad ab dem Kapitel-Banner zeigen
 };
 // Lernpfad zurücksetzen (Entwickler-Knopf): Speicher wird geleert, die Anzeige springt sofort auf den Start
-const resetPath = () => {
-reset();
-setXp(0); setLi(0); setStep(0); setQi(0); setPick(null); setOk(false); setBad(false); setHearts(3);
+const resetPath = async () => {
+if (!(await act.resetPath())) return false;
+setLi(0); setStep(0); setQi(0); setPick(null); setOk(false); setBad(false); setHearts(3);
 setScr('home'); setChap(null); setUp(null); setAchPop(null); mistakes.current = 0;
 scrollRef.current?.scrollTo({ y: 0, animated: false });
+return true;
 };
-// Schatztruhe öffnen: einmalig Münzen
-const claimChest = (mile: any) => {
-const got: string[] = P.chests || [];
-if (got.includes(mile.id)) return;
-upd({ chests: [...got, mile.id] });
-reward(0, mile.coins || 0);
+// Schatztruhe öffnen: einmalig Münzen (der Server prüft, ob sie schon offen ist)
+const claimChest = async (mile: any) => {
+if ((P.chests || []).includes(mile.id)) return;
+const r = await act.claimChest(mile.id);
+if (!r) return;
 sound('coin'); setBurst((b) => b + 1);
-showToast('Bonus: +' + (mile.coins || 0) + ' Münzen');
+showToast('Bonus: +' + r.events.coins + ' Münzen');
+};
+// Aus Märkten oder Depot direkt zur passenden Lektion
+const learnLesson = (id: string) => {
+const k = LESSONS.findIndex((x) => x.id === id);
+setTab('learn');
+if (k >= 0 && isOpen(k)) start(k);
+else showToast('Diese Lektion schaltest du im Lernpfad frei.');
 };
 // Antippen eines Knotens im Pfad
 const onNode = (nd: PNode) => {
@@ -348,12 +378,14 @@ setStep(back && sv.s === 'lesson' ? sv.step : 0); setQi(back && sv.s === 'quiz' 
 mistakes.current = back ? sv.m || 0 : 0;
 setScr(back ? sv.s : 'lesson');
 };
-const finish = () => {
-const first = !isDone(cur.id);
-if (first) { setXp(xp + cur.xp); reward(cur.xp, cur.coins); upd({ lessons: [...doneIds, cur.id] }); }
-if (first && mistakes.current === 0) upd({ perfect: (P.perfect || 0) + 1 }); // beim ersten Mal ohne Fehler geschafft
-if ((P.prog || {})[cur.id]) { const np = { ...(P.prog || {}) }; delete np[cur.id]; upd({ prog: np }); } // Lektion fertig: gemerkten Stand löschen
-setGain(first ? cur.xp : 0);
+// Lektion abschließen: XP, Münzen, Streak und Tagesziel bucht der Server. Bei Fehler bleibt man im Quiz und kann es nochmal senden.
+const finish = async () => {
+if (busy) return;
+setBusy(true);
+const r = await act.completeLesson(cur.id, mistakes.current);
+setBusy(false);
+if (!r) return;
+setGain(r.events.xp); setGainCoins(r.events.coins);
 setChap(null); // danach wieder das Kapitel der nächsten Lektion zeigen
 setScr('reward'); setBurst((b) => b + 1);
 };
@@ -362,15 +394,36 @@ const nextQ = () => { if (qi < cur.quiz.length - 1) { setQi(qi + 1); setPick(nul
 const seenTerm = (id: string) => { const t: string[] = P.terms || []; if (!t.includes(id)) upd({ terms: [...t, id] }); };
 
 let body;
-if (tab === 'depot') {
-body = <Depot dep={dep} onLearn={() => { setTab('learn'); setScr('home'); }} />;
+if (tab !== 'learn' && inst) {
+body = <InstrumentScreen key={inst} k={inst} cfg={cfg} portfolio={pf.p} onBack={() => setInst(null)} onTraded={onTraded} onLearn={learnLesson} onEvents={act.apply} />;
+} else if (tab === 'markets') {
+body = <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
+} else if (tab === 'depot' && scen) {
+body = (
+<>
+<View style={s.topRow}><BackBtn onPress={() => setScen(false)} /><Text style={s.sub}>Übungs-Szenarien · simulierte Kurse</Text></View>
+<View style={{ height: 14 }} />
+<Depot dep={dep} onLearn={() => setTab('learn')} />
+</>
+);
+} else if (tab === 'depot') {
+body = <PortfolioScreen store={pf} onOpen={openInst} onLearn={learnLesson} onMarkets={() => setTab('markets')} onScenarios={() => setScen(true)} expandHistory={dest === 'history'} onHistoryLayout={(pageY: number) => {
+if (dest !== 'history') return;
+const node = scrollRef.current?.getScrollableNode?.() ?? scrollRef.current;
+const sy = node?.getBoundingClientRect?.()?.top ?? 0;
+const top = typeof node?.scrollTop === 'number' ? node.scrollTop : scrollY.current;
+const y = Math.max(0, top + pageY - sy - 12);
+if (Math.abs(y - top) < 24) return;
+scrollRef.current?.scrollTo({ y, animated: true });
+}} />;
 } else if (scr === 'home') {
+const goal = P.dailyGoal || 30, dayXp = P.dayId === today() ? P.dayXp || 0 : 0;
 body = [
 <Appear key="top" i={0} style={s.top}>
-<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>stacks</Text></View>
+{wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>stacks</Text></View>}
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
-<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={s.hi}>Hi Alex</Text><Avatar id={P.avatar} size={36} />{P.badge ? <Badge id={P.badge} size={26} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
+<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {store.user?.displayName || store.user?.username}</Text><Avatar id={P.avatar} size={36} />{P.badge ? <Badge id={P.badge} size={26} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
 <Appear key="lv" i={2}>
 <Tap onPress={() => setLvOpen(true)} style={[s.hero, { backgroundColor: THEMES[P.theme] || THEMES.wald, marginTop: 0 }]}>
 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -385,33 +438,43 @@ body = [
 </View>
 </Tap>
 </Appear>,
+<Appear key="goal" i={2}>
+<View style={s.goal}>
+<View style={[s.goalIc, dayXp >= goal && { backgroundColor: C.mint }]}><Ionicons name={dayXp >= goal ? 'checkmark' : 'flag'} size={18} color={dayXp >= goal ? '#101612' : C.lime} /></View>
+<View style={{ flex: 1 }}>
+<View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.quickT}>Tagesziel</Text><Text style={s.quickS}>{Math.min(dayXp, goal)} / {goal} XP</Text></View>
+<View style={{ marginTop: 6 }}><Bar p={Math.min(100, (dayXp / goal) * 100)} /></View>
+<Text style={s.quickS}>{dayXp >= goal ? 'Geschafft! Deine Serie läuft weiter.' : 'Jede Lektion bringt dich näher. Ändern unter Mehr.'}</Text>
+</View>
+</View>
+</Appear>,
 <Appear key="next" i={3}>
-<NextBanner icon={nextK >= 0 ? LESSONS[nextK].icon : 'pie-chart'} label={nextK >= 0 ? (hasSaved(nextK) ? 'WEITER LERNEN' : 'JETZT LERNEN') : 'ALLES GESCHAFFT'} title={nextK >= 0 ? LESSONS[nextK].title : 'Im Depot ausprobieren'} sub={nextK >= 0 ? (savedInfo(nextK)?.text || LESSONS[nextK].min + ' Min · +' + LESSONS[nextK].xp + ' XP') : 'Wende dein Wissen im Depot an'} onPress={() => (nextK >= 0 ? start(nextK) : setTab('depot'))} />
+<NextBanner icon={nextK >= 0 ? LESSONS[nextK].icon : 'pie-chart'} label={nextK >= 0 ? (hasSaved(nextK) ? 'WEITER LERNEN' : 'JETZT LERNEN') : 'ALLES GESCHAFFT'} title={nextK >= 0 ? LESSONS[nextK].title : 'An echten Märkten üben'} sub={nextK >= 0 ? (savedInfo(nextK)?.text || LESSONS[nextK].min + ' Min · +' + LESSONS[nextK].xp + ' XP') : 'Wende dein Wissen mit echten Kursen an'} onPress={() => (nextK >= 0 ? start(nextK) : setTab('markets'))} />
 </Appear>,
 <Appear key="qk" i={4}>
 <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('glossary')} style={s.quick}>
-<View style={[s.quickIc, { backgroundColor: C.lime }]}><Ionicons name="book" size={20} color={C.green} /></View>
+<View style={s.quickIc}><Ionicons name="book" size={18} color={C.lime} /></View>
 <View style={{ flex: 1 }}><Text style={s.quickT}>Glossar</Text><Text style={s.quickS}>{GLOSSARY.length} Begriffe</Text></View>
 </Tap>
 </View>
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('ach')} style={s.quick}>
-<View style={[s.quickIc, { backgroundColor: C.lime }]}><Ionicons name="ribbon" size={20} color={C.green} /></View>
+<View style={s.quickIc}><Ionicons name="ribbon" size={18} color={C.lime} /></View>
 <View style={{ flex: 1 }}><Text style={s.quickT}>Erfolge</Text><Text style={s.quickS}>{(P.ach || []).length} von {ACH.length}</Text></View>
 </Tap>
 </View>
 </View>
 </Appear>,
-<View key="anchor" onLayout={(e) => { chipsY.current = e.nativeEvent.layout.y; }} />,
-// Index 6 in dieser Liste = die Kapitel-Tabs. Sie bleiben beim Scrollen oben kleben (siehe stickyHeaderIndices am ScrollView).
+<View key="anchor" onLayout={(e) => { chipsY.current = e.nativeEvent.layout.y; if (dest === 'path') scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: true }); }} />,
+// Index 7 in dieser Liste = die Kapitel-Tabs. Sie bleiben beim Scrollen oben kleben (siehe stickyHeaderIndices am ScrollView).
 <ChapterTabs key="tabs" chapters={chapters} stats={chStats} activeId={actCh.id} onSelect={pickChapter} />,
 <Appear key={'path-' + actCh.id} i={4}>
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} reward={reward} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
@@ -424,7 +487,7 @@ body = (
 <View style={[s.chip, { alignSelf: 'flex-start', marginTop: 18, backgroundColor: pal[0], borderColor: pal[1] }]}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, letterSpacing: 1.2 }}>KARTE {step + 1} VON {cur.cards.length}</Text></View>
 <Text style={[s.h2, { marginTop: 10 }]}>{l.t}</Text>
 </Appear>
-<Appear i={2} style={{ backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, padding: 16, marginTop: 14 }}>
+<Appear i={2} style={{ backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 16, marginTop: 14 }}>
 <GText style={[s.p, { marginTop: 0, opacity: 1 }]}>{l.x}</GText>
 </Appear>
 <Appear i={3} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: pal[0] + '24', borderRadius: 18, padding: 14, marginTop: 12 }}>
@@ -447,7 +510,7 @@ body = (
 <View style={{ flex: 1 }}><Bar p={((cur.cards.length + qi + (ok ? 1 : 0)) / steps) * 100} /></View>
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name="heart" size={20} color="#FF8A7A" /><Text style={s.chipT}>{hearts}</Text></View>
 </View>
-<View style={{ backgroundColor: C.deep, borderRadius: 28, padding: 22, marginTop: 14, borderBottomWidth: 6, borderBottomColor: C.dark }}>
+<View style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
 <Text style={{ color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.4 }}>{Q_LABEL[kind]}</Text>
 <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', lineHeight: 30, letterSpacing: -0.4, marginTop: 6 }}>{qq.q}</Text>
 </View>
@@ -459,76 +522,99 @@ state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} o
 </Animated.View>
 {ok && <Text style={[s.fb, { color: C.mint }]}>Richtig! {qq.why}</Text>}
 {bad && !ok && <Text style={[s.fb, { color: C.coral }]}>Nicht ganz, noch {hearts} Leben. {qq.hint}</Text>}
-{ok && <Btn t={qi < cur.quiz.length - 1 ? 'Weiter' : 'Lektion abschließen'} go={nextQ} />}
+{ok && <Btn t={qi < cur.quiz.length - 1 ? 'Weiter' : busy ? 'Wird gespeichert …' : 'Lektion abschließen'} off={busy} go={nextQ} />}
 </Appear>
 );
 } else if (scr === 'glossary') {
 body = <GlossaryScreen onBack={() => setScr('home')} seen={P.terms || []} />;
 } else if (scr === 'ach') {
-body = <AchievementsScreen onBack={() => setScr('home')} ctx={{ P, d: dep.d, xp: Math.max(xp, P.xp || 0), lessonTotal: LESSONS.length }} unlocked={P.ach || []} />;
+body = <AchievementsScreen onBack={() => setScr('home')} ctx={{ P, d: dep.d ?? null, xp, lessonTotal: LESSONS.length, t: store.tradeStats ?? undefined }} unlocked={P.ach || []} />;
 } else {
 body = (
 <Appear>
 <View style={s.emoji}><Ionicons name="trophy" size={72} color={C.sun} /></View>
 <Text style={[s.hi, { textAlign: 'center' }]}>Lektion geschafft!</Text>
 <Text style={s.xp}>{gain > 0 ? '+' + gain + ' XP' : 'Schon geschafft!'}</Text>
+{gainCoins > 0 && <Text style={[s.sub, { textAlign: 'center' }]}>+{gainCoins} Münzen</Text>}
+{gain > 0 && isDone(cur.id) && gain < cur.xp && <Text style={[s.sub, { textAlign: 'center' }]}>Wiederholen bringt einmal am Tag Übungs-XP.</Text>}
 <View style={[s.card, { marginTop: 18, justifyContent: 'center' }]}><Text style={[s.p, { textAlign: 'center', marginTop: 0 }]}>{cur.reward}</Text></View>
-<Btn t="Zum Depot" go={() => { setScr('home'); setTab('depot'); }} />
+<Btn t="An echten Märkten ausprobieren" go={() => { setScr('home'); setTab('markets'); }} />
 <Btn t="Zurück zur Übersicht" alt go={() => setScr('home')} />
 </Appear>
 );
 }
 
+const fadeKey = tab + (inst || '') + (scen ? ':s' : '') + scr;
+const prevAt = LEVELS[lvl - 1].at, nextAt = LEVELS[lvl]?.at;
+const progress = nextAt ? ((xp - prevAt) / (nextAt - prevAt)) * 100 : 100;
+const navProps = {
+active: (hubReq?.screen === 'story' ? 'story' : hubReq?.screen === 'profile' ? 'profile' : hubReq?.screen === 'set' ? 'settings' : tab === 'markets' ? (dest === 'watch' ? 'watch' : 'markets') : tab === 'depot' ? (dest === 'history' ? 'history' : 'depot') : scr === 'ach' ? 'ach' : scr === 'lesson' || scr === 'quiz' || scr === 'reward' || dest === 'path' ? 'path' : 'home') as NavId,
+onSelect: go,
+name: store.user?.displayName || store.user?.username || 'Konto',
+avatar: P.avatar || 'fox',
+levelName: LEVELS[lvl - 1].n,
+level: lvl,
+progress,
+xpLabel: nextAt ? xp + ' / ' + nextAt + ' XP' : xp + ' XP',
+};
 return (
-<SafeAreaView style={s.page}>
-<ScrollView key={tab} ref={scrollRef} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [6] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ padding: 20, paddingBottom: 110 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
-<View style={s.tabWrap}><Tabs tab={tab} set={setTab} /></View>
+<SafeAreaView style={[s.page, { flexDirection: 'row' }]} edges={wide ? ['top', 'bottom'] : ['top', 'bottom']}>
+{wide && <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)} {...navProps} />}
+<View style={{ flex: 1 }}>
+{!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'stacks'} onOpen={() => setDrawer(true)} />}
+<ScreenFade k={fadeKey}>
+<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
+</ScreenFade>
+{!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}
 <LevelSheet show={lvOpen} onClose={() => setLvOpen(false)} xp={xp} lvl={lvl} />
 <LevelUp info={boss ? null : up} onClose={() => setUp(null)} />
 <TermSheetHost onSeen={seenTerm} />
 <AchPopup list={up || boss ? null : achPop} onClose={() => setAchPop(null)} />
-<BossFight show={boss} onClose={() => setBoss(false)} getQs={bossQs} P={P} upd={upd} reward={reward} />
+<BossFight show={boss} onClose={() => setBoss(false)} getQs={bossQs} P={P} onResult={act.boss} />
 <Confetti k={burst} />
 {toastMsg ? <View pointerEvents="none" style={s.pathToast}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
+</View>
 </SafeAreaView>
 );
 }
 
 const mkS = () => StyleSheet.create({
 page: { flex: 1, backgroundColor: C.bg },
-quick: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, padding: 12 },
-quickIc: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+quick: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, ...lift },
+quickIc: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
+goal: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10, marginBottom: 4, ...lift },
+goalIc: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
 quickT: { fontSize: 16, fontWeight: '800', color: C.ink, letterSpacing: -0.2 },
 quickS: { fontSize: 12.5, color: C.mute, fontWeight: '600', marginTop: 1 },
 topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-pathToast: { position: 'absolute', bottom: 104, left: 24, right: 24, alignItems: 'center' },
+pathToast: { position: 'absolute', bottom: 24, left: 24, right: 24, alignItems: 'center' },
 pathToastT: { backgroundColor: C.pill, color: '#fff', fontSize: 14.5, fontWeight: '800', borderRadius: 99, paddingVertical: 10, paddingHorizontal: 18, overflow: 'hidden', textAlign: 'center' },
-back: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center', shadowColor: '#10201A', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+back: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', ...lift },
 top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
-word: { fontSize: 26, fontWeight: '900', letterSpacing: -1, color: C.ink },
-chip: { backgroundColor: C.card, paddingVertical: 7, paddingHorizontal: 13, borderRadius: 99, borderWidth: 1.5, borderColor: C.line },
+word: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, color: C.ink },
+chip: { backgroundColor: C.card, paddingVertical: 7, paddingHorizontal: 13, borderRadius: 99, borderWidth: 1, borderColor: C.line },
 chipT: { fontWeight: '800', color: C.ink, fontSize: 14 },
-hi: { fontSize: 32, fontWeight: '900', letterSpacing: -1, color: C.ink },
-sub: { fontSize: 14, color: C.mute, fontWeight: '500', marginTop: 2 },
-hero: { backgroundColor: C.deep, borderRadius: 26, padding: 18, marginTop: 18, marginBottom: 6 },
-heroL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
-heroT: { color: '#fff', fontSize: 26, fontWeight: '900', letterSpacing: -0.5, marginTop: 2 },
+hi: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
+sub: { fontSize: 14.5, color: C.mute, fontWeight: '600', marginTop: 2, lineHeight: 20 },
+hero: { backgroundColor: C.deep, borderRadius: 16, padding: 18, marginTop: 18, marginBottom: 6, borderWidth: 1, borderColor: C.line },
+heroL: { color: C.lime, fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
+heroT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: 2 },
 heroH: { color: '#fff', fontSize: 20, fontWeight: '800' },
-card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, padding: 14, marginTop: 12, shadowColor: '#10201A', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12, ...lift },
 cardT: { fontSize: 17, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },
 ic: { width: 50, height: 50, borderRadius: 16, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
 logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 logoT: { color: '#fff', fontWeight: '900', fontSize: 19 },
-buy: { backgroundColor: C.pill, paddingVertical: 10, paddingHorizontal: 13, borderRadius: 13, borderBottomWidth: 3, borderBottomColor: '#000' },
-buyT: { color: C.lime, fontWeight: '900' },
-btn: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 16, alignItems: 'center', marginTop: 16, borderBottomWidth: 4, borderBottomColor: C.dark },
-btnAlt: { backgroundColor: C.tile2, borderBottomColor: C.tile3 },
-btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+buy: { backgroundColor: C.pill, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12 },
+buyT: { color: C.lime, fontWeight: '800' },
+btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 16, ...btnLift },
+btnAlt: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, shadowOpacity: 0, elevation: 0 },
+btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
 note: { textAlign: 'center', color: C.mute, fontSize: 12.5, marginTop: 16 },
 bar: { height: 12, backgroundColor: C.line, borderRadius: 9, overflow: 'hidden', marginBottom: 6 },
 fill: { height: '100%', backgroundColor: C.deep, borderRadius: 9 },
-emoji: { alignSelf: 'center', width: 150, height: 150, borderRadius: 44, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center', marginVertical: 22 },
-h2: { fontSize: 25, fontWeight: '900', color: C.ink, letterSpacing: -0.6, lineHeight: 30 },
+emoji: { alignSelf: 'center', width: 132, height: 132, borderRadius: 40, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', marginVertical: 22, ...lift },
+h2: { fontSize: 24, fontWeight: '800', color: C.ink, letterSpacing: -0.5, lineHeight: 30 },
 p: { fontSize: 17, lineHeight: 25, color: C.ink, marginTop: 12, opacity: 0.8 },
 opt: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 14, marginTop: 10 },
 letter: { width: 30, height: 30, borderRadius: 10, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
@@ -536,17 +622,12 @@ letterT: { fontWeight: '900', color: C.ink },
 optT: { flex: 1, fontSize: 16.5, color: C.ink, fontWeight: '600' },
 fb: { fontWeight: '800', marginTop: 16, fontSize: 16 },
 xp: { textAlign: 'center', fontSize: 30, fontWeight: '900', color: C.green, marginTop: 6 },
-total: { backgroundColor: C.deep, borderRadius: 26, padding: 18, marginTop: 16 },
+total: { backgroundColor: C.deep, borderRadius: 24, padding: 18, marginTop: 16, ...lift },
 totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
 totalN: { color: '#fff', fontSize: 42, fontWeight: '900', letterSpacing: -1.5, marginVertical: 2 },
-tabWrap: { position: 'absolute', left: 20, right: 20, bottom: 24 },
-tabs: { flexDirection: 'row', backgroundColor: C.pill, borderRadius: 32, padding: 6, height: 64 },
-pill: { position: 'absolute', top: 6, left: 6, bottom: 6, backgroundColor: C.lime, borderRadius: 26 },
-tab: { flex: 1, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 },
-tabT: { color: '#A9B5AD', fontWeight: '800', fontSize: 15 },
-toast: { position: 'absolute', top: 56, left: 16, right: 16, backgroundColor: C.pill, borderRadius: 20, padding: 16, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
-toastT: { color: '#fff', fontWeight: '700', fontSize: 16 },
-sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: 24, paddingBottom: 40, alignItems: 'center' },
+toast: { position: 'absolute', top: 56, left: 16, right: 16, backgroundColor: C.pill, borderRadius: 16, padding: 16, ...floatLift },
+toastT: { color: '#fff', fontWeight: '700', fontSize: 15.5, lineHeight: 21 },
+sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, alignItems: 'center' },
 });
 
 let s: any;

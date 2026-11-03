@@ -114,6 +114,8 @@ export async function placeOrder(deps: TradingDeps, userId: string, i: PlaceOrde
   const { db, cfg } = deps;
   const prior = db.prepare('SELECT * FROM orders WHERE user_id = ? AND client_order_id = ?').get(userId, i.clientOrderId) as OrderRow | undefined;
   if (prior) return { order: orderView(prior), duplicate: true };
+  if (i.key.endsWith(':INDEX')) throw new OrderError(422, 'not_tradable', 'Ein Index ist ein Rechenwert und lässt sich nicht direkt kaufen. Handelbar sind zum Beispiel ETFs, die ihn abbilden.');
+  if (i.key.includes('/') || i.key.endsWith(':FX')) throw new OrderError(422, 'not_tradable', 'Devisenpaare sind hier nur zum Anschauen. Das Depot führt keine Fremdwährungskonten.');
   const v = validate(i);
   const { q, fx } = await priceAndFx(deps, i.key);
   const now = deps.now();

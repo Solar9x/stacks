@@ -97,7 +97,7 @@ const mkL = () => StyleSheet.create({
   pl: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.1 },
   pn: { color: '#fff', fontSize: 28, fontWeight: '900', letterSpacing: -0.8, marginTop: 2 },
   sec: { color: C.ink, fontSize: 20, fontWeight: '900', letterSpacing: -0.4, marginTop: 22, marginBottom: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
   ic2: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   rt: { color: C.ink, fontSize: 16, fontWeight: '800' },
   rs: { color: C.mute, fontSize: 13, fontWeight: '600', marginTop: 1 },
@@ -112,8 +112,8 @@ const mkL = () => StyleSheet.create({
   upH: { color: C.ink, fontSize: 28, fontWeight: '900', letterSpacing: -0.8, textAlign: 'center', marginTop: 4, marginBottom: 12 },
   gift: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.okBg, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 12, marginTop: 8, alignSelf: 'stretch' },
   giftT: { color: C.ink, fontWeight: '800', fontSize: 15 },
-  btn: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 20, borderBottomWidth: 4, borderBottomColor: C.dark, alignSelf: 'stretch' },
-  btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 20, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2, alignSelf: 'stretch' },
+  btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
 });
 let L: any;
 onStyles(() => { L = mkL(); });

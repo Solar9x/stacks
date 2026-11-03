@@ -4,9 +4,19 @@ import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
 // ---- Farben (hell und dunkel) ----
-const LIGHT: any = { bg: '#F3EFE6', card: '#FFFFFF', ink: '#10201A', mute: '#6F7A72', line: '#E2DCCD', tile: '#ECE6D6', tile2: '#E6E0D0', tile3: '#CFC8B5', okBg: '#DDF5EC', badBg: '#FFE6E2', pill: '#10201A', green: '#0F5B43', deep: '#0F5B43', dark: '#093B2C', lime: '#D7F26B', coral: '#EF5A45', mint: '#1F9D6B', sun: '#FFC94A', dk: '#10201A' };
-const DARK: any = { ...LIGHT, bg: '#101412', card: '#1B2420', ink: '#F1EFE8', mute: '#9AA69F', line: '#2B3832', tile: '#26312B', tile2: '#2F3C36', tile3: '#1F2925', okBg: '#16382F', badBg: '#43211F', pill: '#0A0D0B', green: '#34C38F', mint: '#34C38F' };
-export const C: any = { ...LIGHT };
+const LIGHT: any = {
+  bg: '#F4F6F5', stage: '#E7ECE9', card: '#FFFFFF', ink: '#121816', mute: '#5E6B66', line: '#E1E6E3',
+  tile: '#EEF2F0', tile2: '#E4EAE7', tile3: '#D5DDD9', okBg: '#E5F6EE', badBg: '#FDECEA',
+  pill: '#121816', green: '#0E5A42', deep: '#14382E', dark: '#0C2A22', lime: '#D6F25A',
+  coral: '#E15A48', mint: '#178A5C', sun: '#C4922A', dk: '#101612', accent: '#14382E', onAccent: '#FFFFFF',
+};
+const DARK: any = {
+  bg: '#090C0B', stage: '#050706', card: '#121816', ink: '#F4F6F5', mute: '#8E9B95', line: '#24302B',
+  tile: '#1C2622', tile2: '#24302B', tile3: '#141C19', okBg: '#13261E', badBg: '#2A1715',
+  pill: '#0C100F', green: '#9BE38A', deep: '#17211D', dark: '#0C1210', lime: '#D6F25A',
+  coral: '#FF7A6E', mint: '#5DDE9A', sun: '#E4C15A', dk: '#101612', accent: '#D6F25A', onAccent: '#101612',
+};
+export const C: any = { ...DARK };
 const styleFns: Array<() => void> = [];
 export const themeBus = new Set<() => void>();
 export const onStyles = (f: () => void) => { styleFns.push(f); f(); };
@@ -19,9 +29,15 @@ AsyncStorage.setItem(PKEY, JSON.stringify(prefs)).catch(() => {});
 }
 
 // ---- Einstellungen (an/aus), werden gespeichert ----
-export const prefs: any = { sound: true, haptics: true, dark: false };
-const PKEY = 'stacks:prefs:v1';
-AsyncStorage.getItem(PKEY).then((j) => { if (j) { Object.assign(prefs, JSON.parse(j)); if (prefs.dark) { Object.assign(C, DARK); styleFns.forEach((f) => f()); themeBus.forEach((f) => f()); } } }).catch(() => {});
+export const prefs: any = { sound: true, haptics: true, dark: true };
+const PKEY = 'stacks:prefs:v2';
+AsyncStorage.getItem(PKEY).then((j) => {
+  if (!j) return;
+  Object.assign(prefs, JSON.parse(j));
+  Object.assign(C, prefs.dark ? DARK : LIGHT);
+  styleFns.forEach((f) => f());
+  themeBus.forEach((f) => f());
+}).catch(() => {});
 export const setPref = (k: 'sound' | 'haptics', v: boolean) => {
 prefs[k] = v;
 AsyncStorage.setItem(PKEY, JSON.stringify(prefs)).catch(() => {});

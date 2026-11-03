@@ -22,7 +22,7 @@ const TEXT = [
 
 const Btn = ({ t, go, alt }: any) => (
 <SpringPressable onPress={go} style={[st.btn, alt && st.alt]}>
-<Text style={[st.btnT, alt && { color: C.green }]}>{t}</Text>
+<Text style={[st.btnT, { color: alt ? C.green : C.onAccent }]}>{t}</Text>
 </SpringPressable>
 );
 
@@ -101,9 +101,9 @@ count: { color: C.green, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, te
 opt: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 16, marginTop: 10 },
 optT: { fontSize: 17, fontWeight: '600', color: C.ink },
 why: { fontWeight: '800', fontSize: 16, marginTop: 16 },
-btn: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 16, alignItems: 'center', marginTop: 16, borderBottomWidth: 4, borderBottomColor: C.dark },
-alt: { backgroundColor: C.tile2, borderBottomColor: C.tile3 },
-btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 16, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+alt: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, shadowOpacity: 0, elevation: 0 },
+btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
 });
 
 let st: any;

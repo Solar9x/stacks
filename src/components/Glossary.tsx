@@ -121,7 +121,7 @@ export function GlossaryScreen({ onBack, seen = [] }: { onBack: () => void; seen
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingVertical: 12 }}>
         {['Alle', ...CATS].map((c) => (
           <Tap key={c} onPress={() => setCat(c)} style={[G.fchip, cat === c && G.fchipOn]}>
-            <Text style={[G.fchipT, cat === c && { color: '#fff' }]}>{c}</Text>
+            <Text style={[G.fchipT, cat === c && { color: C.onAccent }]}>{c}</Text>
           </Tap>
         ))}
       </ScrollView>
@@ -172,7 +172,7 @@ const mkG = () => StyleSheet.create({
   exT: { color: C.ink, fontSize: 15.5, fontWeight: '700', lineHeight: 21, marginTop: 2 },
   sec: { color: C.ink, fontSize: 18, fontWeight: '900', letterSpacing: -0.3, marginTop: 20 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  chip: { backgroundColor: C.card, borderWidth: 1.5, borderColor: C.line, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14 },
+  chip: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14 },
   chipT: { color: C.ink, fontWeight: '800', fontSize: 14 },
   link: { color: C.green, fontWeight: '800', textDecorationLine: 'underline' },
   // Glossar-Seite
@@ -180,13 +180,13 @@ const mkG = () => StyleSheet.create({
   bk: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 32, fontWeight: '900', letterSpacing: -1, color: C.ink },
   sub: { fontSize: 14, color: C.mute, fontWeight: '500', marginTop: 2 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 14 },
-  input: { flex: 1, fontSize: 17, color: C.ink, paddingVertical: 12, fontFamily: 'Nunito_600SemiBold' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
+  input: { flex: 1, fontSize: 17, color: C.ink, paddingVertical: 12, fontFamily: 'Outfit_500Medium' },
   fchip: { backgroundColor: C.tile, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14 },
-  fchipOn: { backgroundColor: C.deep },
+  fchipOn: { backgroundColor: C.accent },
   fchipT: { color: C.ink, fontWeight: '800', fontSize: 14 },
   letter: { color: C.green, fontSize: 13, fontWeight: '900', letterSpacing: 1.2, marginTop: 14, marginBottom: 2 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
   rowIc: { width: 42, height: 42, borderRadius: 14, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   rowT: { color: C.ink, fontSize: 16.5, fontWeight: '800' },
   rowS: { color: C.mute, fontSize: 13.5, fontWeight: '500', marginTop: 1 },

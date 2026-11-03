@@ -1,0 +1,115 @@
+'use no memo'; // Damit sich der Dark Mode sofort überall ändert
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from './Extras';
+import { Btn, Notice, Segmented } from './ui';
+import { C, onStyles } from '../lib/feedback';
+import { api, ApiError, type User } from '../lib/api';
+import { setToken } from '../lib/session';
+
+const USERNAME = /^[a-zA-Z0-9_.-]{3,20}$/;
+
+// Anmelden oder Konto anlegen. Bewusst ohne E-Mail, Telefonnummer oder echten Namen.
+export default function Auth({ onAuthed, offline }: { onAuthed: (u: User) => void; offline?: string | null }) {
+  const [mode, setMode] = useState<'register' | 'login'>('register');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
+  const [name, setName] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const reg = mode === 'register';
+  let problem: string | null = null;
+  if (username && !USERNAME.test(username)) problem = 'Benutzername: 3 bis 20 Zeichen, nur Buchstaben, Zahlen, Punkt, Strich oder Unterstrich.';
+  else if (reg && password && password.length < 8) problem = 'Das Passwort braucht mindestens 8 Zeichen.';
+  else if (reg && password2 && password !== password2) problem = 'Die Passwörter sind nicht gleich.';
+  const ready = USERNAME.test(username) && password.length >= (reg ? 8 : 1) && (!reg || password === password2) && !problem;
+
+  const submit = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const body: any = { username, password };
+      if (reg && name.trim()) body.displayName = name.trim();
+      const r = await api<{ token: string; user: User }>('POST', reg ? '/api/auth/register' : '/api/auth/login', body);
+      await setToken(r.token);
+      onAuthed(r.user);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = (v: string, set: (s: string) => void, ph: string, icon: any, o: { secure?: boolean; label: string; hint?: string; type?: any } ) => (
+    <>
+      <Text style={a.lab}>{o.label}</Text>
+      <View style={a.field}>
+        <Ionicons name={icon} size={20} color={C.mute} />
+        <TextInput value={v} onChangeText={(t) => { set(t); setErr(null); }} placeholder={ph} placeholderTextColor={C.mute} style={a.input}
+          secureTextEntry={o.secure && !show} autoCapitalize="none" autoCorrect={false} textContentType={o.type} accessibilityLabel={o.label} onSubmitEditing={ready ? submit : undefined} />
+        {o.secure && <Ionicons name={show ? 'eye-off' : 'eye'} size={20} color={C.mute} onPress={() => setShow(!show)} accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort zeigen'} />}
+      </View>
+      {o.hint ? <Text style={a.hint}>{o.hint}</Text> : null}
+    </>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={{ padding: 22, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+            <View style={{ width: 30, height: 30 }}>
+              {[0, 1, 2].map((k) => <View key={k} style={{ position: 'absolute', bottom: k * 8, left: (k % 2) * 3, width: 24, height: 11, borderRadius: 6, backgroundColor: k === 2 ? C.lime : C.green, borderWidth: 2, borderColor: C.ink }} />)}
+            </View>
+            <Text style={a.word}>stacks</Text>
+          </View>
+          <Text style={a.h}>{reg ? 'Leg dein Konto an' : 'Willkommen zurück'}</Text>
+          <Text style={a.sub}>{reg ? 'Damit dein Lernfortschritt und dein Übungsdepot sicher gespeichert sind, auch wenn du das Handy wechselst.' : 'Melde dich mit deinem Benutzernamen an.'}</Text>
+
+          <View style={{ marginTop: 18 }}>
+            <Segmented items={[['register', 'Neu hier'], ['login', 'Anmelden']]} value={mode} onChange={(v) => { setMode(v); setErr(null); }} />
+          </View>
+
+          {offline && <Notice tone="bad" icon="cloud-offline" title="Server nicht erreichbar">{offline}</Notice>}
+
+          {field(username, setUsername, 'z. B. blauerfuchs27', 'person', { label: 'BENUTZERNAME', hint: reg ? 'Nimm einen Spitznamen, nicht deinen echten Namen.' : undefined, type: 'username' })}
+          {reg && field(name, setName, 'optional', 'happy', { label: 'WIE SOLLEN WIR DICH NENNEN?', hint: 'Wird nur dir in der App angezeigt.' })}
+          {field(password, setPassword, reg ? 'mindestens 8 Zeichen' : 'Passwort', 'lock-closed', { label: 'PASSWORT', secure: true, type: reg ? 'newPassword' : 'password' })}
+          {reg && field(password2, setPassword2, 'nochmal eingeben', 'lock-closed', { label: 'PASSWORT WIEDERHOLEN', secure: true, type: 'newPassword' })}
+
+          {problem && <Notice tone="warn" icon="alert-circle">{problem}</Notice>}
+          {err && <Notice tone="bad" icon="alert-circle">{err}</Notice>}
+          <Btn t={reg ? 'Konto anlegen' : 'Anmelden'} busy={busy} off={!ready} go={submit} />
+
+          <View style={a.priv}>
+            <Ionicons name="shield-checkmark" size={20} color={C.green} />
+            <Text style={a.privT}>
+              Wir fragen nicht nach E-Mail, Telefonnummer, Alter oder Adresse. Gespeichert werden nur dein Benutzername, dein Lernstand und dein Übungsdepot. Du kannst dein Konto in den Einstellungen jederzeit löschen.
+            </Text>
+          </View>
+          <Text style={a.fine}>stacks ist ein Lernspiel. Das Depot nutzt echte Börsenkurse, aber nur virtuelles Geld. Es gibt keine echten Käufe, Einzahlungen oder Auszahlungen.</Text>
+          {reg && <Text style={a.fine}>Passwort vergessen lässt sich ohne E-Mail nicht zurücksetzen. Schreib es dir an einem sicheren Ort auf oder frag deine Eltern.</Text>}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const mkA = () => StyleSheet.create({
+  word: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, color: C.ink },
+  h: { fontSize: 30, fontWeight: '800', letterSpacing: -0.8, color: C.ink, marginTop: 28 },
+  sub: { fontSize: 15.5, color: C.mute, fontWeight: '600', marginTop: 6, lineHeight: 22 },
+  lab: { color: C.mute, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginTop: 16, marginBottom: 6 },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
+  input: { flex: 1, fontSize: 16, color: C.ink, paddingVertical: 13, fontFamily: 'Outfit_500Medium' },
+  hint: { color: C.mute, fontSize: 12.5, fontWeight: '600', marginTop: 5 },
+  priv: { flexDirection: 'row', gap: 10, backgroundColor: C.okBg, borderRadius: 18, padding: 14, marginTop: 22 },
+  privT: { flex: 1, color: C.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
+  fine: { color: C.mute, fontSize: 12.5, lineHeight: 18, marginTop: 12, textAlign: 'center' },
+});
+let a: any;
+onStyles(() => { a = mkA(); });

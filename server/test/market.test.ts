@@ -90,6 +90,29 @@ describe('market service', () => {
     expect(await s.market.getQuote('MSFT:NASDAQ')).toMatchObject({ ok: false, code: 'upstream' });
   });
 
+  it('lets list views reuse slightly older quotes, but never detail pages or orders', async () => {
+    const s = setup({ listMaxAgeSec: 300 });
+    s.provider.set('AAPL:NASDAQ', '100');
+    await s.market.getQuote('AAPL:NASDAQ', { priority: 'low' });
+    s.clock.advance(150_000);
+    const list = await s.market.getQuote('AAPL:NASDAQ', { priority: 'low' });
+    expect(list).toMatchObject({ ok: true, fallback: false, freshness: 'delayed' }); // age is still shown honestly
+    expect(s.provider.calls).toBe(1);
+    await s.market.getQuote('AAPL:NASDAQ', { priority: 'normal' });
+    expect(s.provider.calls).toBe(2);
+    s.clock.advance(120_000);
+    await s.market.getQuote('AAPL:NASDAQ', { priority: 'low', maxAgeMs: 60_000 });
+    expect(s.provider.calls).toBe(3);
+  });
+
+  it('fills a missing instrument type from the curated list (Twelve Data quotes have none)', async () => {
+    const s = setup();
+    s.provider.set('SPY:NYSE', '500', { type: null });
+    s.provider.set('ZZZ:NYSE', '5', { type: null });
+    expect(await s.market.getQuote('SPY:NYSE')).toMatchObject({ ok: true, quote: { type: 'ETF' } });
+    expect(await s.market.getQuote('ZZZ:NYSE')).toMatchObject({ ok: true, quote: { type: null } });
+  });
+
   it('converts foreign currencies with the live EUR rate', async () => {
     const s = setup();
     const fx = await s.market.fxToEur('USD');

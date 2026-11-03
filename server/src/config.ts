@@ -36,14 +36,25 @@ export function loadConfig() {
       matcherIntervalSec: num('ORDER_MATCHER_INTERVAL_SECONDS', 60),
     },
     market: {
+      massiveKey: str('MASSIVE_API_KEY'),
       twelveDataKey: str('TWELVE_DATA_API_KEY'),
       finnhubKey: str('FINNHUB_API_KEY'),
-      // Twelve Data Basic (free) plan: 8 API credits per minute, 800 per day. One quote symbol = 1 credit.
-      creditsPerMinute: num('TWELVE_DATA_CREDITS_PER_MINUTE', 8),
-      creditsPerDay: num('TWELVE_DATA_CREDITS_PER_DAY', 800),
+      // One quote list is two grouped-daily downloads, but the limiter sizes the list with cost(quote, 1).
+      // The minute budget therefore has to cover a full screen of symbols. Twelve Data is the fallback.
+      creditsPerMinute: str('MASSIVE_API_KEY') ? num('MASSIVE_CREDITS_PER_MINUTE', 40) : num('TWELVE_DATA_CREDITS_PER_MINUTE', 8),
+      creditsPerDay: str('MASSIVE_API_KEY') ? num('MASSIVE_CREDITS_PER_DAY', 1000) : num('TWELVE_DATA_CREDITS_PER_DAY', 800),
       quoteTtlOpenSec: num('QUOTE_TTL_OPEN_SECONDS', 60),
       quoteTtlClosedSec: num('QUOTE_TTL_CLOSED_SECONDS', 15 * 60),
       historyTtlSec: num('HISTORY_TTL_SECONDS', 10 * 60),
+      listMaxAgeSec: num('LIST_QUOTE_MAX_AGE_SECONDS', 5 * 60),
+    },
+    universe: {
+      // Background reference requests share the account's per-minute cap with live quotes, so keep this low.
+      requestsPerMinute: num('MASSIVE_SYNC_REQUESTS_PER_MINUTE', 3),
+      syncIntervalHours: num('UNIVERSE_SYNC_INTERVAL_HOURS', 24),
+      scheduled: bool('UNIVERSE_SYNC_SCHEDULED', true),
+      // Also resolve logos for assets nobody has looked at yet (slow, one asset per minute or so).
+      logoBackground: bool('LOGO_BACKGROUND', true),
     },
   };
 }

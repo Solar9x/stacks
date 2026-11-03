@@ -6,19 +6,69 @@ export type Chapter = { id: string; n: string; sub: string; icon: string; color:
 
 export const CHAPTERS: Chapter[] = [
   {
-    id: 'k1', n: 'Erste Schritte', sub: 'Grundlagen und Börse', icon: 'rocket', color: '#1F9D6B', edge: '#157A52',
-    lessons: ['inflation', 'aktie', 'boerse', 'chart'],
-    miles: [{ id: 'k1-kiste', kind: 'chest', after: 'aktie', coins: 15 }, { id: 'k1-boss', kind: 'boss', after: 'chart' }],
+    id: 'k1', n: 'Preise und Aktien', sub: 'Anfänger', icon: 'rocket', color: '#1F9D6B', edge: '#157A52',
+    lessons: ['inflation', 'aktie'],
+    miles: [{ id: 'k1-kiste', kind: 'chest', after: 'aktie', coins: 15 }],
   },
   {
-    id: 'k2', n: 'Risiko und ETFs', sub: 'Wie Aktien Geld bringen und wie du das Risiko senkst', icon: 'shield-checkmark', color: '#2F80ED', edge: '#1F5FB8',
-    lessons: ['wege', 'risiko', 'etf'],
-    miles: [{ id: 'k2-kiste', kind: 'chest', after: 'risiko', coins: 20 }, { id: 'k2-boss', kind: 'boss', after: 'etf' }],
+    id: 'k2', n: 'Börse und Chart', sub: 'Anfänger', icon: 'stats-chart', color: '#1F9D6B', edge: '#157A52',
+    lessons: ['boerse', 'chart'],
+    miles: [{ id: 'k1-boss', kind: 'boss', after: 'chart' }],
   },
   {
-    id: 'k3', n: 'Strategie und Sparplan', sub: 'Ruhig bleiben und regelmäßig anlegen', icon: 'trophy', color: '#8B5CF6', edge: '#6A3FD0',
-    lessons: ['zins', 'panik', 'sparplan'],
+    id: 'k3', n: 'Risiko verstehen', sub: 'Anfänger', icon: 'shield-checkmark', color: '#2F80ED', edge: '#1F5FB8',
+    lessons: ['wege', 'risiko'],
+    miles: [{ id: 'k2-kiste', kind: 'chest', after: 'risiko', coins: 20 }],
+  },
+  {
+    id: 'k4', n: 'ETF und Zinsen', sub: 'Anfänger', icon: 'layers', color: '#2F80ED', edge: '#1F5FB8',
+    lessons: ['etf', 'zins'],
+    miles: [{ id: 'k2-boss', kind: 'boss', after: 'etf' }],
+  },
+  {
+    id: 'k5', n: 'Ruhe und Sparplan', sub: 'Anfänger', icon: 'trophy', color: '#8B5CF6', edge: '#6A3FD0',
+    lessons: ['panik', 'sparplan'],
     miles: [{ id: 'k3-kiste', kind: 'chest', after: 'panik', coins: 25 }, { id: 'k3-boss', kind: 'boss', after: 'sparplan' }],
+  },
+  {
+    id: 'm1', n: 'Orders und Kosten', sub: 'Mittelstufe', icon: 'swap-horizontal', color: '#1F9D6B', edge: '#157A52',
+    lessons: ['orderarten', 'gebuehren'],
+    miles: [{ id: 'm1-boss', kind: 'boss', after: 'gebuehren' }],
+  },
+  {
+    id: 'm2', n: 'Fonds lesen', sub: 'Mittelstufe', icon: 'document-text', color: '#1F9D6B', edge: '#157A52',
+    lessons: ['factsheet', 'index'],
+    miles: [{ id: 'm2-kiste', kind: 'chest', after: 'index', coins: 20 }],
+  },
+  {
+    id: 'm3', n: 'Nachrichten und Streuung', sub: 'Mittelstufe', icon: 'newspaper', color: '#2F80ED', edge: '#1F5FB8',
+    lessons: ['schlagzeile', 'streuung'],
+    miles: [{ id: 'm3-boss', kind: 'boss', after: 'streuung' }],
+  },
+  {
+    id: 'm4', n: 'Krypto-Grundlagen', sub: 'Mittelstufe', icon: 'link', color: '#2F80ED', edge: '#1F5FB8',
+    lessons: ['blockchain', 'wallet'],
+    miles: [{ id: 'm4-kiste', kind: 'chest', after: 'wallet', coins: 20 }],
+  },
+  {
+    id: 'm5', n: 'Krypto-Risiken', sub: 'Mittelstufe', icon: 'warning', color: '#C47B2B', edge: '#8C5718',
+    lessons: ['kryptorisiko', 'stablecoin'],
+    miles: [{ id: 'm5-boss', kind: 'boss', after: 'stablecoin' }],
+  },
+  {
+    id: 'a1', n: 'Berichte lesen', sub: 'Fortgeschritten', icon: 'calculator', color: '#8B5CF6', edge: '#6A3FD0',
+    lessons: ['kennzahlen', 'bericht'],
+    miles: [{ id: 'a1-boss', kind: 'boss', after: 'bericht' }],
+  },
+  {
+    id: 'a2', n: 'Portfolio', sub: 'Fortgeschritten', icon: 'git-compare', color: '#8B5CF6', edge: '#6A3FD0',
+    lessons: ['korrelation', 'rebalance'],
+    miles: [{ id: 'a2-kiste', kind: 'chest', after: 'rebalance', coins: 30 }],
+  },
+  {
+    id: 'a3', n: 'Quellen und Zeithorizont', sub: 'Fortgeschritten', icon: 'library', color: '#C47B2B', edge: '#8C5718',
+    lessons: ['quellen', 'betrag'],
+    miles: [{ id: 'a3-boss', kind: 'boss', after: 'betrag' }],
   },
 ];
 

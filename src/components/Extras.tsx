@@ -2,10 +2,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { Alert, Animated as RN, Dimensions, Easing as RNEase, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Switch, Text as RNText, View } from 'react-native';
-import Animated, { Easing, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { Animated as RN, Dimensions, Easing as RNEase, Image, Modal, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { C, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
 import { today } from '../lib/store';
+import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
+import { DAILY_GOALS } from '../lib/profile';
+import { api, type ServerConfig, type User } from '../lib/api';
+import { setToken } from '../lib/session';
+import { confirm, inform } from '../lib/confirm';
 import { SpringPressable } from './Spring';
 
 export const THEMES: Record<string, string> = { wald: '#0F5B43', nacht: '#1B2A4A', sunset: '#B5461B', neon: '#0A7D65', cyber: '#3A1C71', ocean: '#0B4F8A' };
@@ -15,15 +20,15 @@ const ICON_BADGES: Record<string, [string, string]> = { bolt: ['flash', '#F2B01E
 // Runde Schrift (Nunito) für die ganze App
 export function Text({ style, ...p }: any) {
 const w = String(StyleSheet.flatten(style)?.fontWeight ?? '600');
-const f = w === '900' ? 'Nunito_900Black' : w === '800' || w === '700' ? 'Nunito_800ExtraBold' : 'Nunito_600SemiBold';
+const f = w === '900' ? 'Outfit_700Bold' : w === '800' || w === '700' ? 'Outfit_600SemiBold' : Number(w) >= 600 ? 'Outfit_500Medium' : 'Outfit_400Regular';
 return <RNText {...p} style={[{ fontFamily: f }, style, { fontWeight: 'normal' }]} />;
 }
 
 // Animierte Flamme für die Streak
 export function Flame({ n, coins }: { n: number; coins: number }) {
 const s = useSharedValue(1);
-useEffect(() => { s.value = withRepeat(withSequence(withTiming(1.25, { duration: 520 }), withTiming(0.95, { duration: 520 })), -1, true); }, []);
-const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }, { rotate: `${(s.value - 1) * 24}deg` }] }));
+useEffect(() => { s.value = withRepeat(withSequence(withTiming(1.06, { duration: 900, easing: Easing.inOut(Easing.sin) }), withTiming(1, { duration: 900, easing: Easing.inOut(Easing.sin) })), -1, false); }, []);
+const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 return (
 <View style={{ flexDirection: 'row', gap: 8 }}>
 <View style={x.chip}><Animated.View style={a}><Ionicons name="flame" size={20} color="#FF7A1A" /></Animated.View><Text style={x.chipT}>{n}</Text></View>
@@ -144,54 +149,45 @@ if (s.n === 'Coca-Cola') return (
 const dom = LOGOS[s.n];
 if (!dom || bad) return <View style={[x.logo, { backgroundColor: s.c }]}><Ionicons name={(LOGO_ICON[s.n] || 'business') as any} size={24} color="#fff" /></View>;
 return (
-<View style={[x.logo, { backgroundColor: '#fff', borderWidth: 1.5, borderColor: C.line }]}>
+<View style={[x.logo, { backgroundColor: '#fff', borderWidth: 1, borderColor: C.line }]}>
 <Image source={{ uri: 'https://www.google.com/s2/favicons?domain=' + dom + '&sz=128' }} onError={() => setBad(true)} style={{ width: 30, height: 30 }} resizeMode="contain" />
 </View>
 );
 }
 
 // ---------- Shop ----------
-const ITEMS = [
-{ id: 'freeze', k: 'freeze', e: 'freeze', n: 'Streak-Freeze', d: 'Rettet deine Serie 1 Tag', c: 50 },
-{ id: 'robot', k: 'avatar', e: 'robot', n: 'Robo', d: 'Avatar', c: 0 }, { id: 'bear', k: 'avatar', e: 'bear', n: 'Bär', d: 'Avatar', c: 40 },
-{ id: 'cat', k: 'avatar', e: 'cat', n: 'Katze', d: 'Avatar', c: 40 }, { id: 'frog', k: 'avatar', e: 'frog', n: 'Frosch', d: 'Avatar', c: 50 },
-{ id: 'fox', k: 'avatar', e: 'fox', n: 'Fuchs', d: 'Avatar', c: 30 }, { id: 'panda', k: 'avatar', e: 'panda', n: 'Panda', d: 'Avatar', c: 30 },
-{ id: 'lion', k: 'avatar', e: 'lion', n: 'Löwe', d: 'Avatar', c: 40 }, { id: 'rocket', k: 'avatar', e: 'rocket', n: 'Rakete', d: 'Avatar', c: 60 },
-{ id: 'nacht', k: 'theme', e: 'nacht', n: 'Nacht', d: 'Theme', c: 60 }, { id: 'sunset', k: 'theme', e: 'sunset', n: 'Sunset', d: 'Theme', c: 60 },
-{ id: 'neon', k: 'theme', e: 'neon', n: 'Neon Mint', d: 'Theme', c: 70 }, { id: 'cyber', k: 'theme', e: 'cyber', n: 'Cyberpunk', d: 'Theme', c: 90 },
-{ id: 'ocean', k: 'theme', e: 'ocean', n: 'Ocean Blue', d: 'Theme', c: 70 },
-{ id: 'star', k: 'badge', e: 'star', n: 'Star', d: 'Profil-Badge', c: 40 }, { id: 'bolt', k: 'badge', e: 'bolt', n: 'Blitz', d: 'Profil-Badge', c: 50 },
-{ id: 'flame', k: 'badge', e: 'flame', n: 'Flamme', d: 'Profil-Badge', c: 60 }, { id: 'trophy', k: 'badge', e: 'trophy', n: 'Pokal', d: 'Profil-Badge', c: 80 },
-{ id: 'crown', k: 'badge', e: 'crown', n: 'Krone', d: 'Profil-Badge', c: 100 }, { id: 'diamond', k: 'badge', e: 'diamond', n: 'Diamant', d: 'Profil-Badge', c: 120 },
-];
-function Shop({ P, upd }: any) {
+// Kaufen bucht der Server (Münzen werden dort geprüft und abgezogen). Schon gekaufte Items nur auswählen.
+function Shop({ P, upd, act }: any) {
 const [cat, setCat] = useState('all'); // Filter: all, avatar, theme, badge
-const val = (it: any) => (it.k === 'theme' ? it.id : it.e);
-const tap = (it: any) => {
-const has = P.owned.includes(it.id);
+const [busy, setBusy] = useState<string | null>(null);
+const val = slotValue;
+const tap = async (it: ShopItem) => {
+const has = P.owned.includes(it.id) || FREE.has(it.id);
 if (it.k !== 'freeze' && has) { upd({ [it.k]: val(it) }); return; }
 if (P.coins < it.c) { sound('bad'); return; }
-sound('coin');
-upd(it.k === 'freeze' ? { coins: P.coins - it.c, freezes: P.freezes + 1 } : { coins: P.coins - it.c, owned: [...P.owned, it.id], [it.k]: val(it) });
+setBusy(it.id);
+const r = await act.shop(it.id);
+setBusy(null);
+sound(r ? 'coin' : 'bad');
 };
 return (
 <View>
 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Text style={x.p}>{P.coins} Münzen · {P.freezes} Freeze · Du:</Text><Avatar id={P.avatar} size={28} />{P.badge ? <Badge id={P.badge} size={24} /> : null}</View>
 <View style={x.tabs}>
 {[['all', 'Alle'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Badges']].map(([k, t]) => (
-<SpringPressable key={k} onPress={() => setCat(k)} style={[x.tab, cat === k && x.tabOn]}><Text style={[x.tabT, cat === k && { color: '#fff' }]}>{t}</Text></SpringPressable>
+<SpringPressable key={k} onPress={() => setCat(k)} style={[x.tab, cat === k && x.tabOn]}><Text style={[x.tabT, cat === k && { color: C.onAccent }]}>{t}</Text></SpringPressable>
 ))}
 </View>
 {[['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => (
 <View key={k}>
 {cat === 'all' && <Text style={x.shHead}>{t.toUpperCase()}</Text>}
 {ITEMS.filter((it) => it.k === k).map((it) => {
-const has = P.owned.includes(it.id), on = norm(P[it.k]) === val(it);
+const has = P.owned.includes(it.id) || FREE.has(it.id), on = norm(P[it.k]) === val(it);
 return (
 <View key={it.id} style={x.row}>
 {it.k === 'freeze' ? <Ionicons name="snow" size={30} color="#3B9AE1" /> : it.k === 'theme' ? <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: THEMES[it.id], alignItems: 'center', justifyContent: 'center' }}><Ionicons name={THEME_ICON[it.id] as any} size={24} color="#fff" /></View> : (it.k === 'badge' ? <Badge id={it.e} size={40} /> : <Avatar id={it.e} size={44} />)}
 <View style={{ flex: 1 }}><Text style={x.rn}>{it.n}</Text><Text style={x.rd}>{it.d}</Text></View>
-<SpringPressable onPress={() => tap(it)} haptic={false} style={[x.buy, it.k !== 'freeze' && has && { backgroundColor: on ? C.mint : C.tile2 }]}>
+<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, it.k !== 'freeze' && has && { backgroundColor: on ? C.mint : C.tile2 }, busy === it.id && { opacity: 0.5 }]}>
 <Text style={[x.buyT, it.k !== 'freeze' && has && !on && { color: C.ink }]}>{it.k !== 'freeze' && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
 </SpringPressable>
 </View>
@@ -219,11 +215,11 @@ return (
 // Bunter 3D-Antwortknopf (Quiz, Boss-Fight, Einstiegstest)
 export function Choice({ letter, text, color, edge, state, onPress, disabled }: any) {
 const p = useSharedValue(0);
-const a = useAnimatedStyle(() => ({ transform: [{ translateY: p.value * 4 }, { scale: 1 - p.value * 0.015 }], borderBottomWidth: 6 - p.value * 4, marginBottom: p.value * 4 }));
+const a = useAnimatedStyle(() => ({ transform: [{ translateY: p.value * 2 }], borderBottomWidth: 3 - p.value * 2 }));
 const bg = state === 'ok' ? '#1F9D6B' : state === 'bad' ? '#B3261E' : color;
 const ed = state === 'ok' ? '#157A52' : state === 'bad' ? '#7A1913' : edge;
 return (
-<Pressable disabled={disabled} onPressIn={() => { p.value = withTiming(1, { duration: 70 }); }} onPressOut={() => { p.value = withSpring(0, { damping: 12, stiffness: 300 }); }} onPress={onPress}>
+<Pressable disabled={disabled} onPressIn={() => { p.value = withTiming(1, { duration: 90, easing: Easing.out(Easing.cubic) }); }} onPressOut={() => { p.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) }); }} onPress={onPress}>
 <Animated.View style={[x.choice, { backgroundColor: bg, borderBottomColor: ed, opacity: state === 'dim' ? 0.4 : 1 }, a]}>
 <View style={x.cl}><Text style={x.clT}>{letter}</Text></View>
 <Text style={x.ct}>{text}</Text>
@@ -248,11 +244,10 @@ function RankIcon({ i, size, dim }: any) {
 const r = RANKS[i];
 return <View style={{ opacity: dim ? 0.3 : 1 }}>{r.ic === 'crown' ? <Badge id="crown" size={size} /> : <Ionicons name={r.ic as any} size={size} color={r.c} />}</View>;
 }
-const BOTS = ['Mia', 'Noah', 'Lina', 'Ben', 'Emma', 'Leo', 'Zoe', 'Finn', 'Ida'];
+// Ränge und Wochenbilanz. Bewusst ohne Rangliste mit anderen Kindern: keine Daten werden geteilt, keine erfundenen Mitspieler.
 function League({ P }: any) {
 const { pts, i } = rankOf(P), r = RANKS[i], nx = RANKS[i + 1];
-const rows = [...BOTS.map((n, k) => ({ n, x: ((k * 47 + P.weekId * 31) % 11) * 18 + 20, me: false, av: AVATARS[k % AVATARS.length] })), { n: 'Du', av: P.avatar, x: P.weekXp, me: true }].sort((a, b) => b.x - a.x);
-const L = rows.length;
+const weekGoal = (P.dailyGoal || 30) * 5;
 return (
 <View>
 <View style={[x.rankCard, { borderColor: r.c }]}>
@@ -273,20 +268,17 @@ return (
 ))}
 </ScrollView>
 <Text style={[x.rd, { marginTop: 8 }]}>Punkte = XP + 10 pro Quiz ({P.quizzes || 0}) + 10 pro Item ({P.owned.length}) + 5 pro Streak-Tag ({P.streak})</Text>
-<Text style={x.sec}>Wochen-Liga</Text>
-{rows.map((q, k) => (
-<View key={q.n}>
-{(k === 0 || k === L - 3) && (
-<View style={x.zone}>
-<Ionicons name={k === 0 ? 'arrow-up-circle' : 'arrow-down-circle'} size={18} color={k === 0 ? C.mint : C.coral} />
-<Text style={[x.zoneT, { color: k === 0 ? C.mint : C.coral }]}>{k === 0 ? 'Aufstiegszone (Top 3)' : 'Abstiegszone (letzte 3)'}</Text>
+<Text style={x.sec}>Deine Woche</Text>
+<View style={[x.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
+<View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={x.rn}>Wochen-XP</Text><Text style={x.rn}>{P.weekXp} / {weekGoal} XP</Text></View>
+<View style={{ marginTop: 8 }}><XPBar value={Math.min(P.weekXp, weekGoal)} max={weekGoal} /></View>
+<Text style={x.rd}>{P.weekXp >= weekGoal ? 'Wochenziel geschafft! Stark.' : 'Wochenziel: an 5 Tagen dein Tagesziel schaffen. Montags geht es von vorne los.'}</Text>
 </View>
-)}
-<View style={[x.row, k < 3 && { backgroundColor: C.okBg }, k >= L - 3 && { backgroundColor: C.badBg }, q.me && { borderColor: C.green, borderWidth: 2 }]}>
-<Text style={x.rank}>{k + 1}</Text><Avatar id={q.av} size={40} /><Text style={[x.rn, { flex: 1 }]}>{q.n}</Text><Text style={x.rn}>{q.x} XP</Text>
+<View style={x.row}>
+<Ionicons name="flame" size={26} color="#FF7A1A" />
+<View style={{ flex: 1 }}><Text style={x.rn}>{P.streak} {P.streak === 1 ? 'Tag' : 'Tage'} in Folge</Text><Text style={x.rd}>{P.freezes} Streak-Freeze{P.freezes === 1 ? '' : 's'} schützen deine Serie, wenn du mal einen Tag aussetzt.</Text></View>
 </View>
-</View>
-))}
+<Text style={[x.rd, { marginTop: 12, textAlign: 'center' }]}>Hier vergleichst du dich nur mit dir selbst. Es gibt keine öffentliche Rangliste.</Text>
 </View>
 );
 }
@@ -344,11 +336,11 @@ return () => v.stopAnimation();
 }, [st]);
 return <View style={x.seg2}><RN.View style={[x.segF2, { width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} /></View>;
 }
-function Stories({ P, upd, reward }: any) {
+function Stories({ act }: any) {
 const day = today() % 2, set = SL.slice(day * 3, day * 3 + 3), q = SQ[day];
 const [i, setI] = useState(0); // 0-2 Story-Karten, 3 Mini-Frage, 4 fertig
 const [pick, setPick] = useState<number | null>(null);
-const [earned, setEarned] = useState(false);
+const [earned, setEarned] = useState<{ xp: number; coins: number } | null>(null);
 const drag = useRef(new RN.Value(0)).current; // Verschiebung der Karte (folgt dem Finger)
 const fade = useRef(new RN.Value(1)).current; // Durchsichtigkeit der Karte
 const busy = useRef(false);
@@ -389,7 +381,7 @@ c.back();
 onPanResponderTerminate: () => live.current.back(),
 })).current;
 
-const finish = () => { const first = P.storyDay !== today(); if (first) { reward(0, 10); upd({ storyDay: today() }); } setEarned(first); sound('done'); setI(4); };
+const finish = async () => { const r = await act.story(); setEarned(r ? { xp: r.events.xp, coins: r.events.coins } : null); sound('done'); setI(4); };
 useEffect(() => { if (i > 2) return; const id = setTimeout(() => live.current.nav(i + 1), 6000); return () => clearTimeout(id); }, [i]);
 const ans = (k: number) => { if (pick === q.a) return; setPick(k); sound(k === q.a ? 'ok' : 'bad'); };
 const cols = i < 3 ? GR[i] : i === 3 ? ['#10201A', '#0F5B43'] : ['#E8A100', '#EF5A45'];
@@ -429,7 +421,7 @@ return (
 <View style={x.sbody}>
 <Float><View style={x.bubble}><Ionicons name="trophy" size={72} color="#fff" /></View></Float>
 <Text style={x.sh}>Story geschafft!</Text>
-<Text style={x.sp}>{earned ? '+10 Münzen Tagesbonus. Morgen gibt es neue Stories.' : 'Den Tagesbonus hast du heute schon. Morgen gibt es neue Stories.'}</Text>
+<Text style={x.sp}>{earned && (earned.xp || earned.coins) ? 'Tagesbonus: +' + earned.xp + ' XP und +' + earned.coins + ' Münzen. Morgen gibt es neue Stories.' : 'Den Tagesbonus hast du heute schon. Morgen gibt es neue Stories.'}</Text>
 <SpringPressable onPress={() => { setI(0); setPick(null); }} style={[x.wbtn, { alignSelf: 'stretch' }]}><Text style={x.wbtnT}>Nochmal ansehen</Text></SpringPressable>
 </View>
 )}
@@ -446,9 +438,77 @@ return (
 }
 
 // ---------- Einstellungen ----------
-function Settings({ P, upd, extra, onReset }: any) {
+async function exportData() {
+try {
+const data = await api('GET', '/api/me/export');
+const json = JSON.stringify(data, null, 2);
+if (Platform.OS === 'web') {
+const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+const a = document.createElement('a');
+a.href = url; a.download = 'stacks-daten.json'; a.click();
+setTimeout(() => URL.revokeObjectURL(url), 1000);
+} else {
+await Share.share({ title: 'stacks-daten.json', message: json });
+}
+} catch (e: any) {
+inform('Export fehlgeschlagen', e?.message ?? String(e));
+}
+}
+
+function Account({ user, onLogout, heading = true }: { user: User | null; onLogout: () => void; heading?: boolean }) {
+const [del, setDel] = useState(false);
+const [pw, setPw] = useState('');
+const [err, setErr] = useState<string | null>(null);
+const [busy, setBusy] = useState(false);
+const doDelete = async () => {
+if (!(await confirm('Konto endgültig löschen?', 'Dein Lernstand, dein Übungsdepot und alle Orders werden sofort gelöscht. Das lässt sich nicht rückgängig machen.', 'Endgültig löschen', true))) return;
+setBusy(true); setErr(null);
+try {
+await api('DELETE', '/api/me', { password: pw });
+await setToken(null);
+onLogout();
+} catch (e: any) {
+setErr(e?.message ?? String(e));
+} finally {
+setBusy(false);
+}
+};
+return (
+<>
+{heading && <Text style={x.setHead}>KONTO</Text>}
+<View style={x.row}>
+<Ionicons name="person-circle" size={26} color={C.green} />
+<View style={{ flex: 1 }}><Text style={x.rn}>{user?.displayName}</Text><Text style={x.rd}>Benutzername: {user?.username}</Text></View>
+</View>
+<SpringPressable onPress={exportData} style={x.row}>
+<Ionicons name="download" size={24} color={C.green} />
+<View style={{ flex: 1 }}><Text style={x.rn}>Meine Daten herunterladen</Text><Text style={x.rd}>Alles, was über dich gespeichert ist, als Datei</Text></View>
+</SpringPressable>
+<SpringPressable onPress={onLogout} style={x.row}>
+<Ionicons name="log-out" size={24} color={C.green} />
+<Text style={[x.rn, { flex: 1 }]}>Abmelden</Text>
+</SpringPressable>
+<SpringPressable onPress={() => setDel(!del)} style={x.row}>
+<Ionicons name="trash" size={24} color={C.coral} />
+<Text style={[x.rn, { flex: 1, color: C.coral }]}>Konto löschen</Text>
+<Ionicons name={del ? 'chevron-up' : 'chevron-down'} size={18} color={C.mute} />
+</SpringPressable>
+{del && (
+<View style={[x.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
+<Text style={x.rd}>Zur Sicherheit: Gib dein Passwort ein.</Text>
+<TextInput value={pw} onChangeText={(t) => { setPw(t); setErr(null); }} secureTextEntry placeholder="Passwort" placeholderTextColor={C.mute} style={x.pw} accessibilityLabel="Passwort zum Löschen" />
+{err ? <Text style={[x.rd, { color: C.coral, marginTop: 6 }]}>{err}</Text> : null}
+<SpringPressable onPress={doDelete} disabled={!pw || busy} style={[x.delBtn, (!pw || busy) && { opacity: 0.45 }]}><Text style={[x.btnT, { color: '#fff' }]}>{busy ? 'Wird gelöscht …' : 'Konto endgültig löschen'}</Text></SpringPressable>
+</View>
+)}
+</>
+);
+}
+
+function Settings({ P, upd, extra, onReset, cfg, user, onLogout }: any) {
 const off = prefs.dark ? '#4B5550' : '#B4B8BD'; // Farbe der Schalter im Aus-Zustand (grau)
 const [s, setS] = useState({ sound: prefs.sound, haptics: prefs.haptics, dark: !!prefs.dark });
+const dev = !!(cfg as ServerConfig | undefined)?.devTools;
 const row = (k: 'sound' | 'haptics' | 'dark', icon: any, t: string, d: string) => (
 <View style={x.row}>
 <Ionicons name={icon} size={24} color={C.green} />
@@ -456,26 +516,48 @@ const row = (k: 'sound' | 'haptics' | 'dark', icon: any, t: string, d: string) =
 <Switch value={s[k]} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => { if (k === 'dark') setDark(v); else setPref(k, v); setS({ ...s, [k]: v }); if (v && k === 'sound') sound('ok'); }} />
 </View>
 );
+const reset = async () => {
+if (!(await confirm('Lernpfad zurücksetzen?', 'Alle Lektionen, XP, Level und der Kapitel-Stand werden gelöscht. Du startest wieder bei Lektion 1. Münzen, Shop, Erfolge und Streak bleiben.', 'Zurücksetzen', true))) return;
+if (await onReset()) inform('Erledigt', 'Der Lernpfad ist zurückgesetzt.');
+};
 return (
 <View>
+<Text style={[x.setHead, { marginTop: 0 }]}>TAGESZIEL</Text>
+<View style={x.goalRow}>
+{DAILY_GOALS.map((g) => (
+<SpringPressable key={g} onPress={() => upd({ dailyGoal: g })} style={[x.goalChip, P.dailyGoal === g && x.goalOn]}>
+<Text style={[x.goalN, P.dailyGoal === g && { color: C.onAccent }]}>{g}</Text>
+<Text style={[x.goalL, P.dailyGoal === g && { color: C.onAccent }]}>XP/Tag</Text>
+</SpringPressable>
+))}
+</View>
+<Text style={[x.rd, { marginTop: 6 }]}>Eine Lektion bringt 20 bis 40 XP. Wer sein Tagesziel schafft, bekommt 5 Münzen extra.</Text>
+<Text style={x.setHead}>APP</Text>
 {row('sound', 'volume-high', 'Töne', 'Sanfte Töne bei richtig, falsch und Belohnungen')}
 {row('haptics', 'phone-portrait', 'Vibration', 'Leichtes Feedback beim Tippen und bei Antworten')}
 {row('dark', 'moon', 'Dark Mode', 'Dunkles Design für den Abend')}
 {extra}
 <Text style={x.p}>Dein Handy muss nicht auf lautlos sein: Bei lautlos bleiben die Töne aus.</Text>
-<Text style={[x.p, { fontWeight: '800', letterSpacing: 1.2, marginTop: 20, textAlign: 'left' }]}>ENTWICKLER (ZUM TESTEN)</Text>
+<Account user={user} onLogout={onLogout} />
+<Text style={x.setHead}>ÜBER STACKS</Text>
+<View style={x.row}>
+<Ionicons name="shield-checkmark" size={24} color={C.green} />
+<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</Text>
+</View>
+{dev && (
+<>
+<Text style={x.setHead}>ENTWICKLER (ZUM TESTEN)</Text>
 <View style={x.row}>
 <Ionicons name="lock-open" size={24} color={C.green} />
 <View style={{ flex: 1 }}><Text style={x.rn}>Alle Lektionen freischalten</Text><Text style={x.rd}>Alle Schlösser sind offen. Nur zum Testen.</Text></View>
 <Switch value={!!P.unlockAll} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => upd({ unlockAll: v })} />
 </View>
-<SpringPressable
-onPress={() => Alert.alert('Lernpfad zurücksetzen?', 'Alle Lektionen, XP, Level und der Kapitel-Stand werden gelöscht. Du startest wieder bei Lektion 1. Münzen, Shop, Erfolge und Streak bleiben.', [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Zurücksetzen', style: 'destructive', onPress: () => { if (onReset) onReset(); else upd({ lessons: [], lessonDone: false, unlockAll: false }); Alert.alert('Erledigt', 'Der Lernpfad ist zurückgesetzt.'); } }])}
-style={[x.row, { justifyContent: 'center' }]}
->
+<SpringPressable onPress={reset} style={[x.row, { justifyContent: 'center' }]}>
 <Ionicons name="refresh" size={22} color={C.coral} />
 <Text style={[x.rn, { color: C.coral }]}>Lernpfad zurücksetzen</Text>
 </SpringPressable>
+</>
+)}
 </View>
 );
 }
@@ -483,10 +565,17 @@ style={[x.row, { justifyContent: 'center' }]}
 const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Text style={x.btnT}>{t}</Text></SpringPressable>;
 
 // ---------- Kacheln auf der Startseite ----------
-export function Hub({ P, upd, reward, settingsExtra, onBoss, onReset }: any) {
+export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub }: any) {
 const [sc, setSc] = useState<string | null>(null);
-const T: [string, string, string][] = [['boss', 'flash', 'Boss'], ['shop', 'storefront', 'Shop'], ['liga', 'trophy', 'Liga'], ['story', 'phone-portrait', 'Story'], ['set', 'options', 'Mehr']];
-const names: any = { boss: 'Boss-Fight', shop: 'Shop', liga: 'Ränge und Liga', story: 'Daily Story', set: 'Einstellungen' };
+useEffect(() => { if (request?.screen) setSc(request.screen); }, [request?.n]);
+useEffect(() => {
+if (request) return;
+setSc((c) => (c === 'story' || c === 'profile' || c === 'set' ? null : c));
+}, [request]);
+const close = () => { setSc(null); onCloseHub?.(); };
+const wide = useWindowDimensions().width >= 960;
+const T: [string, string, string][] = [['boss', 'flash', 'Boss'], ['shop', 'storefront', 'Shop'], ['liga', 'trophy', 'Ränge'], ['story', 'phone-portrait', 'Story'], ['set', 'options', 'Mehr']];
+const names: any = { boss: 'Boss-Fight', shop: 'Shop', liga: 'Ränge und Woche', story: 'Daily Story', set: 'Einstellungen', profile: 'Profil' };
 return (
 <>
 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
@@ -496,15 +585,16 @@ return (
 </View>
 ))}
 </View>
-<Modal visible={!!sc} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSc(null)}>
+<Modal visible={!!sc} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
 <View style={x.sheet}>
-<View style={x.grab} />
-<View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={() => setSc(null)} style={x.close}><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View>
+{wide ? null : <View style={x.grab} />}
+<View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={close} style={x.close}><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View>
 <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={sc !== 'story'}>
-{sc === 'shop' && <Shop P={P} upd={upd} />}
+{sc === 'shop' && <Shop P={P} upd={upd} act={act} />}
 {sc === 'liga' && <League P={P} />}
-{sc === 'story' && <Stories P={P} upd={upd} reward={reward} />}
-{sc === 'set' && <Settings P={P} upd={upd} extra={settingsExtra} onReset={onReset} />}
+{sc === 'story' && <Stories act={act} />}
+{sc === 'profile' && <Account user={user} heading={false} onLogout={() => { close(); onLogout(); }} />}
+{sc === 'set' && <Settings P={P} upd={upd} extra={settingsExtra} onReset={onReset} cfg={cfg} user={user} onLogout={() => { close(); onLogout(); }} />}
 </ScrollView>
 </View>
 </Modal>
@@ -513,7 +603,7 @@ return (
 }
 
 const mkX = () => StyleSheet.create({
-choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, paddingVertical: 15, paddingHorizontal: 14, borderBottomWidth: 6, marginTop: 12 },
+choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 14, borderBottomWidth: 3, marginTop: 10 },
 cl: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' },
 clT: { color: '#fff', fontWeight: '900', fontSize: 16 },
 ct: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800' },
@@ -521,15 +611,15 @@ rankCard: { backgroundColor: C.card, borderRadius: 28, borderWidth: 2.5, padding
 rankCircle: { width: 110, height: 110, borderRadius: 55, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
 rankN: { fontSize: 32, fontWeight: '900', color: C.ink, letterSpacing: -1 },
 sec: { fontSize: 20, fontWeight: '900', color: C.ink, marginTop: 22, marginBottom: 8 },
-step: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, gap: 4, minWidth: 78 },
+step: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, gap: 4, minWidth: 78 },
 stepT: { fontWeight: '800', color: C.ink, fontSize: 13 },
 zone: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, marginBottom: 2 },
 zoneT: { fontWeight: '800', fontSize: 13 },
-chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.card, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1.5, borderColor: C.line },
+chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.card, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1, borderColor: C.line },
 logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 logoT: { color: '#fff', fontWeight: '900', fontSize: 19 },
 chipT: { fontWeight: '800', color: C.ink, fontSize: 14 },
-tile: { backgroundColor: C.card, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', paddingVertical: 14, gap: 4 },
+tile: { backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, alignItems: 'center', paddingVertical: 14, gap: 4 },
 tl: { fontWeight: '800', color: C.ink, fontSize: 13 },
 sheet: { flex: 1, backgroundColor: C.bg, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 20 },
 grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 22 },
@@ -539,13 +629,13 @@ close: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.tile2, alig
 mid: { alignItems: 'center', paddingTop: 40 }, mid2: { alignItems: 'center', marginBottom: 12 },
 big: { fontSize: 84, marginBottom: 8, textAlign: 'center' },
 p: { fontSize: 16, lineHeight: 23, color: C.mute, textAlign: 'center', marginVertical: 10 },
-btn: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 40, marginTop: 14, borderBottomWidth: 4, borderBottomColor: '#093B2C' },
-btnT: { color: '#fff', fontSize: 17, fontWeight: '800' },
+btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, paddingHorizontal: 28, marginTop: 14, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
 track: { height: 12, backgroundColor: C.line, borderRadius: 9, overflow: 'hidden' }, fill: { height: '100%', borderRadius: 9 },
 cnt: { textAlign: 'center', color: C.mute, fontWeight: '800', marginVertical: 12 },
 q: { fontSize: 24, fontWeight: '900', color: C.ink, letterSpacing: -0.5, marginBottom: 8 },
 opt: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 16, marginTop: 10 }, optT: { fontSize: 17, fontWeight: '600', color: C.ink },
-row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 10 },
+row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
 rn: { fontSize: 16, fontWeight: '800', color: C.ink }, rd: { fontSize: 13, color: C.mute }, rank: { width: 26, fontWeight: '900', color: C.mute, fontSize: 16 },
 buy: { backgroundColor: C.pill, paddingVertical: 9, paddingHorizontal: 13, borderRadius: 13 }, buyT: { color: C.lime, fontWeight: '900' },
 seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }, segF: { height: '100%', backgroundColor: C.deep },
@@ -564,13 +654,21 @@ hint: { color: 'rgba(255,255,255,0.75)', marginTop: 22, fontWeight: '700', fontS
 zones: { position: 'absolute', top: 40, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
 fbOk: { color: '#fff', fontWeight: '800', fontSize: 16, marginTop: 16, lineHeight: 22 },
 fbBad: { color: '#FFD1CA', fontWeight: '800', fontSize: 15, marginTop: 14 },
-wbtn: { backgroundColor: '#fff', borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 16, borderBottomWidth: 4, borderBottomColor: 'rgba(0,0,0,0.18)' },
+wbtn: { backgroundColor: '#fff', borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 16, shadowColor: '#10201A', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
 wbtnT: { color: '#10201A', fontWeight: '900', fontSize: 17 },
 tabs: { flexDirection: 'row', gap: 8, marginTop: 14, marginBottom: 4 },
 tab: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: C.tile, alignItems: 'center' },
-tabOn: { backgroundColor: C.deep },
+tabOn: { backgroundColor: C.accent },
 tabT: { color: C.ink, fontWeight: '800', fontSize: 14 },
 shHead: { color: C.mute, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 18, marginBottom: 2 },
+setHead: { color: C.mute, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 24, marginBottom: 0 },
+goalRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+goalChip: { flex: 1, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, alignItems: 'center', paddingVertical: 10 },
+goalOn: { backgroundColor: C.accent, borderColor: C.accent },
+goalN: { color: C.ink, fontWeight: '900', fontSize: 20 },
+goalL: { color: C.mute, fontWeight: '700', fontSize: 11.5 },
+pw: { backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 10, marginTop: 8, color: C.ink, fontSize: 16, fontFamily: 'Outfit_500Medium' },
+delBtn: { backgroundColor: C.coral, borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 10 },
 });
 
 let x: any;

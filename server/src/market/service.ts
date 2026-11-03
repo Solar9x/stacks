@@ -3,7 +3,8 @@ import { US_EXCHANGES } from './finnhub';
 import { scheduleState, VENUES } from './hours';
 import { MarketDataError, isFx } from './types';
 import type { CompanyProfile, FundamentalsProvider, History, HistoryRange, InstrumentKey, MarketState, NewsItem, Quote, QuoteProvider, SearchResult } from './types';
-import { curated } from './universe';
+import { searchCatalog } from './catalog';
+import { curatedType } from './universe';
 
 // How current a price is, derived only from the provider's own timestamps:
 //   realtime: market open, last update at most 2 minutes old
@@ -56,12 +57,15 @@ const ALLOWED_TYPES = new Set(['Common Stock', 'ETF', 'American Depositary Recei
 // Regional German venues and US consolidated duplicates only add noise to search results.
 const HIDDEN_VENUES = new Set(['IEX', 'XSTU', 'FSX', 'Munich', 'XHAN', 'XDUS', 'XHAM', 'XBER', 'OTC']);
 
-export type MarketServiceOptions = { quoteTtlOpenSec: number; quoteTtlClosedSec: number; historyTtlSec: number; creditsPerMinute: number; creditsPerDay: number; now?: () => number };
+// listMaxAgeSec: low-priority list views may reuse a cached quote up to this age, so a small credit budget can still
+// fill a whole list. Freshness is always derived from the quote's own timestamp, so the UI stays honest.
+export type MarketServiceOptions = { quoteTtlOpenSec: number; quoteTtlClosedSec: number; historyTtlSec: number; creditsPerMinute: number; creditsPerDay: number; listMaxAgeSec?: number; now?: () => number };
 
 export class MarketService {
   private quotes = new Map<InstrumentKey, Entry<Quote>>();
   private inflight = new Map<InstrumentKey, Promise<void>>();
   private misc = new Map<string, Entry<any>>();
+  private types = new Map<InstrumentKey, string>(); // instrument type seen in search results
   private limiter: CreditLimiter;
   readonly now: () => number;
 
@@ -78,7 +82,7 @@ export class MarketService {
   }
 
   private notConfigured(): QuoteErr {
-    return { ok: false, code: 'not_configured', message: 'Es ist noch kein Marktdaten-Anbieter eingerichtet (TWELVE_DATA_API_KEY fehlt).' };
+    return { ok: false, code: 'not_configured', message: 'Es ist noch kein Marktdaten-Anbieter eingerichtet (MASSIVE_API_KEY oder TWELVE_DATA_API_KEY fehlt).' };
   }
 
   private ttlFor(q: Quote) {
@@ -99,7 +103,9 @@ export class MarketService {
       return out;
     }
     const t = this.now();
-    const usable = (e: Entry<Quote> | undefined) => !!e && t < e.expiresAt && (o.maxAgeMs === undefined || t - e.fetchedAt <= o.maxAgeMs);
+    const listAge = priority === 'low' && o.maxAgeMs === undefined ? (this.opts.listMaxAgeSec ?? 0) * 1000 : 0;
+    const fresh = (e: Entry<Quote>, at: number) => (at < e.expiresAt || at - e.fetchedAt < listAge) && (o.maxAgeMs === undefined || at - e.fetchedAt <= o.maxAgeMs);
+    const usable = (e: Entry<Quote> | undefined) => !!e && fresh(e, t);
     const waits: Promise<void>[] = [];
     let missing: InstrumentKey[] = [];
     for (const k of uniq) {
@@ -125,7 +131,10 @@ export class MarketService {
           for (const k of batch) {
             const r = res[k];
             if (r instanceof MarketDataError) errors[k] = { ok: false, code: r.code, message: r.message };
-            else if (r) this.quotes.set(k, { value: r, fetchedAt: at, expiresAt: at + this.ttlFor(r) });
+            else if (r) {
+              const q = r.type ? r : { ...r, type: curatedType(k) ?? this.types.get(k) ?? null };
+              this.quotes.set(k, { value: q, fetchedAt: at, expiresAt: at + this.ttlFor(q) });
+            }
           }
         })
         .catch((e) => {
@@ -140,7 +149,7 @@ export class MarketService {
     const t2 = this.now();
     for (const k of uniq) {
       const e = this.quotes.get(k);
-      const valid = !!e && t2 < e.expiresAt && (o.maxAgeMs === undefined || t2 - e.fetchedAt <= o.maxAgeMs);
+      const valid = !!e && fresh(e, t2);
       if (e && valid && !errors[k]) out[k] = this.result(e, e.fetchedAt < t, false);
       // Provider failed or budget exhausted: the last known value is returned, explicitly flagged as fallback.
       else if (e && o.maxAgeMs === undefined) out[k] = this.result(e, true, true);
@@ -193,15 +202,22 @@ export class MarketService {
   }
 
   async search(query: string): Promise<SearchResult[]> {
-    if (!this.provider) throw new MarketDataError('not_configured', this.notConfigured().message);
     const q = query.trim().slice(0, 40);
     if (q.length < 1) return [];
-    const r = await this.cached<SearchResult[]>('s:' + q.toLowerCase(), 3600_000, 'search', () => this.provider!.search(q));
-    const rank = (x: SearchResult) => (US_EXCHANGES.has(x.exchange.toUpperCase()) ? 0 : x.exchange === 'XETR' ? 1 : 2);
-    return r.value
-      .filter((x) => !isFx(x.key) && !HIDDEN_VENUES.has(x.exchange) && (!x.currency || ALLOWED_CURRENCIES.has(x.currency)) && (!x.type || ALLOWED_TYPES.has(x.type)))
-      .sort((a, b) => rank(a) - rank(b))
-      .slice(0, 20);
+    const local = searchCatalog(q);
+    if (!this.provider) return local;
+    try {
+      const r = await this.cached<SearchResult[]>('s:' + q.toLowerCase(), 3600_000, 'search', () => this.provider!.search(q));
+      const rank = (x: SearchResult) => (US_EXCHANGES.has(x.exchange.toUpperCase()) ? 0 : x.exchange === 'XETR' ? 1 : 2);
+      for (const x of r.value) if (x.type && this.types.size < 5000) this.types.set(x.key, x.type);
+      const remote = r.value
+        .filter((x) => !isFx(x.key) && !HIDDEN_VENUES.has(x.exchange) && (!x.currency || ALLOWED_CURRENCIES.has(x.currency)) && (!x.type || ALLOWED_TYPES.has(x.type)))
+        .sort((a, b) => rank(a) - rank(b));
+      const seen = new Set(local.map((x) => x.key));
+      return [...local, ...remote.filter((x) => !seen.has(x.key))].slice(0, 20);
+    } catch {
+      return local;
+    }
   }
 
   async marketStatus(): Promise<{ venues: (MarketState & { source: 'provider' | 'schedule' })[]; fetchedAt: number }> {
@@ -220,7 +236,7 @@ export class MarketService {
   }
 
   async profile(key: InstrumentKey): Promise<{ profile: CompanyProfile | null; about: string | null }> {
-    const about = curated(key)?.about ?? null;
+    const about = null;
     if (!this.fundamentals) return { profile: null, about };
     try {
       const r = await this.cached<CompanyProfile | null>('p:' + key, 24 * 3600_000, null, () => this.fundamentals!.profile(key));
