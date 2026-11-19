@@ -13,7 +13,7 @@ describe('email account creation', () => {
     expect(json.error.message).toContain('noch nicht eingerichtet');
   });
 
-  it('sends a confirmation link and creates the account only after it is opened', async () => {
+  it('sends a code and creates the account only after the code is entered', async () => {
     const s = setup();
     s.cfg.resend = { apiKey: 're_test_secret', from: 'Divito <onboarding@resend.dev>' };
     const sent: { to: string; subject: string; text: string }[] = [];
@@ -23,20 +23,28 @@ describe('email account creation', () => {
     });
     const res = await app.request('http://localhost:8791/api/auth/email?x=1', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'liafuchs', email: 'Lia@Example.com', password: 'sicheres-passwort', displayName: 'Lia', return: 'http://localhost:8081' }),
+      body: JSON.stringify({ username: 'liafuchs', email: 'Lia@Example.com', password: 'sicheres-passwort', displayName: 'Lia' }),
     });
     expect(res.status).toBe(200);
+    const body = await res.json() as { challenge: string };
     expect(sent).toHaveLength(1);
     expect(sent[0].to).toBe('lia@example.com');
     expect(sent[0].text.includes('re_test_secret')).toBe(false);
     expect(sent[0].text.includes('sicheres-passwort')).toBe(false);
-    const link = sent[0].text.match(/https?:\/\/\S+/)?.[0] ?? '';
-    expect(link.startsWith('http://localhost:8791/api/auth/email/confirm?token=')).toBe(true);
+    expect(sent[0].text.includes('http')).toBe(false);
+    const code = sent[0].text.match(/\b(\d{6})\b/)?.[1] ?? '';
+    expect(code).toMatch(/^\d{6}$/);
     expect(s.db.prepare('SELECT 1 FROM users WHERE email = ?').get('lia@example.com')).toBeUndefined();
-    const confirm = await app.request(link);
-    expect(confirm.status).toBe(302);
-    const loc = decodeURIComponent(confirm.headers.get('location') ?? '');
-    expect(loc.startsWith('http://localhost:8081/#auth=')).toBe(true);
+    const wrong = await app.request('http://localhost:8791/api/auth/email/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge: body.challenge, code: code === '000000' ? '000001' : '000000' }),
+    });
+    expect(wrong.status).toBe(401);
+    const confirm = await app.request('http://localhost:8791/api/auth/email/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge: body.challenge, code }),
+    });
+    expect(confirm.status).toBe(200);
     const row = s.db.prepare('SELECT username, email FROM users WHERE email = ?').get('lia@example.com') as { username: string; email: string };
     expect(row.username).toBe('liafuchs');
     const login = await app.request('http://localhost:8791/api/auth/login', {
@@ -44,6 +52,27 @@ describe('email account creation', () => {
       body: JSON.stringify({ username: 'lia@example.com', password: 'sicheres-passwort' }),
     });
     expect(login.status).toBe(200);
+    const first = await login.json() as { challenge: string };
+    const again = await app.request('http://localhost:8791/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'lia@example.com', password: 'sicheres-passwort' }),
+    });
+    const second = await again.json() as { challenge: string };
+    const codes = sent.map((mail) => mail.text.match(/\b(\d{6})\b/)?.[1] ?? '');
+    expect(codes[1]).toMatch(/^\d{6}$/);
+    expect(codes[2]).toMatch(/^\d{6}$/);
+    expect(codes[1]).not.toBe(codes[2]);
+    expect(codes[0]).not.toBe(codes[1]);
+    const stale = await app.request('http://localhost:8791/api/auth/email/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge: first.challenge, code: codes[1] }),
+    });
+    expect(stale.status).toBe(401);
+    const entered = await app.request('http://localhost:8791/api/auth/email/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge: second.challenge, code: codes[2] }),
+    });
+    expect(entered.status).toBe(200);
   });
 
   it('does not send the browser to an unrelated site', async () => {

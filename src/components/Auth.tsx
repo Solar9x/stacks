@@ -34,6 +34,8 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(startError ?? null);
   const [sent, setSent] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [googleBusy, setGoogleBusy] = useState(false);
 
   const reg = mode === 'register';
@@ -44,17 +46,39 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
   else if (reg && password && password.length < 8) problem = 'Das Passwort braucht mindestens 8 Zeichen.';
   else if (reg && password2 && password !== password2) problem = 'Die Passwörter sind nicht gleich.';
   const identOk = reg ? USERNAME.test(username) : USERNAME.test(username) || EMAIL.test(username.trim());
-  const ready = identOk && (!reg || EMAIL.test(email.trim())) && password.length >= (reg ? 8 : 1) && (!reg || password === password2) && !problem;
+  const codeReady = /^[0-9]{6}$/.test(code);
+  const ready = challenge ? codeReady : identOk && (!reg || EMAIL.test(email.trim())) && password.length >= (reg ? 8 : 1) && (!reg || password === password2) && !problem;
 
   const submit = async () => {
     setBusy(true); setErr(null);
     try {
+      if (reg && challenge) {
+        const r = await api<{ token: string; user: User }>('POST', '/api/auth/email/verify', { challenge, code });
+        await setToken(r.token);
+        onAuthed(r.user);
+        return;
+      }
       if (reg) {
-        const r = await api<{ sent: true; message: string }>('POST', '/api/auth/email', { username, email: email.trim(), password, displayName: name.trim() || undefined, return: Platform.OS === 'web' ? location.origin : undefined });
+        const r = await api<{ sent: true; challenge: string; message: string }>('POST', '/api/auth/email', { username, email: email.trim(), password, displayName: name.trim() || undefined });
+        setChallenge(r.challenge);
+        setCode('');
         setSent(r.message);
         return;
       }
-      const r = await api<{ token: string; user: User }>('POST', '/api/auth/login', { username, password });
+      if (challenge) {
+        const r = await api<{ token: string; user: User }>('POST', '/api/auth/email/verify', { challenge, code });
+        await setToken(r.token);
+        onAuthed(r.user);
+        return;
+      }
+      const r = await api<{ token?: string; user?: User; sent?: true; challenge?: string; message?: string }>('POST', '/api/auth/login', { username, password });
+      if (r.challenge) {
+        setChallenge(r.challenge);
+        setCode('');
+        setSent(r.message ?? 'Wir haben dir einen neuen Code geschickt.');
+        return;
+      }
+      if (!r.token || !r.user) throw new ApiError(500, 'error', 'Die Anmeldung konnte nicht abgeschlossen werden.');
       await setToken(r.token);
       onAuthed(r.user);
     } catch (e) {
@@ -87,11 +111,11 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
             </View>
             <Text style={a.word}>Divito</Text>
           </View>
-          <Text style={a.h}>{reg ? 'Leg dein Konto an' : 'Willkommen zurück'}</Text>
-          <Text style={a.sub}>{reg ? 'Wir schicken dir eine Mail. Erst der Link darin legt das Konto an.' : 'Melde dich mit Benutzername oder E-Mail an.'}</Text>
+          <Text style={a.h}>{challenge ? 'Code aus der Mail' : reg ? 'Leg dein Konto an' : 'Willkommen zurück'}</Text>
+          <Text style={a.sub}>{challenge ? 'Jede Anmeldung bekommt einen neuen Code. Er gilt 15 Minuten und nur einmal.' : reg ? 'Wir schicken dir einen neuen Code. Erst wenn du ihn hier eingibst, ist das Konto angelegt.' : 'Melde dich mit Benutzername oder E-Mail an. Danach schicken wir einen neuen Code.'}</Text>
 
           <View style={{ marginTop: 18 }}>
-            <Segmented items={[['register', 'Neu hier'], ['login', 'Anmelden']]} value={mode} onChange={(v) => { setMode(v); setErr(null); setSent(null); }} />
+            <Segmented items={[['register', 'Neu hier'], ['login', 'Anmelden']]} value={mode} onChange={(v) => { setMode(v); setErr(null); setSent(null); setChallenge(null); setCode(''); }} />
           </View>
           {Platform.OS === 'web' && (
             <>
@@ -111,21 +135,35 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
 
           {offline && <Notice tone="bad" icon="cloud-offline" title="Server nicht erreichbar">{offline}</Notice>}
 
-          {reg && field(email, setEmail, 'du@example.com', 'mail', { label: 'E-MAIL', hint: 'Dorthin schicken wir den Link, der das Konto anlegt.', type: 'emailAddress' })}
+          {challenge ? (
+            <>
+              <Text style={a.lab}>CODE</Text>
+              <View style={a.field}>
+                <Ionicons name="keypad" size={20} color={C.mute} />
+                <TextInput value={code} onChangeText={(t) => { setCode(t.replace(/\D/g, '').slice(0, 6)); setErr(null); }} placeholder="123456" placeholderTextColor={C.mute} style={[a.input, a.code]}
+                  keyboardType="number-pad" inputMode="numeric" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} accessibilityLabel="Code aus der Mail" onSubmitEditing={codeReady ? submit : undefined} />
+              </View>
+            </>
+          ) : (
+            <>
+          {reg && field(email, setEmail, 'du@example.com', 'mail', { label: 'E-MAIL', hint: 'Dorthin schicken wir den Code.', type: 'emailAddress' })}
           {field(username, setUsername, reg ? 'z. B. blauerfuchs27' : 'Benutzername oder E-Mail', 'person', { label: reg ? 'BENUTZERNAME' : 'BENUTZERNAME ODER E-MAIL', hint: reg ? 'Nimm einen Spitznamen, nicht deinen echten Namen.' : undefined, type: 'username' })}
           {reg && field(name, setName, 'optional', 'happy', { label: 'WIE SOLLEN WIR DICH NENNEN?', hint: 'Wird nur dir in der App angezeigt.' })}
           {field(password, setPassword, reg ? 'mindestens 8 Zeichen' : 'Passwort', 'lock-closed', { label: 'PASSWORT', secure: true, type: reg ? 'newPassword' : 'password' })}
           {reg && field(password2, setPassword2, 'nochmal eingeben', 'lock-closed', { label: 'PASSWORT WIEDERHOLEN', secure: true, type: 'newPassword' })}
+            </>
+          )}
 
-          {problem && <Notice tone="warn" icon="alert-circle">{problem}</Notice>}
+          {problem && !challenge && <Notice tone="warn" icon="alert-circle">{problem}</Notice>}
           {sent && <Notice tone="ok" icon="mail">{sent}</Notice>}
           {err && <Notice tone="bad" icon="alert-circle">{err}</Notice>}
-          <Btn t={reg ? 'Mail schicken' : 'Anmelden'} busy={busy} off={!ready} go={submit} />
+          <Btn t={challenge ? 'Code bestätigen' : reg ? 'Code schicken' : 'Anmelden'} busy={busy} off={!ready} go={submit} />
+          {challenge && <Btn t="Neuen Code schicken" alt go={() => { setChallenge(null); setCode(''); setSent(null); setErr(null); }} />}
 
           <View style={a.priv}>
             <Ionicons name="shield-checkmark" size={20} color={C.green} />
             <Text style={a.privT}>
-              Für ein neues Konto schicken wir eine Bestätigungsmail an die Adresse, die du angibst. Eine Telefonnummer fragen wir nicht. Mit Google bekommen wir nur die Kennung des Google-Kontos und den Vornamen, den Google nennt. Du kannst dein Konto in den Einstellungen jederzeit löschen.
+              Für ein neues Konto schicken wir einen Code an die Adresse, die du angibst. Den gibst du hier ein. Eine Telefonnummer fragen wir nicht. Mit Google bekommen wir nur die Kennung des Google-Kontos und den Vornamen, den Google nennt. Du kannst dein Konto in den Einstellungen jederzeit löschen.
             </Text>
           </View>
           <Text style={a.fine}>Divito ist ein Lernspiel.  Das Depot nutzt echte Börsenkurse, aber nur virtuelles Geld. Es gibt keine echten Käufe, Einzahlungen oder Auszahlungen.</Text>
@@ -142,6 +180,7 @@ const mkA = () => StyleSheet.create({
   lab: { color: C.mute, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginTop: 16, marginBottom: 6 },
   field: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
   input: { flex: 1, fontSize: 16, color: C.ink, paddingVertical: 13, fontFamily: 'Outfit_500Medium' },
+  code: { fontSize: 22, letterSpacing: 6, fontWeight: '800' },
   hint: { color: C.mute, fontSize: 12.5, fontWeight: '600', marginTop: 5 },
   priv: { flexDirection: 'row', gap: 10, backgroundColor: C.okBg, borderRadius: 18, padding: 14, marginTop: 22 },
   privT: { flex: 1, color: C.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },

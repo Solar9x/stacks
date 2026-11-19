@@ -7,7 +7,7 @@ import { AccountError, type AccountDirectory, type RemoteUser } from './accounts
 import { createSession, DevSessions, devPasswordOk, endSession, hashPassword, LoginThrottle, newUserId, sessionUser, USERNAME, verifyPassword } from './auth';
 import { allowedReturn, authorizationRedirect, displayFromGoogle, exchangeCode, googleConfigured, newVerifier, pendingCookie, readPending, usernameBase, verifyGoogleIdToken } from './auth/google';
 import { readGoogleIdentity } from './auth/supabase';
-import { EMAIL, readSignup, sendResend, signupToken, type PendingSignup } from './auth/email';
+import { codeOk, EMAIL, hashEmailCode, newCodeNonce, newEmailCode, readSignup, sendResend, signupToken, type PendingSignup } from './auth/email';
 import type { Config } from './config';
 import { tx, type DB } from './db';
 import * as L from './learning/service';
@@ -156,6 +156,9 @@ export function createApp(deps: AppDeps) {
 
   const mailSecret = () => process.env.SESSION_SECRET || cfg.resend.apiKey;
   const deliver = deps.mail ?? ((message: { to: string; subject: string; text: string }) => sendResend(cfg.resend.apiKey, cfg.resend.from, message));
+  const freshCodes = new Map<string, string>();
+  const usedCodes = new Set<string>();
+  const codeSubject = (pending: PendingSignup) => pending.purpose === 'login' ? 'login:' + pending.userId : 'signup:' + pending.email;
   app.post('/api/auth/email', async (c) => {
     if (!cfg.resend.apiKey) return err(c, 503, 'email_unconfigured', 'Die Anmeldung per E-Mail ist noch nicht eingerichtet.');
     const b = await body(c, creds.extend({ email: z.string().trim().max(254), displayName: z.string().trim().min(1).max(24).optional(), return: z.string().max(300).optional() }));
@@ -173,21 +176,70 @@ export function createApp(deps: AppDeps) {
     }
     const hash = await hashPassword(b.password);
     const displayName = b.displayName || b.username;
-    const pending: PendingSignup = { email, username: b.username, displayName, passwordHash: hash, exp: now() + 30 * 60_000 };
-    const token = signupToken(pending, mailSecret());
-    const here = new URL(c.req.url);
-    const ret = allowedReturn(b.return, [...cfg.corsOrigins, here.origin]);
-    const link = here.origin + '/api/auth/email/confirm?token=' + encodeURIComponent(token) + '&return=' + encodeURIComponent(ret);
+    const code = newEmailCode();
+    const nonce = newCodeNonce();
+    const pending: PendingSignup = { email, username: b.username, displayName, passwordHash: hash, exp: now() + 15 * 60_000, codeHash: hashEmailCode(code), purpose: 'signup', nonce };
+    freshCodes.set(codeSubject(pending), nonce);
+    const challenge = signupToken(pending, mailSecret());
     try {
       await deliver({
         to: email,
-        subject: 'Bestätige dein Divito-Konto',
-        text: `Öffne diesen Link, um dein Divito-Konto anzulegen. Er gilt 30 Minuten.\n\n${link}\n\nDein Benutzername ist ${b.username}.\nWenn du das nicht warst, ignoriere diese Mail.\n\nDivito ist ein Lernspiel mit virtuellem Geld.`,
+        subject: 'Dein Divito-Code',
+        text: `Dein Code lautet ${code}.\n\nGib ihn auf der Divito-Seite ein. Er gilt 15 Minuten.\n\nDein Benutzername ist ${b.username}.\nWenn du das nicht warst, ignoriere diese Mail.\n\nDivito ist ein Lernspiel mit virtuellem Geld.`,
       });
     } catch {
       return err(c, 503, 'email_failed', 'Die Mail konnte gerade nicht verschickt werden. Versuch es gleich noch einmal.');
     }
-    return c.json({ sent: true, message: 'Wir haben dir eine Mail geschickt. Öffne den Link darin, dann ist das Konto angelegt. Der Link gilt 30 Minuten.' });
+    return c.json({ sent: true, challenge, message: 'Wir haben dir einen Code geschickt. Gib ihn hier ein. Er gilt 15 Minuten.' });
+  });
+
+  const openPending = async (pending: PendingSignup): Promise<{ ok: true; token: string; user: { id: string; username: string; displayName: string } } | { ok: false; status: 409 | 503; message: string }> => {
+    const takenLocal = db.prepare('SELECT 1 FROM users WHERE username = ? OR email = ?').get(pending.username, pending.email);
+    if (takenLocal) return { ok: false, status: 409, message: 'Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.' };
+    const id = newUserId();
+    const t = now();
+    const created: RemoteUser = { id, username: pending.username, displayName: pending.displayName, passwordHash: pending.passwordHash, createdAt: t, email: pending.email };
+    if (accounts) {
+      try {
+        if (await accounts.findByUsername(pending.username) || await accounts.findByEmail(pending.email)) return { ok: false, status: 409, message: 'Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.' };
+        if (await accounts.insert(created) === 'taken') return { ok: false, status: 409, message: 'Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.' };
+      } catch {
+        return { ok: false, status: 503, message: 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.' };
+      }
+    }
+    if (ensureShadow(created) === 'conflict') {
+      if (accounts) await accounts.remove(id).catch(() => undefined);
+      return { ok: false, status: 409, message: 'Dieser Benutzername ist schon vergeben.' };
+    }
+    return { ok: true, token: createSession(db, id, t, cfg.sessionDays), user: { id, username: pending.username, displayName: pending.displayName } };
+  };
+
+  app.post('/api/auth/email/verify', async (c) => {
+    const b = await body(c, z.object({ challenge: z.string().min(20).max(8000), code: z.string().trim().max(12) }));
+    const pending = readSignup(b.challenge, mailSecret(), now());
+    if (!pending?.codeHash || !pending.nonce) return err(c, 401, 'expired', 'Der Code ist abgelaufen. Fordere einen neuen an.');
+    const key = 'email-code|' + pending.email;
+    if (throttle.blocked(key, now())) return err(c, 429, 'throttled', 'Zu viele Versuche. Fordere einen neuen Code an.');
+    if (usedCodes.has(pending.nonce)) return err(c, 401, 'expired', 'Dieser Code wurde schon verwendet. Fordere einen neuen an.');
+    const current = freshCodes.get(codeSubject(pending));
+    if (current && current !== pending.nonce) return err(c, 401, 'expired', 'Dieser Code gilt nicht mehr. Es wurde ein neuer geschickt.');
+    if (!codeOk(pending, b.code)) {
+      throttle.fail(key, now());
+      return err(c, 401, 'bad_code', 'Der Code stimmt nicht.');
+    }
+    usedCodes.add(pending.nonce);
+    freshCodes.delete(codeSubject(pending));
+    if (pending.purpose === 'login') {
+      const row = db.prepare('SELECT id, username, display_name FROM users WHERE id = ?').get(pending.userId) as { id: string; username: string; display_name: string } | undefined;
+      if (!row) return err(c, 401, 'expired', 'Der Code ist abgelaufen. Melde dich noch einmal an.');
+      throttle.clear(key);
+      const token = createSession(db, row.id, now(), cfg.sessionDays);
+      return c.json({ token, user: { id: row.id, username: row.username, displayName: row.display_name } });
+    }
+    const opened = await openPending(pending);
+    if (!opened.ok) return err(c, opened.status, opened.status === 503 ? 'accounts_unavailable' : 'taken', opened.message);
+    throttle.clear(key);
+    return c.json({ token: opened.token, user: opened.user });
   });
 
   app.get('/api/auth/email/confirm', async (c) => {
@@ -195,26 +247,10 @@ export function createApp(deps: AppDeps) {
     const ret = allowedReturn(c.req.query('return'), [...cfg.corsOrigins, here.origin]);
     const fail = (message: string) => c.redirect(appReturn('auth_error=' + encodeURIComponent(message), ret), 302);
     const pending = readSignup(c.req.query('token'), mailSecret(), now());
-    if (!pending) return fail('Der Link ist abgelaufen oder ungültig. Fordere eine neue Mail an.');
-    const takenLocal = db.prepare('SELECT 1 FROM users WHERE username = ? OR email = ?').get(pending.username, pending.email);
-    if (takenLocal) return fail('Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.');
-    const id = newUserId();
-    const t = now();
-    const created: RemoteUser = { id, username: pending.username, displayName: pending.displayName, passwordHash: pending.passwordHash, createdAt: t, email: pending.email };
-    if (accounts) {
-      try {
-        if (await accounts.findByUsername(pending.username) || await accounts.findByEmail(pending.email)) return fail('Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.');
-        if (await accounts.insert(created) === 'taken') return fail('Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.');
-      } catch {
-        return fail('Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
-      }
-    }
-    if (ensureShadow(created) === 'conflict') {
-      if (accounts) await accounts.remove(id).catch(() => undefined);
-      return fail('Dieser Benutzername ist schon vergeben.');
-    }
-    const session = createSession(db, id, t, cfg.sessionDays);
-    return c.redirect(appReturn('auth=' + encodeURIComponent(session), ret), 302);
+    if (!pending || pending.codeHash) return fail('Der Link ist abgelaufen. Fordere einen neuen Code an und gib ihn auf der Seite ein.');
+    const opened = await openPending(pending);
+    if (!opened.ok) return fail(opened.message);
+    return c.redirect(appReturn('auth=' + encodeURIComponent(opened.token), ret), 302);
   });
 
   const remember = (u: RemoteUser) => {
@@ -275,8 +311,8 @@ export function createApp(deps: AppDeps) {
     const k = ident.toLowerCase() + '|' + (c.req.header('x-forwarded-for') ?? '');
     if (throttle.blocked(k, now())) return err(c, 429, 'throttled', 'Zu viele Fehlversuche. Bitte warte 15 Minuten.');
     let u = (email
-      ? db.prepare('SELECT id, username, display_name, password_hash FROM users WHERE email = ?').get(email)
-      : db.prepare('SELECT id, username, display_name, password_hash FROM users WHERE username = ?').get(ident)) as { id: string; username: string; display_name: string; password_hash: string } | undefined;
+      ? db.prepare('SELECT id, username, display_name, password_hash, email FROM users WHERE email = ?').get(email)
+      : db.prepare('SELECT id, username, display_name, password_hash, email FROM users WHERE username = ?').get(ident)) as { id: string; username: string; display_name: string; password_hash: string; email: string | null } | undefined;
     if (accounts) {
       let remote: RemoteUser | null;
       try {
@@ -290,7 +326,7 @@ export function createApp(deps: AppDeps) {
           return err(c, 401, 'bad_credentials', 'E-Mail, Benutzername oder Passwort stimmt nicht.');
         }
         if (ensureShadow(remote) === 'conflict') return taken(c);
-        u = { id: remote.id, username: remote.username, display_name: remote.displayName, password_hash: remote.passwordHash };
+        u = { id: remote.id, username: remote.username, display_name: remote.displayName, password_hash: remote.passwordHash, email: remote.email ?? null };
       } else if (!u || !(await verifyPassword(b.password, u.password_hash))) {
         throttle.fail(k, now());
         return err(c, 401, 'bad_credentials', 'E-Mail, Benutzername oder Passwort stimmt nicht.');
@@ -301,6 +337,26 @@ export function createApp(deps: AppDeps) {
     }
     if (!u) return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
     throttle.clear(k);
+    const address = (u.email ?? '').trim().toLowerCase();
+    if (address && EMAIL.test(address)) {
+      if (!cfg.resend.apiKey) return err(c, 503, 'email_unconfigured', 'Die Anmeldung per E-Mail ist noch nicht eingerichtet.');
+      const code = newEmailCode();
+      const nonce = newCodeNonce();
+      const pending: PendingSignup = { email: address, username: u.username, displayName: u.display_name, passwordHash: '', exp: now() + 15 * 60_000, codeHash: hashEmailCode(code), purpose: 'login', userId: u.id, nonce };
+      freshCodes.set(codeSubject(pending), nonce);
+      const challenge = signupToken(pending, mailSecret());
+      try {
+        await deliver({
+          to: address,
+          subject: 'Dein Divito-Code',
+          text: `Dein Code für diese Anmeldung lautet ${code}.\n\nGib ihn auf der Divito-Seite ein. Er gilt 15 Minuten und nur einmal.\n\nWenn du das nicht warst, ignoriere diese Mail.\n\nDivito ist ein Lernspiel mit virtuellem Geld.`,
+        });
+      } catch {
+        freshCodes.delete(codeSubject(pending));
+        return err(c, 503, 'email_failed', 'Die Mail konnte gerade nicht verschickt werden. Versuch es gleich noch einmal.');
+      }
+      return c.json({ sent: true, challenge, message: 'Wir haben dir einen neuen Code geschickt. Gib ihn hier ein. Er gilt nur für diese Anmeldung.' });
+    }
     const token = createSession(db, u.id, now(), cfg.sessionDays);
     return c.json({ token, user: { id: u.id, username: u.username, displayName: u.display_name } });
   });
