@@ -108,4 +108,17 @@ describe('learning over HTTP', () => {
     expect(me.json.profile.lessons).toEqual(['inflation']);
     expect(me.json.profile.xp).toBe(40);
   });
+
+  it('opens developer tools only after the developer password', async () => {
+    const token = await register('devuser', 'sicheres-passwort');
+    const locked = await call('PATCH', '/api/me/profile', { unlockAll: true }, token);
+    expect(locked.status).toBe(403);
+    const wrong = await call('POST', '/api/dev/unlock', { password: 'falsch' }, token);
+    expect(wrong.status).toBe(401);
+    const ok = await call('POST', '/api/dev/unlock', { password: 'DivitoAdmin' }, token);
+    expect(ok.status).toBe(200);
+    const open = await call('PATCH', '/api/me/profile', { unlockAll: true }, token);
+    expect(open.status).toBe(200);
+    expect(open.json.profile.unlockAll).toBe(true);
+  });
 });

@@ -1,0 +1,12 @@
+.git
+.cursor
+.expo
+.vercel
+dist
+node_modules
+server/node_modules
+.env
+.env.*
+*.pem
+server/data/*.db-wal
+server/data/*.db-shm

@@ -23,6 +23,8 @@ export function loadConfig() {
       .map((s) => s.trim())
       .filter(Boolean),
     sessionDays: num('SESSION_DAYS', 30),
+    supabase: { url: str('SUPABASE_URL'), serviceRoleKey: str('SUPABASE_SERVICE_ROLE_KEY') },
+    google: { clientId: str('GOOGLE_CLIENT_ID'), clientSecret: str('GOOGLE_CLIENT_SECRET') },
     devTools: bool('ENABLE_DEV_TOOLS', env !== 'production'),
     trading: {
       startingCash: str('STARTING_CASH_EUR', '10000.00'),

@@ -41,15 +41,15 @@ export function AssetLogo({ logo, symbol, category, size = 44 }: { logo?: LogoMa
       <View style={{ width: size, height: size }}>
         {images.slice(0, 2).map((img, i) => (
           <Image key={img.url} source={{ uri: API_URL + img.url }} accessibilityLabel={logo?.label} onError={() => setBroken(true)} resizeMode="cover"
-            style={{ position: 'absolute', width: half, height: half, borderRadius: half / 2, borderWidth: 1, borderColor: C.line, backgroundColor: '#101612', left: i ? size - half : 0, top: i ? size - half : 0 }} />
+            style={{ position: 'absolute', width: half, height: half, borderRadius: half / 2, borderWidth: 1, borderColor: C.line, backgroundColor: C.tile, left: i ? size - half : 0, top: i ? size - half : 0 }} />
         ))}
       </View>
     );
   }
   if (images.length === 1) {
     return (
-      <View style={[u.mark, { width: size, height: size, borderRadius: size * 0.24, backgroundColor: '#101612', overflow: 'hidden', borderWidth: 1, borderColor: C.line }]}>
-        <Image source={{ uri: API_URL + images[0].url }} accessibilityLabel={logo?.label || symbol} onError={() => setBroken(true)} resizeMode="contain" style={{ width: size - 2, height: size - 2 }} />
+      <View style={[u.mark, { width: size, height: size, borderRadius: size * 0.24, backgroundColor: C.tile, overflow: 'hidden', borderWidth: 1, borderColor: C.line }]}>
+        <Image source={{ uri: API_URL + images[0].url }} accessibilityLabel={logo?.label || symbol} onError={() => setBroken(true)} resizeMode="contain" style={{ width: size - 12, height: size - 12 }} />
       </View>
     );
   }

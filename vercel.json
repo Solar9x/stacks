@@ -1,0 +1,16 @@
+{
+  "framework": null,
+  "installCommand": "npm install && npm --prefix server install",
+  "buildCommand": "npm run build:web",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ],
+  "functions": {
+    "api/[[...path]].js": {
+      "includeFiles": "server/data/e2e.db",
+      "maxDuration": 60,
+      "memory": 1024
+    }
+  }
+}

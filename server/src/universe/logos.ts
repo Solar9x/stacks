@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto';
 import type { DB } from '../db';
-import { getJson, UpstreamError, type RateGate } from './client';
+import { getJson, RateGate, UpstreamError } from './client';
 import { inspectImage, MAX_IMAGE_BYTES } from './image';
 import { MASSIVE_BASE } from './sync';
 
 const RECHECK_MS = 30 * 86400_000;
 
-// Massive company-branding images only. Every other host is rejected before a request is made.
+// Massive company-branding images, plus LogoAPI marks. A domain path is only requested after a
+// stored https homepage or a name search on LogoAPI itself. The company site is never fetched.
+const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 const ALLOWED: { host: string; path: RegExp }[] = [
   { host: 'api.massive.com', path: /^\/v1\/reference\/company-branding\/[A-Za-z0-9=_\-]+\/images\/[A-Za-z0-9_.\-]+\.(svg|png|jpe?g|webp)$/ },
+  { host: 'logoapi.sh', path: /^\/(?:icon\/)?(?:ticker\/[A-Za-z0-9.]{1,15}|crypto\/[A-Z0-9]{2,10}|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)\.svg$/ },
 ];
 
 export function allowedLogoUrl(raw: unknown): URL | null {
@@ -21,7 +24,7 @@ export function allowedLogoUrl(raw: unknown): URL | null {
   }
   if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
   const rule = ALLOWED.find((r) => r.host === u.hostname);
-  if (!rule || !rule.path.test(u.pathname)) return null;
+  if (!rule || !rule.path.test(u.pathname) || u.pathname.includes('..')) return null;
   u.search = '';
   u.hash = '';
   return u;
@@ -59,6 +62,9 @@ async function fetchImage(gate: RateGate, f: typeof fetch, url: URL, headers: Re
   const mime = res.headers.get('content-type');
   if (res.status >= 300 && res.status < 400) return { ok: false, status: res.status, reason: 'Weiterleitung abgelehnt', mime };
   if (!res.ok) return { ok: false, status: res.status, reason: 'HTTP ' + res.status, mime };
+  // "tile" is a generated letter tile. "wordmark" is a real logo used when the square icon is missing.
+  const fallback = (res.headers.get('x-logo-fallback') ?? '').trim().toLowerCase();
+  if (url.hostname === 'logoapi.sh' && fallback === 'tile') return { ok: false, status: res.status, reason: 'LogoAPI ohne echtes Logo', mime };
   const len = Number(res.headers.get('content-length') ?? 0);
   if (len > MAX_IMAGE_BYTES) return { ok: false, status: res.status, reason: 'Bild zu groß', mime };
   const bytes = new Uint8Array(await res.arrayBuffer());
@@ -275,6 +281,199 @@ export async function recheckLogos(d: LogoDeps, limit: number) {
   return { checked: rows.length, broken };
 }
 
+const TICKER_SYMBOL = /^(?:[A-Za-z0-9]{1,15}|[A-Za-z0-9]{1,10}\.[A-Za-z0-9]{1,4})$/;
+const COIN_SYMBOL = /^[A-Z0-9]{2,10}$/;
+const KNOWN_COINS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'TRX', 'AVAX', 'LINK', 'TON', 'DOT', 'SHIB', 'LTC', 'BCH', 'UNI', 'ATOM', 'NEAR', 'APT', 'SUI', 'ICP', 'FIL', 'ARB', 'OP', 'PEPE', 'MATIC', 'POL', 'ETC', 'XLM', 'HBAR', 'AAVE', 'CRO'];
+const KNOWN_TICKERS = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'GOOG', 'META', 'TSLA', 'AVGO', 'BRK.B', 'BRK.A', 'JPM', 'V', 'KO', 'DIS', 'AMD', 'INTC', 'SAP', 'NVO', 'SPY', 'VOO', 'QQQ', 'VTI', 'IWM', 'GLD'];
+const LEGAL = /\b(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|sa|nv|ag|se|lp|llc|holdings|holding|group|class|common|stock|shares|share|ads|adr|trust|fund|etf|series|the)\b/g;
+
+function logoApiTarget(kind: string, symbol: string | null, market: string, ticker: string): URL | null {
+  if (kind === 'crypto' && symbol && COIN_SYMBOL.test(symbol)) return allowedLogoUrl('https://logoapi.sh/crypto/' + symbol + '.svg');
+  if ((market === 'stocks' || market === 'otc') && TICKER_SYMBOL.test(ticker)) return allowedLogoUrl('https://logoapi.sh/ticker/' + ticker + '.svg');
+  return null;
+}
+
+function iconVariant(url: URL): URL | null {
+  if (url.pathname.startsWith('/icon/')) return null;
+  return allowedLogoUrl('https://logoapi.sh/icon' + url.pathname);
+}
+
+function logoApiDomainUrl(domain: string): URL | null {
+  const host = domain.trim().toLowerCase().replace(/\.$/, '').replace(/^www\./, '');
+  if (!DOMAIN.test(host) || host === 'logoapi.sh' || host.endsWith('.logoapi.sh')) return null;
+  return allowedLogoUrl('https://logoapi.sh/' + host + '.svg');
+}
+
+function hostFromHomepage(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    const url = logoApiDomainUrl(u.hostname);
+    return url ? url.pathname.slice(1, -4) : null;
+  } catch {
+    return null;
+  }
+}
+
+function normBrand(name: string): string {
+  return name.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(LEGAL, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function sameBrand(query: string, result: string): boolean {
+  const a = normBrand(query);
+  const b = normBrand(result);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  if (shorter.length < 4) return false;
+  return longer.startsWith(shorter + ' ') || longer.endsWith(' ' + shorter);
+}
+
+function brandQuery(name: string): string {
+  return name
+    .replace(/\s+-\s+united states dollar$/i, '')
+    .replace(/\b(class\s+[a-z]|common stock|ordinary shares?|american depositary (?:shares|receipts?)|depositary shares|incorporated|corporation|company|inc|corp|co|ltd|limited|plc|ag|se|sa|nv|lp|llc|holdings|holding|group|trust|fund|etf|series)\b/gi, ' ')
+    .replace(/[.,/&]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(the)\s+/i, '')
+    .slice(0, 80);
+}
+
+// LogoAPI search returns the brand's domain. The logo file is then requested from LogoAPI, not from that website.
+async function searchOnce(gate: RateGate, f: typeof fetch, q: string): Promise<string | null> {
+  if (q.length < 2) return null;
+  const url = new URL('https://logoapi.sh/search');
+  url.searchParams.set('q', q);
+  await gate.take();
+  let res: Response;
+  try {
+    res = await f(url.toString(), { redirect: 'manual', signal: AbortSignal.timeout(20_000) });
+  } catch {
+    return null;
+  }
+  if (!res.ok || (res.status >= 300 && res.status < 400)) return null;
+  if (!(res.headers.get('content-type') ?? '').toLowerCase().includes('json')) return null;
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    return null;
+  }
+  const results = body && typeof body === 'object' && Array.isArray((body as { results?: unknown }).results) ? (body as { results: unknown[] }).results : [];
+  const hit = results[0];
+  if (!hit || typeof hit !== 'object') return null;
+  const score = (hit as { score?: unknown }).score;
+  const hitName = (hit as { name?: unknown }).name;
+  const domain = (hit as { domain?: unknown }).domain;
+  if (typeof score !== 'number' || score < 80 || typeof hitName !== 'string' || typeof domain !== 'string') return null;
+  if (!sameBrand(q, hitName)) return null;
+  const logo = logoApiDomainUrl(domain);
+  return logo ? logo.pathname.slice(1, -4) : null;
+}
+
+// "The Walt Disney Company" does not match a search, but "Disney" does. The result still has to name that brand.
+async function searchLogoDomain(gate: RateGate, f: typeof fetch, name: string): Promise<string | null> {
+  const q = brandQuery(name);
+  const direct = await searchOnce(gate, f, q);
+  if (direct) return direct;
+  const word = q.split(' ').filter((w) => w.length >= 5).sort((a, b) => b.length - a.length)[0];
+  if (!word || word.toLowerCase() === q.toLowerCase()) return null;
+  return searchOnce(gate, f, word);
+}
+
+// LogoAPI has no key. A symbol miss is followed by the company's own domain inside a LogoAPI URL.
+// A generated name tile is never stored. Coins share one image. Forex and indexes keep the letter tile.
+export async function runLogoApiBatch(d: LogoDeps, opts: { limit: number; background: boolean; retryAfterMs?: number }) {
+  const since = d.now() - (opts.retryAfterMs ?? 7 * 24 * 3600_000);
+  const known = KNOWN_COINS.filter((s) => COIN_SYMBOL.test(s)).map((s) => `'${s}'`).join(',');
+  const tickers = KNOWN_TICKERS.filter((s) => TICKER_SYMBOL.test(s)).map((s) => `'${s}'`).join(',');
+  const rows = d.db.prepare(`SELECT a.id AS asset_id, a.kind, a.symbol, a.name, a.homepage, i.market, i.massive_ticker
+    FROM market_assets a
+    JOIN market_instruments i ON i.id = (
+      SELECT i2.id FROM market_instruments i2
+      WHERE i2.asset_id = a.id AND i2.active = 1
+      ORDER BY CASE i2.market WHEN 'stocks' THEN 0 WHEN 'crypto' THEN 1 WHEN 'otc' THEN 2 ELSE 9 END,
+        CASE WHEN i2.quote_currency = 'USD' OR i2.quote_currency IS NULL THEN 0 ELSE 1 END, i2.id
+      LIMIT 1)
+    WHERE a.kind IN ('company', 'fund', 'crypto')
+    AND (a.logo_priority > 0 OR ? = 1)
+    AND NOT EXISTS (
+      SELECT 1 FROM asset_logos l WHERE l.asset_id = a.id AND l.source = 'logoapi' AND l.variant = 'logo'
+      AND (
+        l.status = 'verified'
+        OR (l.checked_at > ? AND l.source_url NOT LIKE 'https://logoapi.sh/ticker/%' AND l.source_url NOT LIKE 'https://logoapi.sh/crypto/%')
+      ))
+    ORDER BY CASE WHEN EXISTS (
+        SELECT 1 FROM asset_logos l WHERE l.asset_id = a.id AND l.source = 'logoapi' AND l.variant = 'logo'
+        AND (l.source_url LIKE 'https://logoapi.sh/ticker/%' OR l.source_url LIKE 'https://logoapi.sh/crypto/%')
+      ) THEN 0 ELSE 1 END,
+      a.logo_priority DESC,
+      CASE WHEN upper(coalesce(a.symbol, '')) IN (${known}) OR upper(i.massive_ticker) IN (${tickers}) THEN 0 ELSE 1 END,
+      CASE i.market WHEN 'crypto' THEN 0 WHEN 'stocks' THEN 1 WHEN 'otc' THEN 2 ELSE 3 END, a.id
+    LIMIT ?`).all(opts.background ? 1 : 0, since, opts.limit) as { asset_id: string; kind: string; symbol: string | null; name: string; homepage: string | null; market: string; massive_ticker: string }[];
+  const gate = new RateGate(60, d.now, d.sleep);
+  const out = { found: 0, missing: 0, skipped: 0 };
+  const load = async (url: URL): Promise<{ url: URL; fetched: Fetched }> => {
+    url.searchParams.set('fallback', '404');
+    const first = await fetchImage(gate, d.fetch, url, {});
+    if (first.ok) return { url, fetched: first };
+    const icon = iconVariant(url);
+    if (!icon) return { url, fetched: first };
+    icon.searchParams.set('fallback', '404');
+    const second = await fetchImage(gate, d.fetch, icon, {});
+    return second.ok ? { url: icon, fetched: second } : { url, fetched: first };
+  };
+  for (const row of rows) {
+    const label = row.kind === 'crypto' ? row.symbol ?? '' : row.massive_ticker;
+    const prior = d.db.prepare("SELECT source_url, status FROM asset_logos WHERE asset_id = ? AND variant = 'logo' AND source = 'logoapi'").get(row.asset_id) as { source_url: string; status: string } | undefined;
+    const symbolMiss = !!prior && prior.status !== 'verified' && /^https:\/\/logoapi\.sh\/(?:ticker|crypto)\//.test(prior.source_url);
+    let chosen: URL | null = null;
+    let fetched: Fetched | null = null;
+    if (!symbolMiss) {
+      const symbol = logoApiTarget(row.kind, row.symbol, row.market, row.massive_ticker);
+      if (symbol) {
+        const got = await load(symbol);
+        chosen = got.url;
+        fetched = got.fetched;
+      }
+    }
+    if (!fetched?.ok) {
+      const home = hostFromHomepage(row.homepage);
+      if (home) {
+        const url = logoApiDomainUrl(home);
+        if (url) {
+          const got = await load(url);
+          chosen = got.url;
+          fetched = got.fetched;
+        }
+      }
+      if (!fetched?.ok) {
+        const found = await searchLogoDomain(gate, d.fetch, row.name);
+        const url = found && found !== home ? logoApiDomainUrl(found) : null;
+        if (url) {
+          const got = await load(url);
+          chosen = got.url;
+          fetched = got.fetched;
+        }
+      }
+    }
+    const usedDomain = !!chosen && !/^https:\/\/logoapi\.sh\/(?:ticker|crypto)\//.test(chosen.toString());
+    const sourceUrl = fetched?.ok || usedDomain ? chosen!.toString() : 'https://logoapi.sh/no-domain';
+    const outcome: Fetched = fetched ?? { ok: false, status: null, reason: 'keine Website', mime: null };
+    saveLogo(d, {
+      assetId: row.asset_id, variant: 'logo', logoType: 'icon', source: 'logoapi', sourceUrl, originRef: 'logoapi:' + row.market + ':' + label,
+      status: outcome.ok ? 'verified' : 'rejected', reason: outcome.ok ? null : outcome.reason, attribution: outcome.ok ? 'LogoAPI' : null, fetched: outcome,
+    });
+    if (outcome.ok) out.found++;
+    else if (sourceUrl === 'https://logoapi.sh/no-domain') out.skipped++;
+    else out.missing++;
+  }
+  return out;
+}
+
 // ---- Read side: what the client should render for an app key ----
 
 export type LogoCategory = 'equity' | 'fund' | 'crypto' | 'fx' | 'index' | 'other';
@@ -286,7 +485,9 @@ const categoryOf = (cls: string | null, kind: string | null): LogoCategory =>
 
 function verifiedImage(db: DB, assetId: string | null): { img: LogoImage | null; pending: boolean } {
   if (!assetId) return { img: null, pending: false };
-  const rows = db.prepare("SELECT id, status, source, attribution FROM asset_logos WHERE asset_id = ? AND source = 'massive' AND status IN ('verified', 'pending_review') ORDER BY CASE status WHEN 'verified' THEN 0 ELSE 1 END, CASE variant WHEN 'logo' THEN 0 WHEN 'icon' THEN 1 ELSE 2 END LIMIT 1").all(assetId) as { id: number; status: string; source: string; attribution: string | null }[];
+  const rows = db.prepare(`SELECT id, status, source, attribution FROM asset_logos
+    WHERE asset_id = ? AND source IN ('logoapi', 'massive') AND status IN ('verified', 'pending_review')
+    ORDER BY CASE status WHEN 'verified' THEN 0 ELSE 1 END, CASE source WHEN 'logoapi' THEN 0 ELSE 1 END, CASE variant WHEN 'logo' THEN 0 WHEN 'icon' THEN 1 ELSE 2 END LIMIT 1`).all(assetId) as { id: number; status: string; source: string; attribution: string | null }[];
   const v = rows.find((r) => r.status === 'verified');
   if (v) return { img: { url: '/api/logo/' + v.id, attribution: v.attribution, source: v.source }, pending: false };
   const st = db.prepare('SELECT branding_status FROM market_assets WHERE id = ?').get(assetId) as { branding_status: string } | undefined;
@@ -327,5 +528,5 @@ export function logoMapping(db: DB, key: string, fallbackCategory: LogoCategory 
 }
 
 export function logoFile(db: DB, id: number) {
-  return db.prepare("SELECT mime, bytes, sha256 FROM asset_logos WHERE id = ? AND source = 'massive' AND status = 'verified' AND bytes IS NOT NULL").get(id) as { mime: string; bytes: Uint8Array; sha256: string } | undefined;
+  return db.prepare("SELECT mime, bytes, sha256 FROM asset_logos WHERE id = ? AND source IN ('logoapi', 'massive') AND status = 'verified' AND bytes IS NOT NULL").get(id) as { mime: string; bytes: Uint8Array; sha256: string } | undefined;
 }

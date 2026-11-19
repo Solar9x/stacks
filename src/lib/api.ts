@@ -5,7 +5,16 @@ import { getToken, setToken } from './session';
 
 // HTTP client for the stacks API server. All financial state lives on the server; the app only renders it.
 const fromEnv = process.env.EXPO_PUBLIC_API_URL;
-export const API_URL = (fromEnv || (Platform.OS === 'web' && typeof location !== 'undefined' ? `${location.protocol}//${location.hostname}:8787` : 'http://localhost:8787')).replace(/\/$/, '');
+function defaultApiUrl() {
+  if (fromEnv) return fromEnv;
+  if (Platform.OS === 'web' && typeof location !== 'undefined') {
+    const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (local) return `${location.protocol}//${location.hostname}:8787`;
+    return location.origin;
+  }
+  return 'http://localhost:8787';
+}
+export const API_URL = defaultApiUrl().replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {

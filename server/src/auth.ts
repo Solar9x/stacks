@@ -20,15 +20,59 @@ export async function verifyPassword(pw: string, stored: string): Promise<boolea
 }
 
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
+const DEV_PASSWORD = sha('DivitoAdmin');
+
+export function devPasswordOk(password: string) {
+  const got = sha(password);
+  if (got.length !== DEV_PASSWORD.length) return false;
+  return timingSafeEqual(Buffer.from(got), Buffer.from(DEV_PASSWORD));
+}
+
+// Developer tools stay off until this session entered the developer password.
+export class DevSessions {
+  private on = new Set<string>();
+  unlock(token: string) { this.on.add(sha(token)); }
+  clear(token: string) { this.on.delete(sha(token)); }
+  has(token: string) { return !!token && this.on.has(sha(token)); }
+}
 
 // Only the SHA-256 of a session token is stored, so a leaked database does not leak usable sessions.
+function signSession(userId: string, expiresAt: number) {
+  const secret = process.env.SESSION_SECRET ?? '';
+  const body = Buffer.from(JSON.stringify({ u: userId, e: expiresAt })).toString('base64url');
+  const sig = createHash('sha256').update(`s1.${body}.${secret}`).digest('base64url');
+  return `s1.${body}.${sig}`;
+}
+
+function signedUser(token: string, now: number) {
+  const secret = process.env.SESSION_SECRET ?? '';
+  if (!secret || !token.startsWith('s1.')) return null;
+  const [, body, sig] = token.split('.');
+  if (!body || !sig) return null;
+  const expected = createHash('sha256').update(`s1.${body}.${secret}`).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString()) as { u?: string; e?: number };
+    if (!parsed.u || !parsed.e || parsed.e < now) return null;
+    return parsed.u;
+  } catch {
+    return null;
+  }
+}
+
 export function createSession(db: DB, userId: string, now: number, days: number) {
+  const expiresAt = now + days * 864e5;
+  if (process.env.SESSION_SECRET) return signSession(userId, expiresAt);
   const token = randomBytes(32).toString('base64url');
-  db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(sha(token), userId, now, now + days * 864e5);
+  db.prepare('INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(sha(token), userId, now, expiresAt);
   return token;
 }
 
 export function sessionUser(db: DB, token: string, now: number): string | null {
+  const signed = signedUser(token, now);
+  if (signed) return signed;
   const row = db.prepare('SELECT user_id, expires_at FROM sessions WHERE token_hash = ?').get(sha(token)) as { user_id: string; expires_at: number } | undefined;
   if (!row || row.expires_at < now) return null;
   return row.user_id;

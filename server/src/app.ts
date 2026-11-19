@@ -3,7 +3,9 @@ import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
-import { createSession, endSession, hashPassword, LoginThrottle, newUserId, sessionUser, USERNAME, verifyPassword } from './auth';
+import { AccountError, type AccountDirectory, type RemoteUser } from './accounts/supabase';
+import { createSession, DevSessions, devPasswordOk, endSession, hashPassword, LoginThrottle, newUserId, sessionUser, USERNAME, verifyPassword } from './auth';
+import { allowedReturn, authorizationRedirect, displayFromGoogle, exchangeCode, googleConfigured, newVerifier, pendingCookie, readPending, usernameBase, verifyGoogleIdToken } from './auth/google';
 import type { Config } from './config';
 import { tx, type DB } from './db';
 import * as L from './learning/service';
@@ -21,7 +23,7 @@ import { logoFile, logoMapping, type LogoCategory } from './universe/logos';
 import type { UniverseRunner } from './universe/runner';
 import type { SearchResult } from './market/types';
 
-export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null };
+export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null; accounts?: AccountDirectory | null };
 type Env = { Variables: { userId: string; token: string } };
 
 const KEY = /^[A-Za-z0-9.\-]{1,24}:[A-Za-z0-9 .\-]{2,20}$/;
@@ -40,8 +42,9 @@ export function quoteJson(r: QuoteResult) {
 
 export function createApp(deps: AppDeps) {
   const { db, market, cfg } = deps;
+  const accounts = deps.accounts ?? null;
   const now = deps.now ?? Date.now;
-  seedCatalog(db, now());
+  if (process.env.DATABASE_READONLY !== '1') seedCatalog(db, now());
   const trading: TradingDeps = { db, market, cfg: cfg.trading, now };
   const throttle = new LoginThrottle();
   const app = new Hono<Env>();
@@ -75,7 +78,8 @@ export function createApp(deps: AppDeps) {
     const v = Number(c.req.header('X-TZ-Offset'));
     return Number.isInteger(v) && Math.abs(v) <= 840 ? v : 0;
   };
-  const lctx = (c: Context<Env>): L.LearningCtx => ({ db, userId: c.get('userId'), now: now(), tzOffset: tzOffset(c), devTools: cfg.devTools });
+  const devSessions = new DevSessions();
+  const lctx = (c: Context<Env>): L.LearningCtx => ({ db, userId: c.get('userId'), now: now(), tzOffset: tzOffset(c), devTools: devSessions.has(c.get('token')) });
 
   // ---------- public ----------
   app.get('/api/health', (c) => c.json({ ok: true }));
@@ -103,32 +107,150 @@ export function createApp(deps: AppDeps) {
     password: z.string().min(8, 'Das Passwort braucht mindestens 8 Zeichen.').max(200),
   });
 
+  const taken = (c: Context) => err(c, 409, 'username_taken', 'Dieser Benutzername ist schon vergeben.');
+  const accountDown = (c: Context, e: unknown) => (e instanceof AccountError ? err(c, e.status, e.code, e.message) : Promise.reject(e));
+  // A Supabase account still needs a local row so the depot and lessons can reference it.
+  const ensureShadow = (u: RemoteUser): 'ok' | 'conflict' => {
+    const byName = db.prepare('SELECT id FROM users WHERE username = ?').get(u.username) as { id: string } | undefined;
+    if (byName && byName.id !== u.id) return 'conflict';
+    if (db.prepare('SELECT 1 FROM users WHERE id = ?').get(u.id)) return 'ok';
+    tx(db, () => {
+      db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub) VALUES (?, ?, ?, ?, ?, ?)').run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null);
+      openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
+      L.initProfile(db, u.id, u.createdAt);
+    });
+    return 'ok';
+  };
+
   app.post('/api/auth/register', async (c) => {
     const b = await body(c, creds.extend({ displayName: z.string().trim().min(1).max(24).optional() }));
-    if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(b.username)) return err(c, 409, 'username_taken', 'Dieser Benutzername ist schon vergeben.');
+    if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(b.username)) return taken(c);
     const id = newUserId(), t = now();
+    const displayName = b.displayName || b.username;
     const hash = await hashPassword(b.password);
+    if (accounts) {
+      try {
+        if (await accounts.findByUsername(b.username)) return taken(c);
+        const saved = await accounts.insert({ id, username: b.username, displayName, passwordHash: hash, createdAt: t });
+        if (saved === 'taken') return taken(c);
+      } catch (e) {
+        return accountDown(c, e);
+      }
+      if (ensureShadow({ id, username: b.username, displayName, passwordHash: hash, createdAt: t }) === 'conflict') {
+        await accounts.remove(id).catch(() => undefined);
+        return taken(c);
+      }
+      const token = createSession(db, id, t, cfg.sessionDays);
+      return c.json({ token, user: { id, username: b.username, displayName } }, 201);
+    }
     const token = tx(db, () => {
-      db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)').run(id, b.username, b.displayName || b.username, hash, t);
+      db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)').run(id, b.username, displayName, hash, t);
       openAccount(db, id, cfg.trading.startingCash, t);
       L.initProfile(db, id, t);
       return createSession(db, id, t, cfg.sessionDays);
     });
-    return c.json({ token, user: { id, username: b.username, displayName: b.displayName || b.username } }, 201);
+    return c.json({ token, user: { id, username: b.username, displayName } }, 201);
   });
 
   app.post('/api/auth/login', async (c) => {
     const b = await body(c, z.object({ username: z.string().max(40), password: z.string().max(200) }));
     const k = b.username.toLowerCase() + '|' + (c.req.header('x-forwarded-for') ?? '');
     if (throttle.blocked(k, now())) return err(c, 429, 'throttled', 'Zu viele Fehlversuche. Bitte warte 15 Minuten.');
-    const u = db.prepare('SELECT id, username, display_name, password_hash FROM users WHERE username = ?').get(b.username) as any;
-    if (!u || !(await verifyPassword(b.password, u.password_hash))) {
+    let u = db.prepare('SELECT id, username, display_name, password_hash FROM users WHERE username = ?').get(b.username) as { id: string; username: string; display_name: string; password_hash: string } | undefined;
+    if (accounts) {
+      let remote: RemoteUser | null;
+      try {
+        remote = await accounts.findByUsername(b.username);
+      } catch (e) {
+        return accountDown(c, e);
+      }
+      if (remote) {
+        if (!(await verifyPassword(b.password, remote.passwordHash))) {
+          throttle.fail(k, now());
+          return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
+        }
+        if (ensureShadow(remote) === 'conflict') return taken(c);
+        u = { id: remote.id, username: remote.username, display_name: remote.displayName, password_hash: remote.passwordHash };
+      } else if (!u || !(await verifyPassword(b.password, u.password_hash))) {
+        throttle.fail(k, now());
+        return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
+      }
+    } else if (!u || !(await verifyPassword(b.password, u.password_hash))) {
       throttle.fail(k, now());
       return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
     }
+    if (!u) return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
     throttle.clear(k);
     const token = createSession(db, u.id, now(), cfg.sessionDays);
     return c.json({ token, user: { id: u.id, username: u.username, displayName: u.display_name } });
+  });
+
+  const appReturn = (hash: string, ret: string) => {
+    const url = new URL(ret);
+    url.hash = hash;
+    return url.toString();
+  };
+  app.get('/api/auth/google', (c) => {
+    const ret = allowedReturn(c.req.query('return'), cfg.corsOrigins);
+    if (!googleConfigured(cfg.google.clientId, cfg.google.clientSecret)) {
+      return c.redirect(appReturn('auth_error=' + encodeURIComponent('Die Anmeldung mit Google ist noch nicht eingerichtet.'), ret), 302);
+    }
+    const here = new URL(c.req.url);
+    const verifier = newVerifier();
+    const state = newVerifier();
+    const secure = here.protocol === 'https:';
+    c.header('Set-Cookie', pendingCookie({ v: verifier, ret, exp: now() + 10 * 60_000, state }, cfg.google.clientSecret, secure));
+    return c.redirect(authorizationRedirect({ clientId: cfg.google.clientId, redirectUri: here.origin + '/api/auth/google/callback', state, verifier }), 302);
+  });
+  app.get('/api/auth/google/callback', async (c) => {
+    const pending = readPending(c.req.header('cookie'), cfg.google.clientSecret, now());
+    const ret = pending?.ret ?? allowedReturn(undefined, cfg.corsOrigins);
+    const fail = (message: string) => c.redirect(appReturn('auth_error=' + encodeURIComponent(message), ret), 302);
+    c.header('Set-Cookie', 'divito_google=; HttpOnly; Path=/api/auth/google; Max-Age=0; SameSite=Lax');
+    if (!pending || pending.state !== c.req.query('state') || !c.req.query('code')) return fail('Die Anmeldung mit Google wurde abgebrochen.');
+    if (!googleConfigured(cfg.google.clientId, cfg.google.clientSecret)) return fail('Die Anmeldung mit Google ist noch nicht eingerichtet.');
+    let identity: { sub: string; email: string; givenName?: string };
+    try {
+      const here = new URL(c.req.url);
+      const idToken = await exchangeCode({ code: c.req.query('code')!, clientId: cfg.google.clientId, clientSecret: cfg.google.clientSecret, redirectUri: here.origin + '/api/auth/google/callback', verifier: pending.v });
+      identity = await verifyGoogleIdToken(idToken, cfg.google.clientId);
+    } catch {
+      return fail('Google hat die Anmeldung nicht bestätigt.');
+    }
+    let existing: RemoteUser | null = null;
+    if (accounts) {
+      try {
+        existing = await accounts.findByGoogleSub(identity.sub);
+      } catch {
+        return fail('Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+      }
+    }
+    const localGoogle = db.prepare('SELECT id, username, display_name FROM users WHERE google_sub = ?').get(identity.sub) as { id: string; username: string; display_name: string } | undefined;
+    let user = existing ? { id: existing.id, username: existing.username, displayName: existing.displayName } : localGoogle ? { id: localGoogle.id, username: localGoogle.username, displayName: localGoogle.display_name } : null;
+    if (!user) {
+      const base = usernameBase(identity.email);
+      let username = base;
+      for (let n = 0; n < 40; n++) {
+        username = (n === 0 ? base : base.slice(0, 18) + n).slice(0, 20);
+        const takenLocal = db.prepare('SELECT 1 FROM users WHERE username = ?').get(username);
+        const takenRemote = accounts ? await accounts.findByUsername(username).catch(() => null) : null;
+        if (!takenLocal && !takenRemote) break;
+      }
+      const id = newUserId();
+      const t = now();
+      const displayName = displayFromGoogle(identity.givenName, username);
+      const created: RemoteUser = { id, username, displayName, passwordHash: '', createdAt: t, googleSub: identity.sub };
+      if (accounts) {
+        const saved = await accounts.insert(created).catch(() => 'taken' as const);
+        if (saved === 'taken') return fail('Dieses Google-Konto ist schon mit einem anderen Benutzer verbunden.');
+      }
+      if (ensureShadow(created) === 'conflict') return fail('Der Benutzername aus dem Google-Konto ist schon vergeben.');
+      user = { id, username, displayName };
+    } else if (existing && ensureShadow(existing) === 'conflict') {
+      return fail('Der Benutzername aus dem Google-Konto ist schon vergeben.');
+    }
+    const token = createSession(db, user.id, now(), cfg.sessionDays);
+    return c.redirect(appReturn('auth=' + encodeURIComponent(token), ret), 302);
   });
 
   // ---------- authenticated ----------
@@ -143,7 +265,15 @@ export function createApp(deps: AppDeps) {
   });
 
   app.post('/api/auth/logout', (c) => {
+    devSessions.clear(c.get('token'));
     endSession(db, c.get('token'));
+    return c.json({ ok: true });
+  });
+
+  app.post('/api/dev/unlock', async (c) => {
+    const b = await body(c, z.object({ password: z.string().max(200) }));
+    if (!devPasswordOk(b.password)) return err(c, 401, 'bad_credentials', 'Das Entwickler-Passwort stimmt nicht.');
+    devSessions.unlock(c.get('token'));
     return c.json({ ok: true });
   });
 
@@ -157,8 +287,18 @@ export function createApp(deps: AppDeps) {
   app.patch('/api/me/profile', async (c) => c.json(withStats(c, L.patchProfile(lctx(c), await body(c, z.record(z.string(), z.unknown()))))));
   app.delete('/api/me', async (c) => {
     const b = await body(c, z.object({ password: z.string().max(200) }));
-    const u = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(c.get('userId')) as any;
-    if (!(await verifyPassword(b.password, u.password_hash))) return err(c, 401, 'bad_credentials', 'Das Passwort stimmt nicht.');
+    const local = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(c.get('userId')) as { password_hash: string } | undefined;
+    let hash = local?.password_hash;
+    if (accounts) {
+      try {
+        const remote = await accounts.findById(c.get('userId'));
+        hash = remote?.passwordHash;
+        if (hash && !(await verifyPassword(b.password, hash))) return err(c, 401, 'bad_credentials', 'Das Passwort stimmt nicht.');
+        await accounts.remove(c.get('userId'));
+      } catch (e) {
+        return accountDown(c, e);
+      }
+    } else if (hash && !(await verifyPassword(b.password, hash))) return err(c, 401, 'bad_credentials', 'Das Passwort stimmt nicht.');
     db.prepare('DELETE FROM users WHERE id = ?').run(c.get('userId'));
     return c.json({ ok: true });
   });
@@ -268,18 +408,18 @@ export function createApp(deps: AppDeps) {
     return c.json({ logos: Object.fromEntries(keys.map((k) => [k, logoMapping(db, k, CATALOG_CATEGORY[catalogByKey(k)?.kind ?? ''] ?? 'other')])) });
   });
   app.get('/api/admin/universe/status', (c) => {
-    if (!cfg.devTools) return err(c, 404, 'not_found', 'Nicht gefunden.');
+    if (!devSessions.has(c.get('token'))) return err(c, 404, 'not_found', 'Nicht gefunden.');
     return c.json({ ...universeStatus(db), syncing: deps.universe?.syncing ?? false, configured: !!deps.universe });
   });
   app.post('/api/admin/universe/sync', (c) => {
-    if (!cfg.devTools) return err(c, 404, 'not_found', 'Nicht gefunden.');
+    if (!devSessions.has(c.get('token'))) return err(c, 404, 'not_found', 'Nicht gefunden.');
     if (!deps.universe) return err(c, 503, 'not_configured', 'Ohne MASSIVE_API_KEY ist kein Abgleich möglich.');
     const already = deps.universe.syncing;
     deps.universe.syncNow().catch(() => {});
     return c.json({ started: !already, syncing: true }, 202);
   });
   app.post('/api/admin/logos/:id/review', async (c) => {
-    if (!cfg.devTools) return err(c, 404, 'not_found', 'Nicht gefunden.');
+    if (!devSessions.has(c.get('token'))) return err(c, 404, 'not_found', 'Nicht gefunden.');
     const b = await body(c, z.object({ decision: z.enum(['approve', 'reject']), note: z.string().max(300).optional() }));
     const row = db.prepare("SELECT id, asset_id, bytes FROM asset_logos WHERE id = ? AND status = 'pending_review'").get(Number(c.req.param('id'))) as { id: number; asset_id: string; bytes: Uint8Array | null } | undefined;
     if (!row || !row.bytes) return err(c, 404, 'not_found', 'Kein Logo zur Prüfung gefunden.');

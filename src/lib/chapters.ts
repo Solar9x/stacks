@@ -70,6 +70,56 @@ export const CHAPTERS: Chapter[] = [
     lessons: ['quellen', 'betrag'],
     miles: [{ id: 'a3-boss', kind: 'boss', after: 'betrag' }],
   },
+  {
+    id: 'b1', n: 'Kaufkraft und Puffer', sub: 'Aufbau', icon: 'wallet', color: '#1F9D6B', edge: '#157A52',
+    lessons: ['realzins', 'notgroschen'],
+    miles: [{ id: 'b1-kiste', kind: 'chest', after: 'notgroschen', coins: 20 }],
+  },
+  {
+    id: 'b2', n: 'Anleihen', sub: 'Aufbau', icon: 'document-text', color: '#1F9D6B', edge: '#157A52',
+    lessons: ['anleihe', 'zinsrisiko'],
+    miles: [{ id: 'b2-boss', kind: 'boss', after: 'zinsrisiko' }],
+  },
+  {
+    id: 'b3', n: 'Fonds im Detail', sub: 'Aufbau', icon: 'layers', color: '#2F80ED', edge: '#1F5FB8',
+    lessons: ['thesaurierend', 'aktivfond'],
+    miles: [{ id: 'b3-kiste', kind: 'chest', after: 'aktivfond', coins: 25 }],
+  },
+  {
+    id: 'b4', n: 'Aktien im Detail', sub: 'Aufbau', icon: 'git-compare', color: '#2F80ED', edge: '#1F5FB8',
+    lessons: ['aktienarten', 'rueckkauf'],
+    miles: [{ id: 'b4-boss', kind: 'boss', after: 'rueckkauf' }],
+  },
+  {
+    id: 'b5', n: 'Währungen', sub: 'Aufbau', icon: 'swap-horizontal', color: '#8B5CF6', edge: '#6A3FD0',
+    lessons: ['wechselkurs', 'waehrungsrisiko'],
+    miles: [{ id: 'b5-kiste', kind: 'chest', after: 'waehrungsrisiko', coins: 25 }],
+  },
+  {
+    id: 'b6', n: 'Kopf und Muster', sub: 'Aufbau', icon: 'eye', color: '#8B5CF6', edge: '#6A3FD0',
+    lessons: ['fomo', 'verzerrung'],
+    miles: [{ id: 'b6-boss', kind: 'boss', after: 'verzerrung' }],
+  },
+  {
+    id: 'b7', n: 'Schutz und Betrug', sub: 'Aufbau', icon: 'warning', color: '#C47B2B', edge: '#8C5718',
+    lessons: ['betrug', 'einlage'],
+    miles: [{ id: 'b7-kiste', kind: 'chest', after: 'einlage', coins: 30 }],
+  },
+  {
+    id: 'b8', n: 'Rendite rechnen', sub: 'Aufbau', icon: 'calculator', color: '#C47B2B', edge: '#8C5718',
+    lessons: ['renditerechnen', 'reihenfolge'],
+    miles: [{ id: 'b8-boss', kind: 'boss', after: 'reihenfolge' }],
+  },
+  {
+    id: 'b9', n: 'Handel', sub: 'Aufbau', icon: 'time', color: '#1F9D6B', edge: '#157A52',
+    lessons: ['handelszeiten', 'liquiditaet'],
+    miles: [{ id: 'b9-kiste', kind: 'chest', after: 'liquiditaet', coins: 25 }],
+  },
+  {
+    id: 'b10', n: 'Sachwerte', sub: 'Aufbau', icon: 'business', color: '#2F80ED', edge: '#1F5FB8',
+    lessons: ['immobilie', 'rohstoff'],
+    miles: [{ id: 'b10-boss', kind: 'boss', after: 'rohstoff' }],
+  },
 ];
 
 // Passt die Kapitel an die vorhandenen Lektionen an: Unbekannte IDs fliegen raus, neue Lektionen kommen ins letzte Kapitel.

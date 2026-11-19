@@ -416,9 +416,20 @@ const MIGRATIONS: string[] = [
   ALTER TABLE market_instruments ADD COLUMN branding_synced_at INTEGER;
   ALTER TABLE market_instruments ADD COLUMN branding_checked_at INTEGER;
   `,
+  // 5: Google sign-in. Password accounts leave this empty.
+  `
+  ALTER TABLE users ADD COLUMN google_sub TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;
+  `,
 ];
 
-export function openDb(path: string): DB {
+export function openDb(path: string, options?: { readOnly?: boolean }): DB {
+  if (options?.readOnly) {
+    const db = new DatabaseSync(path, { readOnly: true });
+    db.exec('PRAGMA foreign_keys = ON;');
+    db.exec('PRAGMA query_only = ON;');
+    return db;
+  }
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys = ON;');

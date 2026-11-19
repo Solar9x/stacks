@@ -1,18 +1,27 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './Extras';
 import { Btn, Notice, Segmented } from './ui';
 import { C, onStyles } from '../lib/feedback';
-import { api, ApiError, type User } from '../lib/api';
+import { api, API_URL, ApiError, type User } from '../lib/api';
 import { setToken } from '../lib/session';
 
 const USERNAME = /^[a-zA-Z0-9_.-]{3,20}$/;
 
 // Anmelden oder Konto anlegen. Bewusst ohne E-Mail, Telefonnummer oder echten Namen.
-export default function Auth({ onAuthed, offline }: { onAuthed: (u: User) => void; offline?: string | null }) {
+function PressableGoogle({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Mit Google anmelden" style={a.google}>
+      <Ionicons name="logo-google" size={18} color={C.ink} />
+      <Text style={a.googleT}>Mit Google anmelden</Text>
+    </Pressable>
+  );
+}
+
+export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: User) => void; offline?: string | null; startError?: string | null }) {
   const [mode, setMode] = useState<'register' | 'login'>('register');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -20,7 +29,7 @@ export default function Auth({ onAuthed, offline }: { onAuthed: (u: User) => voi
   const [name, setName] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(startError ?? null);
 
   const reg = mode === 'register';
   let problem: string | null = null;
@@ -65,7 +74,7 @@ export default function Auth({ onAuthed, offline }: { onAuthed: (u: User) => voi
             <View style={{ width: 30, height: 30 }}>
               {[0, 1, 2].map((k) => <View key={k} style={{ position: 'absolute', bottom: k * 8, left: (k % 2) * 3, width: 24, height: 11, borderRadius: 6, backgroundColor: k === 2 ? C.lime : C.green, borderWidth: 2, borderColor: C.ink }} />)}
             </View>
-            <Text style={a.word}>stacks</Text>
+            <Text style={a.word}>Divito</Text>
           </View>
           <Text style={a.h}>{reg ? 'Leg dein Konto an' : 'Willkommen zurück'}</Text>
           <Text style={a.sub}>{reg ? 'Damit dein Lernfortschritt und dein Übungsdepot sicher gespeichert sind, auch wenn du das Handy wechselst.' : 'Melde dich mit deinem Benutzernamen an.'}</Text>
@@ -73,6 +82,9 @@ export default function Auth({ onAuthed, offline }: { onAuthed: (u: User) => voi
           <View style={{ marginTop: 18 }}>
             <Segmented items={[['register', 'Neu hier'], ['login', 'Anmelden']]} value={mode} onChange={(v) => { setMode(v); setErr(null); }} />
           </View>
+          {Platform.OS === 'web' && (
+            <PressableGoogle onPress={() => { location.assign(API_URL + '/api/auth/google?return=' + encodeURIComponent(location.origin)); }} />
+          )}
 
           {offline && <Notice tone="bad" icon="cloud-offline" title="Server nicht erreichbar">{offline}</Notice>}
 
@@ -88,10 +100,10 @@ export default function Auth({ onAuthed, offline }: { onAuthed: (u: User) => voi
           <View style={a.priv}>
             <Ionicons name="shield-checkmark" size={20} color={C.green} />
             <Text style={a.privT}>
-              Wir fragen nicht nach E-Mail, Telefonnummer, Alter oder Adresse. Gespeichert werden nur dein Benutzername, dein Lernstand und dein Übungsdepot. Du kannst dein Konto in den Einstellungen jederzeit löschen.
+              Beim Konto mit Benutzername fragen wir nicht nach E-Mail oder Telefonnummer. Mit Google bekommen wir nur die Kennung des Google-Kontos und den Vornamen, den Google nennt. Du kannst dein Konto in den Einstellungen jederzeit löschen.
             </Text>
           </View>
-          <Text style={a.fine}>stacks ist ein Lernspiel. Das Depot nutzt echte Börsenkurse, aber nur virtuelles Geld. Es gibt keine echten Käufe, Einzahlungen oder Auszahlungen.</Text>
+          <Text style={a.fine}>Divito ist ein Lernspiel.  Das Depot nutzt echte Börsenkurse, aber nur virtuelles Geld. Es gibt keine echten Käufe, Einzahlungen oder Auszahlungen.</Text>
           {reg && <Text style={a.fine}>Passwort vergessen lässt sich ohne E-Mail nicht zurücksetzen. Schreib es dir an einem sicheren Ort auf oder frag deine Eltern.</Text>}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -110,6 +122,8 @@ const mkA = () => StyleSheet.create({
   priv: { flexDirection: 'row', gap: 10, backgroundColor: C.okBg, borderRadius: 18, padding: 14, marginTop: 22 },
   privT: { flex: 1, color: C.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
   fine: { color: C.mute, fontSize: 12.5, lineHeight: 18, marginTop: 12, textAlign: 'center' },
+  google: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 13 },
+  googleT: { color: C.ink, fontSize: 16, fontWeight: '800' },
 });
 let a: any;
 onStyles(() => { a = mkA(); });

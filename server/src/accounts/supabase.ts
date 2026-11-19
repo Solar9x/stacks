@@ -1,0 +1,125 @@
+// Account directory in Supabase. The service role stays on the server.
+// The anon key is never used, and the table has no policy for it, so the app cannot read password hashes.
+
+export type RemoteUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  passwordHash: string;
+  createdAt: number;
+  googleSub?: string | null;
+};
+
+export type AccountDirectory = {
+  findByUsername(username: string): Promise<RemoteUser | null>;
+  findById(id: string): Promise<RemoteUser | null>;
+  findByGoogleSub(sub: string): Promise<RemoteUser | null>;
+  insert(user: RemoteUser): Promise<'ok' | 'taken'>;
+  remove(id: string): Promise<void>;
+};
+
+export class AccountError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+  }
+}
+
+const HOST = /^[a-z0-9]{8,40}\.supabase\.co$/;
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function restRoot(raw: string): URL | null {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port || !HOST.test(u.hostname)) return null;
+  u.pathname = '/rest/v1/app_users';
+  u.search = '';
+  u.hash = '';
+  return u;
+}
+
+const quote = (v: string) => `"${v.replace(/["\\]/g, '')}"`;
+
+type Row = { id: string; username: string; display_name: string; password_hash: string | null; created_at: string; google_sub?: string | null };
+
+function toUser(row: Row): RemoteUser | null {
+  const createdAt = Date.parse(row.created_at);
+  if (!row?.id || !row.username || !Number.isFinite(createdAt)) return null;
+  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? '', createdAt, googleSub: row.google_sub ?? null };
+}
+
+export function supabaseAccounts(url: string, serviceRoleKey: string, fetchImpl: typeof fetch = fetch): AccountDirectory | null {
+  const root = restRoot(url);
+  if (!root || !serviceRoleKey) return null;
+  const headers = { apikey: serviceRoleKey, Authorization: 'Bearer ' + serviceRoleKey, Accept: 'application/json' };
+
+  const request = async (search: string, init: RequestInit): Promise<{ status: number; body: unknown }> => {
+    const target = new URL(root);
+    target.search = search;
+    let res: Response;
+    try {
+      res = await fetchImpl(target, { ...init, redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { ...headers, ...(init.headers ?? {}) } });
+    } catch {
+      throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    }
+    if (res.status >= 300 && res.status < 400) throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    const text = await res.text();
+    let body: unknown = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = null;
+      }
+    }
+    return { status: res.status, body };
+  };
+
+  const one = (body: unknown): RemoteUser | null => {
+    const row = Array.isArray(body) ? body[0] : null;
+    return row ? toUser(row as Row) : null;
+  };
+
+  return {
+    async findByUsername(username) {
+      const key = username.toLowerCase();
+      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub&username_key=eq.' + quote(key), { method: 'GET' });
+      if (status === 200) return one(body);
+      throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    },
+    async findById(id) {
+      if (!ID.test(id)) return null;
+      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub&id=eq.' + id, { method: 'GET' });
+      if (status === 200) return one(body);
+      throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    },
+    async findByGoogleSub(sub) {
+      if (!/^[0-9]{1,30}$/.test(sub)) return null;
+      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub&google_sub=eq.' + sub, { method: 'GET' });
+      if (status === 200) return one(body);
+      throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    },
+    async insert(user) {
+      const { status, body } = await request('', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({
+          id: user.id, username: user.username, username_key: user.username.toLowerCase(), display_name: user.displayName,
+          password_hash: user.passwordHash || null, google_sub: user.googleSub ?? null, created_at: new Date(user.createdAt).toISOString(),
+        }),
+      });
+      if (status === 201) return 'ok';
+      const code = body && typeof body === 'object' && 'code' in body ? String((body as { code: unknown }).code) : '';
+      if (status === 409 || code === '23505') return 'taken';
+      throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    },
+    async remove(id) {
+      if (!ID.test(id)) throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+      const { status } = await request('?id=eq.' + id, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+      if (status !== 204 && status !== 200) throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    },
+  };
+}

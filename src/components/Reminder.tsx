@@ -53,7 +53,7 @@ export function ReminderRow({ streak }: { streak: number }) {
         <View style={R.warn}>
           <Ionicons name="alert-circle" size={22} color={C.coral} />
           <View style={{ flex: 1 }}>
-            <Text style={R.warnT}>Benachrichtigungen sind für stacks ausgeschaltet. Erlaube sie in den Einstellungen deines Handys.</Text>
+            <Text style={R.warnT}>Benachrichtigungen sind für Divito ausgeschaltet.  Erlaube sie in den Einstellungen deines Handys.</Text>
             <Tap onPress={() => Linking.openSettings()} style={R.warnBtn}><Text style={R.warnBtnT}>Einstellungen öffnen</Text></Tap>
           </View>
         </View>

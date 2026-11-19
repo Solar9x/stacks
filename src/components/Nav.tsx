@@ -119,7 +119,7 @@ export function Sidebar({ collapsed, onToggle, active, onSelect, name, avatar, l
     <Animated.View ref={sideRef} style={[n.side, { width: w }]}>
       <View style={[n.brand, collapsed && { justifyContent: 'center', paddingHorizontal: 0 }]}>
         <Mark />
-        {!collapsed && <Text style={n.word}>stacks</Text>}
+        {!collapsed && <Text style={n.word}>Divito</Text>}
         {!collapsed && <View style={{ flex: 1 }} />}
         {!collapsed && (
           <Pressable onPress={onToggle} accessibilityLabel="Seitenleiste einklappen" style={n.iconBtn}>
@@ -193,7 +193,7 @@ export function Drawer({ open, onClose, active, onSelect, name, avatar, levelNam
       <Animated.View style={[n.drawer, { width, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] }) }] }]}>
         <View style={n.brand}>
           <Mark />
-          <Text style={n.word}>stacks</Text>
+          <Text style={n.word}>Divito</Text>
           <View style={{ flex: 1 }} />
           <Pressable ref={closeRef} onPress={onClose} accessibilityRole="button" accessibilityLabel="Menü schließen" style={n.iconBtn}>
             <X size={18} color={C.ink} strokeWidth={1.75} />

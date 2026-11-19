@@ -2,7 +2,7 @@ import type { DB } from '../db';
 import { CATALOG } from '../market/catalog';
 import { MARKETS } from './classify';
 import { RateGate } from './client';
-import { prioritize, recheckLogos, runLogoBatch, type LogoDeps } from './logos';
+import { prioritize, recheckLogos, runLogoApiBatch, runLogoBatch, type LogoDeps } from './logos';
 import { lastComplete, syncAll, type RunSummary, type SyncDeps } from './sync';
 
 export type RunnerOpts = {
@@ -75,7 +75,9 @@ export class UniverseRunner {
     if (this.logoBusy || this.current) return null;
     this.logoBusy = true;
     try {
-      return await runLogoBatch(this.logos, { limit, background });
+      const logoapi = await runLogoApiBatch(this.logos, { limit: background ? Math.max(limit, 30) : limit, background });
+      const massive = await runLogoBatch(this.logos, { limit, background });
+      return { logoapi, massive };
     } finally {
       this.logoBusy = false;
     }
@@ -92,7 +94,11 @@ export class UniverseRunner {
     this.timers.push(setInterval(kick, 3600_000));
     this.timers.push(setInterval(() => {
       this.refreshPriorities();
-      this.logoTick().then((r) => { if (r && r.processed) this.o.log?.('logo batch: ' + r.processed + ' ' + JSON.stringify(r.results)); }).catch((e) => this.o.log?.('logo batch failed: ' + String(e)));
+      this.logoTick().then((r) => {
+        if (!r) return;
+        if (r.logoapi.found || r.logoapi.missing || r.logoapi.skipped) this.o.log?.('logoapi: ' + JSON.stringify(r.logoapi));
+        if (r.massive.processed) this.o.log?.('logo batch: ' + r.massive.processed + ' ' + JSON.stringify(r.massive.results));
+      }).catch((e) => this.o.log?.('logo batch failed: ' + String(e)));
     }, 60_000));
     this.timers.push(setInterval(() => {
       if (!this.current) recheckLogos(this.logos, 20).catch((e) => this.o.log?.('logo recheck failed: ' + String(e)));

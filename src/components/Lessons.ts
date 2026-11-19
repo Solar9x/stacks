@@ -1,3 +1,4 @@
+import { EXTRA_LESSONS } from '../content/extraLessons';
 import { MORE_LESSONS } from '../content/moreLessons';
 
 // Hier stehen ALLE Lektionen der App, in der Reihenfolge des Lernpfads.
@@ -201,6 +202,7 @@ export const LESSONS: Lesson[] = [
     reward: 'Du kennst jetzt den Weg zum ersten Sparplan.\nKlein anfangen, dranbleiben, Geduld haben!',
   },
   ...MORE_LESSONS,
+  ...EXTRA_LESSONS,
 ];
 
 // Bei Mehrfachauswahl werden die Antworten pro Frage fest durchgedreht, damit die richtige Antwort nicht immer an der gleichen Stelle steht.

@@ -8,7 +8,7 @@ import { C, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
 import { today } from '../lib/store';
 import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
 import { DAILY_GOALS } from '../lib/profile';
-import { api, type ServerConfig, type User } from '../lib/api';
+import { api, ApiError, type User } from '../lib/api';
 import { setToken } from '../lib/session';
 import { confirm, inform } from '../lib/confirm';
 import { SpringPressable } from './Spring';
@@ -445,10 +445,10 @@ const json = JSON.stringify(data, null, 2);
 if (Platform.OS === 'web') {
 const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
 const a = document.createElement('a');
-a.href = url; a.download = 'stacks-daten.json'; a.click();
+a.href = url; a.download = 'divito-daten.json'; a.click();
 setTimeout(() => URL.revokeObjectURL(url), 1000);
 } else {
-await Share.share({ title: 'stacks-daten.json', message: json });
+await Share.share({ title: 'divito-daten.json', message: json });
 }
 } catch (e: any) {
 inform('Export fehlgeschlagen', e?.message ?? String(e));
@@ -508,7 +508,19 @@ return (
 function Settings({ P, upd, extra, onReset, cfg, user, onLogout }: any) {
 const off = prefs.dark ? '#4B5550' : '#B4B8BD'; // Farbe der Schalter im Aus-Zustand (grau)
 const [s, setS] = useState({ sound: prefs.sound, haptics: prefs.haptics, dark: !!prefs.dark });
-const dev = !!(cfg as ServerConfig | undefined)?.devTools;
+const [devOn, setDevOn] = useState(false);
+const [devPw, setDevPw] = useState('');
+const [devErr, setDevErr] = useState<string | null>(null);
+const [devBusy, setDevBusy] = useState(false);
+const unlockDev = async () => {
+setDevBusy(true); setDevErr(null);
+try {
+await api('POST', '/api/dev/unlock', { password: devPw });
+setDevOn(true); setDevPw('');
+} catch (e) {
+setDevErr(e instanceof ApiError ? e.message : 'Das Entwickler-Passwort stimmt nicht.');
+} finally { setDevBusy(false); }
+};
 const row = (k: 'sound' | 'haptics' | 'dark', icon: any, t: string, d: string) => (
 <View style={x.row}>
 <Ionicons name={icon} size={24} color={C.green} />
@@ -544,9 +556,16 @@ return (
 <Ionicons name="shield-checkmark" size={24} color={C.green} />
 <Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</Text>
 </View>
-{dev && (
+<Text style={x.setHead}>ENTWICKLER</Text>
+{!devOn ? (
+<View style={[x.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
+<Text style={x.rd}>Gib das Entwickler-Passwort ein, um die Testschalter zu sehen.</Text>
+<TextInput value={devPw} onChangeText={(t) => { setDevPw(t); setDevErr(null); }} secureTextEntry placeholder="Entwickler-Passwort" placeholderTextColor={C.mute} style={x.pw} accessibilityLabel="Entwickler-Passwort" onSubmitEditing={devPw && !devBusy ? unlockDev : undefined} />
+{devErr ? <Text style={[x.rd, { color: C.coral, marginTop: 6 }]}>{devErr}</Text> : null}
+<SpringPressable onPress={unlockDev} disabled={!devPw || devBusy} style={[x.delBtn, (!devPw || devBusy) && { opacity: 0.45 }]}><Text style={[x.btnT, { color: '#fff' }]}>{devBusy ? 'Prüfe …' : 'Entwicklermodus öffnen'}</Text></SpringPressable>
+</View>
+) : (
 <>
-<Text style={x.setHead}>ENTWICKLER (ZUM TESTEN)</Text>
 <View style={x.row}>
 <Ionicons name="lock-open" size={24} color={C.green} />
 <View style={{ flex: 1 }}><Text style={x.rn}>Alle Lektionen freischalten</Text><Text style={x.rd}>Alle Schlösser sind offen. Nur zum Testen.</Text></View>

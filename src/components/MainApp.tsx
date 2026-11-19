@@ -420,7 +420,7 @@ scrollRef.current?.scrollTo({ y, animated: true });
 const goal = P.dailyGoal || 30, dayXp = P.dayId === today() ? P.dayXp || 0 : 0;
 body = [
 <Appear key="top" i={0} style={s.top}>
-{wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>stacks</Text></View>}
+{wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>Divito</Text></View>}
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
 <Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {store.user?.displayName || store.user?.username}</Text><Avatar id={P.avatar} size={36} />{P.badge ? <Badge id={P.badge} size={26} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
@@ -561,7 +561,7 @@ return (
 <SafeAreaView style={[s.page, { flexDirection: 'row' }]} edges={wide ? ['top', 'bottom'] : ['top', 'bottom']}>
 {wide && <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)} {...navProps} />}
 <View style={{ flex: 1 }}>
-{!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'stacks'} onOpen={() => setDrawer(true)} />}
+{!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'Divito'} onOpen={() => setDrawer(true)} />}
 <ScreenFade k={fadeKey}>
 <ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
 </ScreenFade>

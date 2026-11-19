@@ -38,6 +38,7 @@ describe('learning path', () => {
     expect(CHAPTERS.filter((c) => c.sub === 'Anfänger')).toHaveLength(5);
     expect(CHAPTERS.filter((c) => c.sub === 'Mittelstufe')).toHaveLength(5);
     expect(CHAPTERS.filter((c) => c.sub === 'Fortgeschritten')).toHaveLength(3);
+    expect(CHAPTERS.filter((c) => c.sub === 'Aufbau')).toHaveLength(10);
     for (const chapter of CHAPTERS) expect(chapter.lessons.length).toBeGreaterThanOrEqual(2);
     expect(CHAPTERS.flatMap((c) => c.lessons)).toEqual(LESSONS.map((l) => l.id));
     for (const lesson of LESSONS) {

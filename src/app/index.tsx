@@ -49,11 +49,24 @@ const loadCfg = useCallback(() => {
   setCfgErr(null);
   getConfig().then(setCfg).catch((e) => setCfgErr(e.message));
 }, []);
+const [googleErr, setGoogleErr] = useState<string | null>(null);
 useEffect(() => {
   setUnauthorizedHandler(() => setAuthed(false));
-  getToken().then((t) => setAuthed(!!t));
+  let stop = false;
+  (async () => {
+    if (Platform.OS === 'web' && location.hash.length > 1) {
+      const hash = new URLSearchParams(location.hash.slice(1));
+      const token = hash.get('auth');
+      const error = hash.get('auth_error');
+      if (token) await setToken(token);
+      if (error) setGoogleErr(error);
+      if (token || error) history.replaceState(null, '', location.pathname + location.search);
+    }
+    const t = await getToken();
+    if (!stop) setAuthed(!!t);
+  })();
   loadCfg();
-  return () => setUnauthorizedHandler(null);
+  return () => { stop = true; setUnauthorizedHandler(null); };
 }, [loadCfg]);
 const logout = async () => {
   try { await api('POST', '/api/auth/logout'); } catch {}
@@ -69,7 +82,7 @@ const spinner = (
 );
 
 if (!fontsOk || authed === null) return spinner;
-if (!authed) return <Frame>{bar}<Auth offline={cfgErr} onAuthed={() => { setAuthed(true); if (!cfg) loadCfg(); }} /></Frame>;
+if (!authed) return <Frame>{bar}<Auth offline={cfgErr} startError={googleErr} onAuthed={() => { setAuthed(true); if (!cfg) loadCfg(); }} /></Frame>;
 if (cfgErr && !cfg) return <Frame>{bar}<Offline msg={cfgErr} retry={loadCfg} /></Frame>;
 if (!cfg) return spinner;
 if (!store.profile) {

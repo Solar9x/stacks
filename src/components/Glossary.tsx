@@ -9,7 +9,7 @@ import { CATS, GLOSSARY, byId, linkify, searchTerms } from '../lib/glossary';
 import type { Term } from '../lib/glossary';
 
 // Symbol pro Kategorie (Ionicons)
-const CAT_ICON: Record<string, string> = { Grundlagen: 'school', 'Aktien und Fonds': 'pie-chart', Risiko: 'shield-checkmark', Zahlen: 'calculator', Charts: 'stats-chart', Sparen: 'wallet' };
+const CAT_ICON: Record<string, string> = { Grundlagen: 'school', 'Aktien und Fonds': 'pie-chart', Risiko: 'shield-checkmark', Zahlen: 'calculator', Charts: 'stats-chart', Sparen: 'wallet', Anleihen: 'document-text', Verhalten: 'eye' };
 
 // ---------- Erklär-Fenster von überall öffnen ----------
 // openTerm('etf') öffnet das Fenster. Dafür muss einmal <TermSheetHost /> in MainApp stehen.

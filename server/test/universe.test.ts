@@ -5,7 +5,7 @@ import { browseUniverse, classCounts, universeStatus } from '../src/universe/bro
 import { appKey, classify } from '../src/universe/classify';
 import { RateGate, safeNextUrl } from '../src/universe/client';
 import { checkSvg, inspectImage } from '../src/universe/image';
-import { allowedLogoUrl, logoMapping, resolveLogo, runLogoBatch, type LogoDeps } from '../src/universe/logos';
+import { allowedLogoUrl, logoMapping, resolveLogo, runLogoApiBatch, runLogoBatch, type LogoDeps } from '../src/universe/logos';
 import { syncAll, syncMarket, type SyncDeps } from '../src/universe/sync';
 import { setup, uid } from './helpers';
 
@@ -74,6 +74,7 @@ function world(): World {
       crypto('ETH', 'Ethereum', 'USD', 'United States dollar'),
       crypto('UNI', 'Unicorn Fart Dust', 'USD', 'United States dollar'),
       crypto('DOGE', 'Dogecoin', 'USD', 'United States dollar'),
+      crypto('ZZZ', 'Obscure Token', 'USD', 'United States dollar'),
     ],
     fx: [{ ticker: 'C:EURUSD', name: 'Euro - United States Dollar', market: 'fx', locale: 'global', active: true, currency_symbol: 'USD', currency_name: 'United States Dollar', base_currency_symbol: 'EUR', base_currency_name: 'Euro' }],
     indices: [{ ticker: 'I:SPX', name: 'S&P 500', market: 'indices', locale: 'us', active: true, source_feed: 'CBOE' }],
@@ -208,7 +209,7 @@ describe('universe sync', () => {
     expect(r.map((x) => [x.market, x.status])).toEqual([['stocks', 'complete'], ['otc', 'complete'], ['crypto', 'complete'], ['fx', 'complete'], ['indices', 'complete']]);
     expect(r[0].pages).toBe(2);
     expect(count(s.db, "SELECT COUNT(*) AS n FROM market_instruments WHERE market = 'stocks'")).toBe(8);
-    expect(count(s.db, 'SELECT COUNT(*) AS n FROM market_instruments')).toBe(8 + 1 + 5 + 1 + 1);
+    expect(count(s.db, 'SELECT COUNT(*) AS n FROM market_instruments')).toBe(8 + 1 + 6 + 1 + 1);
     const newt = s.db.prepare("SELECT class, type FROM market_instruments WHERE massive_ticker = 'NEWT'").get() as any;
     expect(newt).toEqual({ class: 'other', type: 'ZZNEW' });
     expect(s.db.prepare("SELECT known FROM market_types WHERE code = 'ZZNEW'").get()).toEqual({ known: 0 });
@@ -318,12 +319,14 @@ describe('universe sync', () => {
     expect(new Set(seen).size).toBe(seen.length);
     expect(seen.length).toBe(count(s.db, "SELECT COUNT(*) AS n FROM market_instruments WHERE class = 'equity' AND active = 1"));
     expect(browseUniverse(s.db, { cls: 'crypto', limit: 4 }).items.map((i) => i.key)).toEqual(['BTC-USD:CRYPTO', 'ETH-USD:CRYPTO', 'UNI-USD:CRYPTO', 'BTC-USDT:CRYPTO']);
-    expect(browseUniverse(s.db, { cls: 'crypto', limit: 20 }).items.some((i) => i.base === 'DOGE')).toBe(false);
+    expect(browseUniverse(s.db, { cls: 'crypto', limit: 4 }).items.map((i) => i.name)).toEqual(['Bitcoin', 'Ethereum', 'Unicorn Fart Dust', 'Bitcoin - Tether']);
+    expect(browseUniverse(s.db, { cls: 'crypto', limit: 20 }).items.some((i) => i.base === 'DOGE' || i.base === 'ZZZ')).toBe(false);
     expect(browseUniverse(s.db, { q: 'dogecoin' }).items).toEqual([]);
+    expect(browseUniverse(s.db, { q: 'obscure' }).items).toEqual([]);
     expect(browseUniverse(s.db, { cls: 'otc' }).items).toEqual([]);
     expect(browseUniverse(s.db, { q: 'nestle' }).items).toEqual([]);
     expect(classCounts(s.db).otc).toBeUndefined();
-    expect(count(s.db, "SELECT COUNT(*) AS n FROM market_instruments WHERE class = 'crypto' AND active = 1")).toBe(5);
+    expect(count(s.db, "SELECT COUNT(*) AS n FROM market_instruments WHERE class = 'crypto' AND active = 1")).toBe(6);
     expect(classCounts(s.db).crypto).toBe(4);
     expect(browseUniverse(s.db, { q: 'bitcoin' }).items[0].key).toBe('BTC-USD:CRYPTO');
     expect(browseUniverse(s.db, { q: 'BRK.B' }).items[0].key).toBe('BRK.B:NYSE');
@@ -352,6 +355,15 @@ describe('images', () => {
     expect(allowedLogoUrl('https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png')).toBeNull();
     expect(allowedLogoUrl('https://flagcdn.com/w80/eu.png')).toBeNull();
     expect(allowedLogoUrl('https://api.massive.com/v3/reference/tickers')).toBeNull();
+    expect(allowedLogoUrl('https://logoapi.sh/ticker/AAPL.svg')).not.toBeNull();
+    expect(allowedLogoUrl('https://logoapi.sh/ticker/BRK.B.svg')).not.toBeNull();
+    expect(allowedLogoUrl('https://logoapi.sh/crypto/BTC.svg')).not.toBeNull();
+    expect(allowedLogoUrl('https://logoapi.sh/icon/ticker/SPY.svg')).not.toBeNull();
+    expect(allowedLogoUrl('https://logoapi.sh/icon/coca-cola.com.svg')).not.toBeNull();
+    expect(allowedLogoUrl('https://logoapi.sh/spotify.com.svg')).not.toBeNull();
+    expect(allowedLogoUrl('https://logoapi.sh/litecoin-foundation.org.svg')).not.toBeNull();
+    expect(allowedLogoUrl('https://litecoin-foundation.org/logo.svg')).toBeNull();
+    expect(allowedLogoUrl('https://logoapi.sh/ticker/../../etc.svg')).toBeNull();
   });
 });
 
@@ -491,5 +503,37 @@ describe('logos', () => {
     expect(idx.json.error.code).toBe('not_tradable');
     const fx = await call('POST', '/api/orders', token, { clientOrderId: uid(), key: 'EUR-USD:FX', side: 'buy', type: 'market', notional: '100' });
     expect(fx.json.error.code).toBe('not_tradable');
+  });
+
+  it('stores a LogoAPI mark for a ticker and a coin, and a miss stays a letter tile', async () => {
+    const seen: string[] = [];
+    const fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      seen.push(url);
+      if (url.startsWith('https://logoapi.sh/search?')) {
+        const q = new URL(url).searchParams.get('q') ?? '';
+        const hit = /dogecoin/i.test(q) ? { domain: 'dogecoin.com', name: 'Dogecoin', score: 90 }
+          : /obscure/i.test(q) ? { domain: 'litecoin-foundation.org', name: 'Litecoin', score: 99 } : null;
+        return new Response(JSON.stringify({ results: hit ? [hit] : [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (url === 'https://logoapi.sh/ticker/AAPL.svg?fallback=404' || url === 'https://logoapi.sh/crypto/BTC.svg?fallback=404' || url === 'https://logoapi.sh/dogecoin.com.svg?fallback=404') {
+        return new Response(SVG, { status: 200, headers: { 'content-type': 'image/svg+xml' } });
+      }
+      return new Response('missing', { status: 404, headers: { 'content-type': 'text/plain' } });
+    }) as typeof fetch;
+    const r = await runLogoApiBatch({ ...d.logos, fetch }, { limit: 40, background: true });
+    expect(r.found).toBe(3);
+    expect(seen).toContain('https://logoapi.sh/ticker/AAPL.svg?fallback=404');
+    expect(seen).toContain('https://logoapi.sh/crypto/BTC.svg?fallback=404');
+    expect(seen).toContain('https://logoapi.sh/dogecoin.com.svg?fallback=404');
+    expect(seen.some((u) => u.includes('litecoin-foundation.org') || u.startsWith('https://dogecoin.com') || u.includes('coingecko') || u.includes('flagcdn'))).toBe(false);
+    expect(seen.every((u) => u.startsWith('https://logoapi.sh/'))).toBe(true);
+    expect(s.db.prepare("SELECT status, source_url FROM asset_logos WHERE source = 'logoapi' AND asset_id = 'crypto:DOGE'").get()).toMatchObject({ status: 'verified', source_url: 'https://logoapi.sh/dogecoin.com.svg?fallback=404' });
+    expect(logoMapping(s.db, 'AAPL:NASDAQ').images[0]).toMatchObject({ source: 'logoapi' });
+    expect(logoMapping(s.db, 'BTC:CRYPTO').images[0]).toMatchObject({ source: 'logoapi' });
+    expect(s.db.prepare("SELECT status FROM asset_logos WHERE source = 'logoapi' AND asset_id = 'crypto:ZZZ'").get()).toEqual({ status: 'rejected' });
+    const calls = seen.length;
+    await runLogoApiBatch({ ...d.logos, fetch }, { limit: 40, background: true });
+    expect(seen.length).toBe(calls);
   });
 });
