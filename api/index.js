@@ -24710,6 +24710,7 @@ function rememberStart(db, userId, level, now) {
 
 // server/src/market/types.ts
 var HISTORY_RANGES = ["1D", "1W", "1M", "6M", "1Y", "5Y"];
+var CANDLE_INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1D", "1W"];
 var MarketDataError = class extends Error {
   constructor(code, message) {
     super(message);
@@ -29585,6 +29586,12 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
   });
   app2.get("/api/market/history/:key", async (c) => {
     const key = keyParam(c);
+    const interval = c.req.query("interval");
+    if (interval) {
+      if (!CANDLE_INTERVALS.includes(interval)) return err(c, 422, "invalid_range", "Ung\xFCltiges Intervall.");
+      const h2 = await market.candles(key, interval);
+      return c.json({ ...h2.value, fetchedAt: h2.fetchedAt, fallback: h2.stale });
+    }
     const range = c.req.query("range") ?? "1M";
     if (!HISTORY_RANGES.includes(range)) return err(c, 422, "invalid_range", "Ung\xFCltiger Zeitraum.");
     const h = await market.history(key, range);
@@ -29698,6 +29705,49 @@ function loadConfig() {
   };
 }
 
+// server/src/market/buckets.ts
+var pad = (n) => String(n).padStart(2, "0");
+function floor4h(ms, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit" }).formatToParts(new Date(ms));
+  const get = (type) => parts.find((p) => p.type === type)?.value ?? "";
+  let hour = Number(get("hour"));
+  if (!Number.isFinite(hour) || hour === 24) hour = 0;
+  hour -= hour % 4;
+  return zonedToMs(`${get("year")}-${get("month")}-${get("day")} ${pad(hour)}:00:00`, timeZone);
+}
+function zonedToMs(local, timeZone) {
+  const [datePart, timePart = "00:00:00"] = local.split(" ");
+  const [y, m, d] = datePart.split("-").map(Number);
+  const [hh, mm, ss] = timePart.split(":").map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh, mm, ss || 0);
+  const f = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const p = Object.fromEntries(f.formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+  let hour = Number(p.hour);
+  if (hour === 24) hour = 0;
+  const asUtc = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), hour, Number(p.minute), Number(p.second));
+  return guess - (asUtc - guess);
+}
+function bucket4h(candles, timeZone) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const candle of [...candles].sort((a, b) => a.t - b.t)) {
+    const key = floor4h(candle.t, timeZone);
+    const list = groups.get(key);
+    if (list) list.push(candle);
+    else groups.set(key, [candle]);
+  }
+  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([t, bars]) => {
+    let high = bars[0].h;
+    let low = bars[0].l;
+    let volume = null;
+    for (const bar of bars) {
+      if (new D(bar.h).gt(high)) high = bar.h;
+      if (new D(bar.l).lt(low)) low = bar.l;
+      if (bar.v !== null) volume = (volume ?? new D(0)).plus(bar.v);
+    }
+    return { t, o: bars[0].o, h: high, l: low, c: bars[bars.length - 1].c, v: volume ? volume.toFixed() : null };
+  });
+}
+
 // server/src/market/finnhub.ts
 var BASE2 = "https://finnhub.io/api/v1";
 var ET = "America/New_York";
@@ -29709,6 +29759,15 @@ var CHART = {
   "6M": { resolution: "D", back: 200 * 86400, interval: "1day" },
   "1Y": { resolution: "D", back: 380 * 86400, interval: "1day" },
   "5Y": { resolution: "W", back: 2e3 * 86400, interval: "1week" }
+};
+var INTERVALS = {
+  "1m": { resolution: "1", back: 86400, interval: "1min" },
+  "5m": { resolution: "5", back: 5 * 86400, interval: "5min" },
+  "15m": { resolution: "15", back: 10 * 86400, interval: "15min" },
+  "1h": { resolution: "60", back: 60 * 86400, interval: "1h" },
+  "4h": { resolution: "60", back: 120 * 86400, interval: "4h", aggregate: "4h" },
+  "1D": { resolution: "D", back: 370 * 86400, interval: "1day" },
+  "1W": { resolution: "W", back: 5 * 366 * 86400, interval: "1week" }
 };
 var dec3 = (v) => {
   if (typeof v !== "number" || !Number.isFinite(v)) return null;
@@ -29853,24 +29912,37 @@ var FinnhubProvider = class {
     }));
     return out;
   }
+  readCandles(body) {
+    if (body?.s === "no_data") return [];
+    const times = Array.isArray(body?.t) ? body.t : [];
+    return times.map((t, i) => {
+      const c = dec3(body.c?.[i]);
+      return c ? { t: t * 1e3, o: dec3(body.o?.[i]) ?? c, h: dec3(body.h?.[i]) ?? c, l: dec3(body.l?.[i]) ?? c, c, v: dec3(body.v?.[i]) } : null;
+    }).filter((c) => !!c).sort((a, b) => a.t - b.t);
+  }
   async stockHistory(key, range) {
     const symbol2 = usStockSymbol(key);
     if (!symbol2) throw new MarketDataError("not_found", "Finnhub liefert nur Charts f\xFCr US-Aktien.");
     const spec = CHART[range];
     const to = Math.floor(this.now() / 1e3);
     const body = await this.get("/stock/candle", { symbol: symbol2, resolution: spec.resolution, from: String(to - spec.back), to: String(to) });
-    if (body?.s === "no_data") throw new MarketDataError("not_found", "Keine Chartdaten f\xFCr " + symbol2);
-    const times = Array.isArray(body?.t) ? body.t : [];
-    let candles = times.map((t, i) => {
-      const c = dec3(body.c?.[i]);
-      return c ? { t: t * 1e3, o: dec3(body.o?.[i]) ?? c, h: dec3(body.h?.[i]) ?? c, l: dec3(body.l?.[i]) ?? c, c, v: dec3(body.v?.[i]) } : null;
-    }).filter((c) => !!c);
-    candles.sort((a, b) => a.t - b.t);
-    if (range === "1D" && candles.length) {
+    let candles = this.readCandles(body);
+    if (!candles.length) throw new MarketDataError("not_found", "Keine Chartdaten f\xFCr " + symbol2);
+    if (range === "1D") {
       const last = etDay(candles[candles.length - 1].t);
       candles = candles.filter((c) => etDay(c.t) === last);
     }
     return { key, range, interval: spec.interval, currency: "USD", timezone: ET, candles, source: "Finnhub" };
+  }
+  async stockCandles(key, interval) {
+    const symbol2 = usStockSymbol(key);
+    if (!symbol2) throw new MarketDataError("not_found", "Finnhub liefert nur Charts f\xFCr US-Aktien.");
+    const spec = INTERVALS[interval];
+    const to = Math.floor(this.now() / 1e3);
+    const body = await this.get("/stock/candle", { symbol: symbol2, resolution: spec.resolution, from: String(to - spec.back), to: String(to) });
+    let candles = this.readCandles(body);
+    if (spec.aggregate === "4h") candles = bucket4h(candles, ET);
+    return { key, range: interval, interval: spec.interval, currency: "USD", timezone: ET, candles, source: "Finnhub" };
   }
 };
 
@@ -30080,6 +30152,12 @@ var MarketService = class {
     const ttl = (range === "1D" ? 120 : range === "1W" ? 600 : this.opts.historyTtlSec) * 1e3;
     return this.cached("h:" + key + ":" + range, ttl, "history", () => this.provider.history(key, range));
   }
+  async candles(key, interval) {
+    if (!this.provider) throw new MarketDataError("not_configured", this.notConfigured().message);
+    const intraday = interval === "1m" || interval === "5m" || interval === "15m" || interval === "1h" || interval === "4h";
+    const ttl = (intraday ? 60 : this.opts.historyTtlSec) * 1e3;
+    return this.cached("c:" + key + ":" + interval, ttl, "history", () => this.provider.candles(key, interval));
+  }
   async search(query) {
     const q = query.trim().slice(0, 40);
     if (q.length < 1) return [];
@@ -30250,6 +30328,15 @@ var RANGES = {
   "6M": { mult: 1, span: "day", back: 200, limit: 160, interval: "1day" },
   "1Y": { mult: 1, span: "day", back: 380, limit: 270, interval: "1day" },
   "5Y": { mult: 1, span: "week", back: 2e3, limit: 280, interval: "1week" }
+};
+var INTERVALS2 = {
+  "1m": { mult: 1, span: "minute", back: 1, limit: 2e3, interval: "1min" },
+  "5m": { mult: 5, span: "minute", back: 5, limit: 5e3, interval: "5min" },
+  "15m": { mult: 15, span: "minute", back: 10, limit: 5e3, interval: "15min" },
+  "1h": { mult: 1, span: "hour", back: 60, limit: 2e3, interval: "1h" },
+  "4h": { mult: 1, span: "hour", back: 120, limit: 4e3, interval: "4h", aggregate: "4h" },
+  "1D": { mult: 1, span: "day", back: 370, limit: 400, interval: "1day" },
+  "1W": { mult: 1, span: "week", back: 2e3, limit: 280, interval: "1week" }
 };
 var GROUPED_PATH = {
   stocks: (date5) => "/v2/aggs/grouped/locale/us/market/stocks/" + date5,
@@ -30455,6 +30542,25 @@ var MassiveProvider = class {
     }
     return { key, range, interval: spec.interval, currency: keyCurrency(key), timezone: ET2, candles, source: "Massive" };
   }
+  async candles(key, interval) {
+    const ticker = singleTicker(key) ?? stockTicker(key);
+    if (!ticker) throw new MarketDataError("not_found", "Massive liefert f\xFCr diese B\xF6rse keinen Chart.");
+    const spec = INTERVALS2[interval];
+    const to = etDate(this.now());
+    const from = shiftDate(to, -spec.back);
+    const body = await this.get(`/v2/aggs/ticker/${encodeURIComponent(ticker)}/range/${spec.mult}/${spec.span}/${from}/${to}`, {
+      adjusted: "true",
+      sort: "asc",
+      limit: String(spec.limit)
+    });
+    let candles = (body?.results ?? []).map((r) => {
+      const b = this.bar(r);
+      return b ? { t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v } : null;
+    }).filter((c) => !!c);
+    candles.sort((a, b) => a.t - b.t);
+    if (spec.aggregate === "4h") candles = bucket4h(candles, ET2);
+    return { key, range: interval, interval: spec.interval, currency: keyCurrency(key), timezone: ET2, candles, source: "Massive" };
+  }
   async search(query) {
     const body = await this.get("/v3/reference/tickers", { search: query, market: "stocks", active: "true", limit: "30" });
     const out = [];
@@ -30516,6 +30622,9 @@ var SplitQuotes = class {
   history(key, range) {
     return usStockSymbol(key) ? this.us.stockHistory(key, range) : this.base.history(key, range);
   }
+  candles(key, interval) {
+    return usStockSymbol(key) ? this.us.stockCandles(key, interval) : this.base.candles(key, interval);
+  }
   search(query) {
     return this.base.search(query);
   }
@@ -30533,6 +30642,15 @@ var RANGES2 = {
   "6M": { interval: "1day", size: 128 },
   "1Y": { interval: "1day", size: 252 },
   "5Y": { interval: "1week", size: 262 }
+};
+var INTERVALS3 = {
+  "1m": { interval: "1min", size: 500 },
+  "5m": { interval: "5min", size: 500 },
+  "15m": { interval: "15min", size: 500 },
+  "1h": { interval: "1h", size: 500 },
+  "4h": { interval: "1h", size: 3e3, aggregate: "4h" },
+  "1D": { interval: "1day", size: 252 },
+  "1W": { interval: "1week", size: 260 }
 };
 function normalizeCurrency(c) {
   if (!c) return { currency: "USD", scale: "1" };
@@ -30657,6 +30775,16 @@ var TwelveDataProvider = class {
       candles = candles.filter((c) => new Date(c.t).toLocaleDateString("en-CA", { timeZone: tz ?? "UTC" }) === lastDay);
     }
     return { key, range, interval: r.interval, currency, timezone: tz, candles, source: "Twelve Data" };
+  }
+  async candles(key, interval) {
+    const spec = INTERVALS3[interval];
+    const body = await this.get("/time_series", { symbol: key, interval: spec.interval, outputsize: String(spec.size), order: "ASC" });
+    const tz = body.meta?.exchange_timezone ?? "UTC";
+    const { currency, scale } = normalizeCurrency(body.meta?.currency);
+    let candles = (body.values ?? []).map((v) => ({ t: venueTimeToMs(v.datetime, tz), o: scaled(v.open, scale), h: scaled(v.high, scale), l: scaled(v.low, scale), c: scaled(v.close, scale), v: plain(v.volume) })).filter((c) => c.o && c.h && c.l && c.c);
+    candles.sort((a, b) => a.t - b.t);
+    if (spec.aggregate === "4h") candles = bucket4h(candles, tz);
+    return { key, range: interval, interval: spec.aggregate === "4h" ? "4h" : spec.interval, currency, timezone: tz, candles, source: "Twelve Data" };
   }
   async search(query) {
     const body = await this.get("/symbol_search", { symbol: query, outputsize: "30" });

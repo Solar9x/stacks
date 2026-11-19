@@ -1,6 +1,6 @@
 import { FinnhubProvider, usStockSymbol } from './finnhub';
 import { MarketDataError } from './types';
-import type { History, HistoryRange, InstrumentKey, MarketState, Quote, QuoteProvider, SearchResult } from './types';
+import type { CandleInterval, History, HistoryRange, InstrumentKey, MarketState, Quote, QuoteProvider, SearchResult } from './types';
 
 // US stock prices come from Finnhub. Every other instrument stays with the existing provider.
 export class SplitQuotes implements QuoteProvider {
@@ -26,6 +26,10 @@ export class SplitQuotes implements QuoteProvider {
 
   history(key: InstrumentKey, range: HistoryRange): Promise<History> {
     return usStockSymbol(key) ? this.us.stockHistory(key, range) : this.base.history(key, range);
+  }
+
+  candles(key: InstrumentKey, interval: CandleInterval): Promise<History> {
+    return usStockSymbol(key) ? this.us.stockCandles(key, interval) : this.base.candles(key, interval);
   }
 
   search(query: string): Promise<SearchResult[]> {

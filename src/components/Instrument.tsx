@@ -4,24 +4,24 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
-import { PriceChart } from './PriceChart';
+import { MarketChart } from './MarketChart';
 import { OrderSheet } from './OrderSheet';
 import { AssetLogo, Btn, Change, FreshBadge, Loading, Notice, Section, Segmented, Disclaimer } from './ui';
 import { LESSONS } from './Lessons';
 import { C, feedback, onStyles } from '../lib/feedback';
 import { lift } from '../lib/surface';
-import { api, ApiError, enc, type History, type Instrument as Inst, type KnowledgeView, type LearnResult, type NewsItem, type Portfolio, type ServerConfig } from '../lib/api';
+import { api, ApiError, enc, type History, type Instrument as Inst, type KnowledgeView, type LearnResult, type NewsItem, type Portfolio, type QuoteResult, type ServerConfig } from '../lib/api';
 import { ago, compact, date, FRESH, money, pct, qty as fq, TYPE_DE } from '../lib/format';
 
-type Range = '1D' | '1W' | '1M' | '6M' | '1Y' | '5Y';
-const RANGES: [Range, string][] = [['1D', '1T'], ['1W', '1W'], ['1M', '1M'], ['6M', '6M'], ['1Y', '1J'], ['5Y', '5J']];
-const RANGE_DE: Record<Range, string> = { '1D': 'heute', '1W': 'seit 1 Woche', '1M': 'seit 1 Monat', '6M': 'seit 6 Monaten', '1Y': 'seit 1 Jahr', '5Y': 'seit 5 Jahren' };
+type Interval = '1m' | '5m' | '15m' | '1h' | '4h' | '1D' | '1W';
+const INTERVALS: [Interval, string][] = [['1m', '1m'], ['5m', '5m'], ['15m', '15m'], ['1h', '1h'], ['4h', '4h'], ['1D', '1D'], ['1W', '1W']];
+const INTERVAL_DE: Record<Interval, string> = { '1m': '1-Minuten-Kerzen', '5m': '5-Minuten-Kerzen', '15m': '15-Minuten-Kerzen', '1h': 'Stundenkerzen', '4h': '4-Stunden-Kerzen', '1D': 'Tageskerzen', '1W': 'Wochenkerzen' };
 const two = (x: number) => String(x).padStart(2, '0');
-const timeFmt = (r: Range) => (t: number) => {
+const timeFmt = (r: Interval) => (t: number) => {
   const d = new Date(t);
-  if (r === '1D') return two(d.getHours()) + ':' + two(d.getMinutes());
-  if (r === '1W') return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '. ' + two(d.getHours()) + ':' + two(d.getMinutes());
-  return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '.' + String(d.getFullYear()).slice(2);
+  if (r === '1D' || r === '1W') return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '.' + String(d.getFullYear()).slice(2);
+  if (r === '1m' || r === '5m' || r === '15m') return two(d.getHours()) + ':' + two(d.getMinutes());
+  return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '. ' + two(d.getHours()) + ':' + two(d.getMinutes());
 };
 
 // Auf ein Wertpapier passende Lektionen: verbindet echtes Handeln mit dem Lernpfad
@@ -33,9 +33,10 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
 }) {
   const [inst, setInst] = useState<(Inst & { fx: { rate: string } | null }) | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [range, setRange] = useState<Range>('1M');
-  const [mode, setMode] = useState<'line' | 'candles'>('line');
-  const [hist, setHist] = useState<{ r: Range; h: History | null; err: string | null } | null>(null);
+  const [interval, setCandleInterval] = useState<Interval>('1D');
+  const [mode, setMode] = useState<'line' | 'candles'>('candles');
+  const [hist, setHist] = useState<{ r: Interval; h: History | null; err: string | null } | null>(null);
+  const [tick, setTick] = useState<{ price: string; asOf: number } | null>(null);
   const [retry, setRetry] = useState(0);
   const [scrub, setScrub] = useState<{ t: number; c: number } | null>(null);
   const [news, setNews] = useState<{ available: boolean; items: NewsItem[] } | null>(null);
@@ -57,12 +58,25 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     let live = true;
-    setHist((h) => (h && h.r === range ? h : null));
-    api<History>('GET', '/api/market/history/' + enc(k) + '?range=' + range)
-      .then((h) => live && setHist({ r: range, h, err: null }))
-      .catch((e) => live && setHist({ r: range, h: null, err: e instanceof ApiError ? e.message : String(e) }));
+    setHist((h) => (h && h.r === interval ? h : null));
+    api<History>('GET', '/api/market/history/' + enc(k) + '?interval=' + interval)
+      .then((h) => live && setHist({ r: interval, h, err: null }))
+      .catch((e) => live && setHist({ r: interval, h: null, err: e instanceof ApiError ? e.message : String(e) }));
     return () => { live = false; };
-  }, [k, range, retry]);
+  }, [k, interval, retry]);
+  useEffect(() => {
+    let live = true;
+    const pull = () => {
+      api<{ quotes: Record<string, QuoteResult> }>('GET', '/api/market/quotes?keys=' + enc(k))
+        .then((r) => {
+          const next = r.quotes?.[k];
+          if (live && next?.ok) setTick({ price: next.quote.price, asOf: next.quote.asOf });
+        })
+        .catch(() => {});
+    };
+    const id = setInterval(pull, 20_000);
+    return () => { live = false; clearInterval(id); };
+  }, [k]);
   useEffect(() => {
     api<{ available: boolean; items: NewsItem[] }>('GET', '/api/market/news/' + enc(k)).then(setNews).catch(() => setNews({ available: false, items: [] }));
   }, [k]);
@@ -85,11 +99,11 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
   const name = inst?.name || q?.quote.name || inst?.profile?.name || sym;
   const type = q?.quote.type ?? inst?.catalog?.instrumentType ?? inst?.universe?.type ?? null;
   const holding = portfolio?.holdings.find((h) => h.key === k) ?? null;
-  const candles = hist?.h?.candles ?? [];
-  const base = range === '1D' && q?.quote.previousClose ? +q.quote.previousClose : null;
+  const candles = hist?.r === interval ? hist.h?.candles ?? [] : [];
   const firstC = candles[0] ? +candles[0].c : null, lastC = candles.length ? +candles[candles.length - 1].c : null;
-  const periodPct = range !== '1D' && firstC && lastC ? String(((lastC - firstC) / firstC) * 100) : q?.quote.changePercent ?? null;
-  const periodAbs = range !== '1D' && firstC && lastC ? lastC - firstC : q?.quote.change ? +q.quote.change : null;
+  const periodPct = firstC && lastC ? String(((lastC - firstC) / firstC) * 100) : null;
+  const periodAbs = firstC !== null && lastC !== null ? lastC - firstC : null;
+  const live = tick && q && tick.asOf >= q.quote.asOf ? tick : q ? { price: q.quote.price, asOf: q.quote.asOf } : null;
   const fxRate = inst?.fx ? +inst.fx.rate : null;
   const shownTopics = (inst?.catalog?.topics ?? []).filter((topic) => !((topic.id === 'index' && inst?.catalog?.identity.some((row) => row.label === 'Vergleichsindex')) || (topic.id === 'domicile' && inst?.catalog?.identity.some((row) => row.label === 'Domizil'))));
 
@@ -122,16 +136,16 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
 
       {q && (
         <View style={i.card}>
-          <Text style={i.price}>{money(scrub ? scrub.c : q.quote.price, cur)}</Text>
+          <Text style={i.price}>{money(scrub ? scrub.c : live?.price ?? q.quote.price, cur)}</Text>
           {scrub ? (
-            <Text style={i.sub}>{timeFmt(range)(scrub.t)}{range === '1D' ? ' Uhr' : ''}</Text>
+            <Text style={i.sub}>{timeFmt(interval)(scrub.t)}</Text>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Change v={periodPct} abs={periodAbs !== null ? money(Math.abs(periodAbs), cur) : undefined} />
-              <Text style={i.sub}>{RANGE_DE[range]}</Text>
+              <Text style={i.sub}>{INTERVAL_DE[interval]}</Text>
             </View>
           )}
-          {cur !== 'EUR' && fxRate ? <Text style={i.eur}>≈ {money(+(scrub ? scrub.c : q.quote.price) * fxRate)} · umgerechnet zum aktuellen Kurs</Text> : null}
+          {cur !== 'EUR' && fxRate ? <Text style={i.eur}>≈ {money(+(scrub ? scrub.c : live?.price ?? q.quote.price) * fxRate)} · umgerechnet zum aktuellen Kurs</Text> : null}
           <View style={{ marginTop: 8 }}><FreshBadge q={inst!.quote} long /></View>
 
           <View style={{ marginTop: 14, marginHorizontal: -4 }}>
@@ -140,12 +154,16 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
                 <Text style={[i.sub, { textAlign: 'center' }]}>{hist.err}</Text>
                 <Tap onPress={() => { setHist(null); setRetry((n) => n + 1); }} style={i.retryBtn}><Text style={i.retry}>Nochmal laden</Text></Tap>
               </View>
+            ) : candles.length === 0 ? (
+              <View style={{ height: 220, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 16 }}>
+                <Text style={[i.sub, { textAlign: 'center' }]}>Für dieses Intervall liegen keine Kerzen vor.</Text>
+              </View>
             ) : (
-              <PriceChart candles={candles} currency={cur} base={base} mode={mode} fmtTime={timeFmt(range)} onScrub={(p) => setScrub(p ? { t: p.t, c: p.c } : null)} />
+              <MarketChart candles={candles} currency={cur} mode={mode} interval={interval} live={live} onCrosshair={(p) => setScrub(p)} />
             )}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
-            <View style={{ flex: 1 }}><Segmented small items={RANGES} value={range} onChange={(r) => { feedback.tap(); setRange(r); }} /></View>
+            <View style={{ flex: 1 }}><Segmented small items={INTERVALS} value={interval} onChange={(r) => { feedback.tap(); setCandleInterval(r); }} /></View>
             <Pressable onPress={() => setMode(mode === 'line' ? 'candles' : 'line')} style={i.modeBtn} accessibilityLabel={mode === 'line' ? 'Kerzen-Chart' : 'Linien-Chart'}>
               <Ionicons name={mode === 'line' ? 'stats-chart' : 'analytics'} size={18} color={C.ink} />
             </Pressable>

@@ -1,7 +1,7 @@
 import { loadConfig } from '../src/config';
 import { openDb } from '../src/db';
 import { MarketService } from '../src/market/service';
-import { MarketDataError, type History, type HistoryRange, type InstrumentKey, type MarketState, type Quote, type QuoteProvider, type SearchResult } from '../src/market/types';
+import { MarketDataError, type CandleInterval, type History, type HistoryRange, type InstrumentKey, type MarketState, type Quote, type QuoteProvider, type SearchResult } from '../src/market/types';
 import type { TradingDeps } from '../src/trading/engine';
 
 // Deterministic provider for tests only. Each instrument's price, market state and timestamp are set by the test.
@@ -34,6 +34,9 @@ export class FakeProvider implements QuoteProvider {
   }
   async history(key: InstrumentKey, range: HistoryRange): Promise<History> {
     return { key, range, interval: '1day', currency: 'USD', timezone: 'UTC', candles: [], source: 'fake' };
+  }
+  async candles(key: InstrumentKey, interval: CandleInterval): Promise<History> {
+    return { key, range: interval, interval, currency: 'USD', timezone: 'UTC', candles: [], source: 'fake' };
   }
   async search(): Promise<SearchResult[]> {
     return [];

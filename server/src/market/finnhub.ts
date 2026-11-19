@@ -1,7 +1,8 @@
 import { D } from '../money';
+import { bucket4h } from './buckets';
 import { curated, curatedType } from './universe';
 import { MarketDataError, isFx, splitKey } from './types';
-import type { Candle, CompanyProfile, FundamentalsProvider, History, HistoryRange, InstrumentKey, NewsItem, Quote } from './types';
+import type { Candle, CandleInterval, CompanyProfile, FundamentalsProvider, History, HistoryRange, InstrumentKey, NewsItem, Quote } from './types';
 
 // Finnhub (https://finnhub.io/docs/api). US stock prices, company profile, market cap and company news.
 // Other venues are not mapped: the free plan does not cover them, and guessing a ticker would show the wrong price.
@@ -16,6 +17,16 @@ const CHART: Record<HistoryRange, { resolution: string; back: number; interval: 
   '6M': { resolution: 'D', back: 200 * 86400, interval: '1day' },
   '1Y': { resolution: 'D', back: 380 * 86400, interval: '1day' },
   '5Y': { resolution: 'W', back: 2000 * 86400, interval: '1week' },
+};
+
+const INTERVALS: Record<CandleInterval, { resolution: string; back: number; interval: string; aggregate?: '4h' }> = {
+  '1m': { resolution: '1', back: 86400, interval: '1min' },
+  '5m': { resolution: '5', back: 5 * 86400, interval: '5min' },
+  '15m': { resolution: '15', back: 10 * 86400, interval: '15min' },
+  '1h': { resolution: '60', back: 60 * 86400, interval: '1h' },
+  '4h': { resolution: '60', back: 120 * 86400, interval: '4h', aggregate: '4h' },
+  '1D': { resolution: 'D', back: 370 * 86400, interval: '1day' },
+  '1W': { resolution: 'W', back: 5 * 366 * 86400, interval: '1week' },
 };
 
 const dec = (v: unknown): string | null => {
@@ -154,23 +165,38 @@ export class FinnhubProvider implements FundamentalsProvider {
     return out;
   }
 
+  private readCandles(body: any): Candle[] {
+    if (body?.s === 'no_data') return [];
+    const times: number[] = Array.isArray(body?.t) ? body.t : [];
+    return times.map((t, i) => {
+      const c = dec(body.c?.[i]);
+      return c ? { t: t * 1000, o: dec(body.o?.[i]) ?? c, h: dec(body.h?.[i]) ?? c, l: dec(body.l?.[i]) ?? c, c, v: dec(body.v?.[i]) } : null;
+    }).filter((c): c is Candle => !!c).sort((a, b) => a.t - b.t);
+  }
+
   async stockHistory(key: InstrumentKey, range: HistoryRange): Promise<History> {
     const symbol = usStockSymbol(key);
     if (!symbol) throw new MarketDataError('not_found', 'Finnhub liefert nur Charts für US-Aktien.');
     const spec = CHART[range];
     const to = Math.floor(this.now() / 1000);
     const body = await this.get('/stock/candle', { symbol, resolution: spec.resolution, from: String(to - spec.back), to: String(to) });
-    if (body?.s === 'no_data') throw new MarketDataError('not_found', 'Keine Chartdaten für ' + symbol);
-    const times: number[] = Array.isArray(body?.t) ? body.t : [];
-    let candles: Candle[] = times.map((t, i) => {
-      const c = dec(body.c?.[i]);
-      return c ? { t: t * 1000, o: dec(body.o?.[i]) ?? c, h: dec(body.h?.[i]) ?? c, l: dec(body.l?.[i]) ?? c, c, v: dec(body.v?.[i]) } : null;
-    }).filter((c): c is Candle => !!c);
-    candles.sort((a, b) => a.t - b.t);
-    if (range === '1D' && candles.length) {
+    let candles = this.readCandles(body);
+    if (!candles.length) throw new MarketDataError('not_found', 'Keine Chartdaten für ' + symbol);
+    if (range === '1D') {
       const last = etDay(candles[candles.length - 1].t);
       candles = candles.filter((c) => etDay(c.t) === last);
     }
     return { key, range, interval: spec.interval, currency: 'USD', timezone: ET, candles, source: 'Finnhub' };
+  }
+
+  async stockCandles(key: InstrumentKey, interval: CandleInterval): Promise<History> {
+    const symbol = usStockSymbol(key);
+    if (!symbol) throw new MarketDataError('not_found', 'Finnhub liefert nur Charts für US-Aktien.');
+    const spec = INTERVALS[interval];
+    const to = Math.floor(this.now() / 1000);
+    const body = await this.get('/stock/candle', { symbol, resolution: spec.resolution, from: String(to - spec.back), to: String(to) });
+    let candles = this.readCandles(body);
+    if (spec.aggregate === '4h') candles = bucket4h(candles, ET);
+    return { key, range: interval, interval: spec.interval, currency: 'USD', timezone: ET, candles, source: 'Finnhub' };
   }
 }

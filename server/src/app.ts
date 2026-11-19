@@ -12,7 +12,7 @@ import type { Config } from './config';
 import { tx, type DB } from './db';
 import * as L from './learning/service';
 import type { MarketService, QuoteResult } from './market/service';
-import { HISTORY_RANGES, MarketDataError, type HistoryRange } from './market/types';
+import { CANDLE_INTERVALS, HISTORY_RANGES, MarketDataError, type CandleInterval, type HistoryRange } from './market/types';
 import { catalogByKey, catalogCard, searchCatalog, seedCatalog } from './market/catalog';
 import { curated, UNIVERSE } from './market/universe';
 import { ASSET_ID } from './knowledge/policy';
@@ -647,6 +647,12 @@ export function createApp(deps: AppDeps) {
   });
   app.get('/api/market/history/:key', async (c) => {
     const key = keyParam(c);
+    const interval = c.req.query('interval');
+    if (interval) {
+      if (!CANDLE_INTERVALS.includes(interval as CandleInterval)) return err(c, 422, 'invalid_range', 'Ungültiges Intervall.');
+      const h = await market.candles(key, interval as CandleInterval);
+      return c.json({ ...h.value, fetchedAt: h.fetchedAt, fallback: h.stale });
+    }
     const range = (c.req.query('range') ?? '1M') as HistoryRange;
     if (!HISTORY_RANGES.includes(range)) return err(c, 422, 'invalid_range', 'Ungültiger Zeitraum.');
     const h = await market.history(key, range);

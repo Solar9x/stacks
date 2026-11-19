@@ -1,6 +1,7 @@
 import { D } from '../money';
+import { bucket4h } from './buckets';
 import { MarketDataError, splitKey } from './types';
-import type { Candle, History, HistoryRange, InstrumentKey, MarketState, Quote, QuoteProvider, SearchResult } from './types';
+import type { Candle, CandleInterval, History, HistoryRange, InstrumentKey, MarketState, Quote, QuoteProvider, SearchResult } from './types';
 
 // Twelve Data REST API (https://twelvedata.com/docs). Instrument keys are sent as "SYMBOL:EXCHANGE",
 // which Twelve Data resolves to exactly one listing.
@@ -14,6 +15,16 @@ const RANGES: Record<HistoryRange, { interval: string; size: number }> = {
   '6M': { interval: '1day', size: 128 },
   '1Y': { interval: '1day', size: 252 },
   '5Y': { interval: '1week', size: 262 },
+};
+
+const INTERVALS: Record<CandleInterval, { interval: string; size: number; aggregate?: '4h' }> = {
+  '1m': { interval: '1min', size: 500 },
+  '5m': { interval: '5min', size: 500 },
+  '15m': { interval: '15min', size: 500 },
+  '1h': { interval: '1h', size: 500 },
+  '4h': { interval: '1h', size: 3000, aggregate: '4h' },
+  '1D': { interval: '1day', size: 252 },
+  '1W': { interval: '1week', size: 260 },
 };
 
 // Venues sometimes quote in minor units (pence, cents). Everything leaving this module is in major units.
@@ -151,6 +162,19 @@ export class TwelveDataProvider implements QuoteProvider {
       candles = candles.filter((c) => new Date(c.t).toLocaleDateString('en-CA', { timeZone: tz ?? 'UTC' }) === lastDay);
     }
     return { key, range, interval: r.interval, currency, timezone: tz, candles, source: 'Twelve Data' };
+  }
+
+  async candles(key: InstrumentKey, interval: CandleInterval): Promise<History> {
+    const spec = INTERVALS[interval];
+    const body = await this.get('/time_series', { symbol: key, interval: spec.interval, outputsize: String(spec.size), order: 'ASC' });
+    const tz = body.meta?.exchange_timezone ?? 'UTC';
+    const { currency, scale } = normalizeCurrency(body.meta?.currency);
+    let candles: Candle[] = (body.values ?? [])
+      .map((v: any) => ({ t: venueTimeToMs(v.datetime, tz), o: scaled(v.open, scale), h: scaled(v.high, scale), l: scaled(v.low, scale), c: scaled(v.close, scale), v: plain(v.volume) }))
+      .filter((c: any) => c.o && c.h && c.l && c.c);
+    candles.sort((a, b) => a.t - b.t);
+    if (spec.aggregate === '4h') candles = bucket4h(candles, tz);
+    return { key, range: interval, interval: spec.aggregate === '4h' ? '4h' : spec.interval, currency, timezone: tz, candles, source: 'Twelve Data' };
   }
 
   async search(query: string): Promise<SearchResult[]> {

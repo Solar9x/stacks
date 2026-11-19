@@ -41,6 +41,7 @@ describe('Finnhub US quotes', () => {
         return out;
       },
       async history() { throw new Error('base history'); },
+      async candles() { throw new Error('base candles'); },
       async search() { return []; },
       async marketState() { return []; },
     };

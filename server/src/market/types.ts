@@ -34,7 +34,9 @@ export type Quote = {
 export type Candle = { t: number; o: string; h: string; l: string; c: string; v: string | null };
 export type HistoryRange = '1D' | '1W' | '1M' | '6M' | '1Y' | '5Y';
 export const HISTORY_RANGES: HistoryRange[] = ['1D', '1W', '1M', '6M', '1Y', '5Y'];
-export type History = { key: InstrumentKey; range: HistoryRange; interval: string; currency: string | null; timezone: string | null; candles: Candle[]; source: string };
+export type CandleInterval = '1m' | '5m' | '15m' | '1h' | '4h' | '1D' | '1W';
+export const CANDLE_INTERVALS: CandleInterval[] = ['1m', '5m', '15m', '1h', '4h', '1D', '1W'];
+export type History = { key: InstrumentKey; range: HistoryRange | CandleInterval; interval: string; currency: string | null; timezone: string | null; candles: Candle[]; source: string };
 
 export type SearchResult = { key: InstrumentKey; symbol: string; name: string; exchange: string; mic: string | null; currency: string | null; type: string | null; country: string | null };
 
@@ -70,6 +72,7 @@ export interface QuoteProvider {
   cost(kind: 'quote' | 'history' | 'search' | 'marketState', n?: number): number;
   quotes(keys: InstrumentKey[]): Promise<Record<InstrumentKey, Quote | MarketDataError>>;
   history(key: InstrumentKey, range: HistoryRange): Promise<History>;
+  candles(key: InstrumentKey, interval: CandleInterval): Promise<History>;
   search(query: string): Promise<SearchResult[]>;
   marketState(): Promise<MarketState[]>;
 }

@@ -2,7 +2,8 @@ import { D } from '../money';
 import { US_EXCHANGES } from './finnhub';
 import { curated } from './universe';
 import { MarketDataError, isFx, splitKey } from './types';
-import type { Candle, History, HistoryRange, InstrumentKey, MarketState, Quote, QuoteProvider, SearchResult } from './types';
+import { bucket4h } from './buckets';
+import type { Candle, CandleInterval, History, HistoryRange, InstrumentKey, MarketState, Quote, QuoteProvider, SearchResult } from './types';
 
 // Massive (https://massive.com/docs) REST API. This plan includes aggregates and reference data,
 // not snapshot endpoints, so a price is the latest daily bar and a chart is an aggregate series.
@@ -126,13 +127,23 @@ function usSessionOpen(now: number) {
   return minutes >= 9 * 60 + 30 && minutes < 16 * 60;
 }
 
-const RANGES: Record<HistoryRange, { mult: number; span: 'minute' | 'day' | 'week'; back: number; limit: number; interval: string }> = {
+const RANGES: Record<HistoryRange, { mult: number; span: 'minute' | 'hour' | 'day' | 'week'; back: number; limit: number; interval: string; aggregate?: '4h' }> = {
   '1D': { mult: 5, span: 'minute', back: 3, limit: 8000, interval: '5min' },
   '1W': { mult: 30, span: 'minute', back: 10, limit: 20000, interval: '30min' },
   '1M': { mult: 1, span: 'day', back: 40, limit: 40, interval: '1day' },
   '6M': { mult: 1, span: 'day', back: 200, limit: 160, interval: '1day' },
   '1Y': { mult: 1, span: 'day', back: 380, limit: 270, interval: '1day' },
   '5Y': { mult: 1, span: 'week', back: 2000, limit: 280, interval: '1week' },
+};
+
+const INTERVALS: Record<CandleInterval, { mult: number; span: 'minute' | 'hour' | 'day' | 'week'; back: number; limit: number; interval: string; aggregate?: '4h' }> = {
+  '1m': { mult: 1, span: 'minute', back: 1, limit: 2000, interval: '1min' },
+  '5m': { mult: 5, span: 'minute', back: 5, limit: 5000, interval: '5min' },
+  '15m': { mult: 15, span: 'minute', back: 10, limit: 5000, interval: '15min' },
+  '1h': { mult: 1, span: 'hour', back: 60, limit: 2000, interval: '1h' },
+  '4h': { mult: 1, span: 'hour', back: 120, limit: 4000, interval: '4h', aggregate: '4h' },
+  '1D': { mult: 1, span: 'day', back: 370, limit: 400, interval: '1day' },
+  '1W': { mult: 1, span: 'week', back: 2000, limit: 280, interval: '1week' },
 };
 
 type Book = 'stocks' | 'crypto' | 'fx' | 'indices';
@@ -358,6 +369,26 @@ export class MassiveProvider implements QuoteProvider {
       candles = candles.filter((c) => etDate(c.t) === lastDay);
     }
     return { key, range, interval: spec.interval, currency: keyCurrency(key), timezone: ET, candles, source: 'Massive' };
+  }
+
+  async candles(key: InstrumentKey, interval: CandleInterval): Promise<History> {
+    const ticker = singleTicker(key) ?? stockTicker(key);
+    if (!ticker) throw new MarketDataError('not_found', 'Massive liefert für diese Börse keinen Chart.');
+    const spec = INTERVALS[interval];
+    const to = etDate(this.now());
+    const from = shiftDate(to, -spec.back);
+    const body = await this.get(`/v2/aggs/ticker/${encodeURIComponent(ticker)}/range/${spec.mult}/${spec.span}/${from}/${to}`, {
+      adjusted: 'true', sort: 'asc', limit: String(spec.limit),
+    });
+    let candles: Candle[] = (body?.results ?? [])
+      .map((r: any) => {
+        const b = this.bar(r);
+        return b ? { t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v } : null;
+      })
+      .filter((c: Candle | null): c is Candle => !!c);
+    candles.sort((a, b) => a.t - b.t);
+    if (spec.aggregate === '4h') candles = bucket4h(candles, ET);
+    return { key, range: interval, interval: spec.interval, currency: keyCurrency(key), timezone: ET, candles, source: 'Massive' };
   }
 
   async search(query: string): Promise<SearchResult[]> {

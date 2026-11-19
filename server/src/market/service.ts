@@ -2,7 +2,7 @@ import { D, type Dec } from '../money';
 import { US_EXCHANGES } from './finnhub';
 import { scheduleState, VENUES } from './hours';
 import { MarketDataError, isFx } from './types';
-import type { CompanyProfile, FundamentalsProvider, History, HistoryRange, InstrumentKey, MarketState, NewsItem, Quote, QuoteProvider, SearchResult } from './types';
+import type { CandleInterval, CompanyProfile, FundamentalsProvider, History, HistoryRange, InstrumentKey, MarketState, NewsItem, Quote, QuoteProvider, SearchResult } from './types';
 import { searchCatalog } from './catalog';
 import { curatedType } from './universe';
 
@@ -199,6 +199,13 @@ export class MarketService {
     if (!this.provider) throw new MarketDataError('not_configured', this.notConfigured().message);
     const ttl = (range === '1D' ? 120 : range === '1W' ? 600 : this.opts.historyTtlSec) * 1000;
     return this.cached<History>('h:' + key + ':' + range, ttl, 'history', () => this.provider!.history(key, range));
+  }
+
+  async candles(key: InstrumentKey, interval: CandleInterval) {
+    if (!this.provider) throw new MarketDataError('not_configured', this.notConfigured().message);
+    const intraday = interval === '1m' || interval === '5m' || interval === '15m' || interval === '1h' || interval === '4h';
+    const ttl = (intraday ? 60 : this.opts.historyTtlSec) * 1000;
+    return this.cached<History>('c:' + key + ':' + interval, ttl, 'history', () => this.provider!.candles(key, interval));
   }
 
   async search(query: string): Promise<SearchResult[]> {
