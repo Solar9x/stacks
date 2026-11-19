@@ -1,6 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Animated, Dimensions, Easing, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router, usePathname } from 'expo-router';
+import { BackHandler, Animated, Dimensions, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Avatar, Badge, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
@@ -32,6 +33,7 @@ import { Markets } from './Markets';
 import { InstrumentScreen } from './Instrument';
 import { PortfolioScreen } from './Portfolio';
 import { Drawer, MobileBar, NAV_LABEL, Sidebar, type NavId } from './Nav';
+import { NAV_PATH, navFromPath } from '../lib/routes';
 
 const buzz = (k: 'l' | 'ok' | 'bad' = 'l') => (k === 'l' ? feedback.tap() : k === 'ok' ? feedback.ok() : feedback.bad());
 
@@ -189,14 +191,19 @@ const level = P.level || 1;
 const xp: number = P.xp || 0;
 const { width: winW } = useWindowDimensions();
 const wide = winW >= 960;
+const pathname = usePathname();
+const pathRef = useRef(pathname);
+pathRef.current = pathname;
+const destRef = useRef<NavId>('home');
+const opened = navFromPath(pathname) ?? 'home';
 const [collapsed, setCollapsed] = useState(false);
 const [drawer, setDrawer] = useState(false);
-const [dest, setDest] = useState<NavId>('home');
-const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' } | null>(null);
-const [tab, setTabRaw] = useState('learn');
+const [dest, setDest] = useState<NavId>(opened);
+const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' } | null>(opened === 'story' ? { n: 1, screen: 'story' } : opened === 'profile' ? { n: 1, screen: 'profile' } : opened === 'settings' ? { n: 1, screen: 'set' } : null);
+const [tab, setTabRaw] = useState(opened === 'markets' || opened === 'watch' ? 'markets' : opened === 'depot' || opened === 'history' ? 'depot' : 'learn');
 const [inst, setInst] = useState<string | null>(null); // geöffnetes Wertpapier (Märkte/Depot)
 const [scen, setScen] = useState(false); // Übungs-Szenarien geöffnet
-const [scr, setScr] = useState('home');
+const [scr, setScr] = useState(opened === 'ach' ? 'ach' : 'home');
 const [step, setStep] = useState(0);
 const [pick, setPick] = useState<number | null>(null);
 const [busy, setBusy] = useState(false);
@@ -239,12 +246,6 @@ if (ev.levelUp || fresh.length) feedback.levelUp();
 useEffect(() => { if (store.notice) { showToast(store.notice); store.clearNotice(); } }, [store.notice]);
 // Streak-Erinnerung neu planen (beim Start und wenn sich die Serie ändert)
 useEffect(() => { syncReminders(P.streak); }, [P.streak]);
-const setTab = (t: string) => {
-setTabRaw(t); setInst(null); setScen(false); setHubReq(null);
-if (t === 'depot') { pf.reload(); setDest('depot'); }
-else if (t === 'markets') setDest('markets');
-else setDest('home');
-};
 const go = (id: NavId) => {
 setDest(id); setDrawer(false); setInst(null); setScen(false);
 if (id === 'home' || id === 'path') { setTabRaw('learn'); setScr('home'); setHubReq(null); }
@@ -254,7 +255,21 @@ else if (id === 'markets' || id === 'watch') { setTabRaw('markets'); setHubReq(n
 else if (id === 'depot' || id === 'history') { setTabRaw('depot'); setHubReq(null); pf.reload(); }
 else if (id === 'profile') { setTabRaw('learn'); setScr('home'); setHubReq({ n: Date.now(), screen: 'profile' }); }
 else { setTabRaw('learn'); setScr('home'); setHubReq({ n: Date.now(), screen: 'set' }); }
+const next = NAV_PATH[id];
+if (pathRef.current !== next) router.push(next as never);
+if (Platform.OS === 'web') document.title = id === 'home' ? 'Divito' : NAV_LABEL[id] + ' · Divito';
 };
+const setTab = (t: string) => go(t === 'depot' ? 'depot' : t === 'markets' ? 'markets' : 'home');
+destRef.current = dest;
+useEffect(() => {
+const id = navFromPath(pathname);
+if (!id) {
+  if (pathname !== '/') router.replace('/' as never);
+  return;
+}
+if (Platform.OS === 'web') document.title = id === 'home' ? 'Divito' : NAV_LABEL[id] + ' · Divito';
+if (id !== destRef.current) go(id);
+}, [pathname]);
 const openInst = (k: string) => { setInst(k); scrollRef.current?.scrollTo({ y: 0, animated: false }); };
 const onTraded = (r: LearnResult) => { act.apply(r); pf.reload(); };
 // Fortschritt der laufenden Lektion merken (Karte oder Quizfrage), damit man später genau dort weitermachen kann
