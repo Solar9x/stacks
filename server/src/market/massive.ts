@@ -100,6 +100,7 @@ export function quoteFromBars(key: InstrumentKey, ticker: string, bar: Bar, prio
     fiftyTwoWeekHigh: null,
     asOf: bar.t,
     isMarketOpen: null,
+    basis: 'close',
     source: 'Massive',
   };
 }

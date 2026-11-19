@@ -71,7 +71,7 @@ export type Freshness = 'realtime' | 'delayed' | 'stale' | 'closed';
 export type Quote = {
   key: string; symbol: string; name: string; exchange: string; mic: string | null; currency: string; type: string | null;
   price: string; open: string | null; high: string | null; low: string | null; previousClose: string | null; change: string | null; changePercent: string | null;
-  volume: string | null; averageVolume: string | null; fiftyTwoWeekLow: string | null; fiftyTwoWeekHigh: string | null; asOf: number; isMarketOpen: boolean | null; source: string;
+  volume: string | null; averageVolume: string | null; fiftyTwoWeekLow: string | null; fiftyTwoWeekHigh: string | null; asOf: number; isMarketOpen: boolean | null; basis?: 'close' | 'trade'; source: string;
 };
 export type QuoteResult = { ok: true; quote: Quote; freshness: Freshness; fetchedAt: number; fallback: boolean } | { ok: false; code: string; message: string };
 export type UniverseItem = { key: string; name: string; group: string; quote: QuoteResult };

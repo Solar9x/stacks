@@ -27343,7 +27343,9 @@ function validate2(i) {
   return { quantity, notional, limit };
 }
 function executable(q, maxAgeSec, now) {
-  return q.quote.isMarketOpen !== false && now - q.quote.asOf <= maxAgeSec * 1e3;
+  if (q.quote.isMarketOpen === false) return false;
+  if (q.quote.basis === "close") return true;
+  return now - q.quote.asOf <= maxAgeSec * 1e3;
 }
 async function priceAndFx(deps, key) {
   const q = await deps.market.getQuote(key, { priority: "high", maxAgeMs: 6e4 });
@@ -30100,6 +30102,7 @@ function quoteFromBars(key, ticker, bar, prior, name) {
     fiftyTwoWeekHigh: null,
     asOf: bar.t,
     isMarketOpen: null,
+    basis: "close",
     source: "Massive"
   };
 }
@@ -30432,6 +30435,7 @@ function parseQuote(key, q) {
     fiftyTwoWeekHigh: scaled(q.fifty_two_week?.high, scale),
     asOf: Number.isFinite(asOfSec) && asOfSec > 0 ? asOfSec * 1e3 : Date.now(),
     isMarketOpen: typeof q.is_market_open === "boolean" ? q.is_market_open : null,
+    basis: "trade",
     source: "Twelve Data"
   };
 }

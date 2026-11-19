@@ -94,7 +94,7 @@ export function OrderSheet({ t, side: side0, cfg, available, held, onClose, onDo
 
   const preview = q && a && !problem ? (
     <View style={o.box}>
-      <Row l="Aktueller Kurs" v={money(px, t.currency)} hint={'Stand ' + stamp(q.quote.asOf)} />
+      <Row l={q.quote.basis === 'close' ? 'Letzter Schluss' : 'Aktueller Kurs'} v={money(px, t.currency)} hint={'Stand ' + stamp(q.quote.asOf)} />
       {kind === 'limit' && <Row l={side === 'buy' ? 'Höchstens zahlen' : 'Mindestens bekommen'} v={money(l, t.currency) + ' je Anteil'} />}
       {foreign && <Row l="Wechselkurs" v={'1 € = ' + (1 / fx).toFixed(4).replace('.', ',') + ' ' + t.currency} hint="Wird beim Ausführen live umgerechnet" />}
       <Row l={eurUnit ? 'Anteile (ca.)' : 'Anteile'} v={fq(shares)} />
@@ -109,7 +109,8 @@ export function OrderSheet({ t, side: side0, cfg, available, held, onClose, onDo
     <>
       {q && closed && kind === 'market' && <Notice icon="moon" tone="warn" title="Börse geschlossen">Die Market-Order wird zum nächsten Kurs nach Börsenöffnung ausgeführt. Der Preis kann dann anders sein als jetzt. Bis dahin wird Guthaben mit Puffer reserviert.</Notice>}
       {q && kind === 'limit' && <Notice icon="flag">{side === 'buy' ? 'Gekauft wird erst, wenn der Kurs auf oder unter dein Limit fällt.' : 'Verkauft wird erst, wenn der Kurs auf oder über dein Limit steigt.'} Die Order bleibt bis zu {cfg.orderExpiryDays} Tage offen und wird regelmäßig geprüft.</Notice>}
-      {q && q.freshness === 'stale' && kind === 'market' && <Notice icon="time" tone="warn">Der letzte Kurs ist älter als üblich. Der Server prüft beim Absenden, ob er frisch genug ist.</Notice>}
+      {q && q.quote.basis === 'close' && !closed && kind === 'market' && <Notice icon="time">Die Order wird zum letzten Tagesschluss ausgeführt. Einen Kurs aus dem laufenden Handel liefert dieser Tarif nicht.</Notice>}
+      {q && q.quote.basis !== 'close' && q.freshness === 'stale' && kind === 'market' && <Notice icon="time" tone="warn">Der letzte Kurs ist älter als üblich. Der Server prüft beim Absenden, ob er frisch genug ist.</Notice>}
     </>
   );
 
@@ -178,12 +179,12 @@ export function OrderSheet({ t, side: side0, cfg, available, held, onClose, onDo
                 <Text style={[o.h, { marginTop: 18, fontSize: 22 }]}>
                   {side === 'buy' ? 'Kaufen' : 'Verkaufen'}: {eurUnit ? money(a) : fq(a) + ' Anteile'}
                 </Text>
-                <Text style={o.sub}>{kind === 'market' ? (closed ? 'Market-Order · wird zur Börsenöffnung ausgeführt' : 'Market-Order · wird sofort zum aktuellen Kurs ausgeführt') : 'Limit-Order zu ' + money(l, t.currency)}</Text>
+                <Text style={o.sub}>{kind === 'market' ? (closed ? 'Market-Order · wird zur Börsenöffnung ausgeführt' : q?.quote.basis === 'close' ? 'Market-Order · wird zum letzten Tagesschluss ausgeführt' : 'Market-Order · wird sofort zum aktuellen Kurs ausgeführt') : 'Limit-Order zu ' + money(l, t.currency)}</Text>
                 {preview}
                 {err && <Notice icon="alert-circle" tone="bad" title="Order nicht ausgeführt">{err}</Notice>}
                 <Btn t={side === 'buy' ? 'Kauf bestätigen' : 'Verkauf bestätigen'} icon="checkmark-circle" busy={busy} go={submit} />
                 <Btn t="Zurück" alt off={busy} go={() => setStep('edit')} />
-                <Text style={o.fine}>Der endgültige Preis wird vom Server mit dem aktuellen Kurs berechnet und kann leicht abweichen. Es wird kein echtes Geld bewegt.</Text>
+                <Text style={o.fine}>{q?.quote.basis === 'close' ? 'Der Server rechnet mit dem letzten Tagesschluss. Es wird kein echtes Geld bewegt.' : 'Der endgültige Preis wird vom Server mit dem aktuellen Kurs berechnet und kann leicht abweichen. Es wird kein echtes Geld bewegt.'}</Text>
               </>
             )}
 

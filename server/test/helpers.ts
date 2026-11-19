@@ -9,10 +9,10 @@ export class FakeProvider implements QuoteProvider {
   readonly id = 'fake';
   calls = 0;
   fail = false;
-  state = new Map<string, { price: string; currency: string; open: boolean | null; asOf?: number; type?: string | null; change?: string }>();
+  state = new Map<string, { price: string; currency: string; open: boolean | null; asOf?: number; type?: string | null; change?: string; basis?: 'close' | 'trade' }>();
   constructor(private clock: () => number) {}
-  set(key: string, price: string, o: { currency?: string; open?: boolean | null; asOf?: number; type?: string | null; change?: string } = {}) {
-    this.state.set(key, { price, currency: o.currency ?? this.state.get(key)?.currency ?? 'USD', open: o.open === undefined ? true : o.open, asOf: o.asOf, type: o.type, change: o.change });
+  set(key: string, price: string, o: { currency?: string; open?: boolean | null; asOf?: number; type?: string | null; change?: string; basis?: 'close' | 'trade' } = {}) {
+    this.state.set(key, { price, currency: o.currency ?? this.state.get(key)?.currency ?? 'USD', open: o.open === undefined ? true : o.open, asOf: o.asOf, type: o.type, change: o.change, basis: o.basis ?? this.state.get(key)?.basis });
   }
   cost(kind: string, n = 1) {
     return kind === 'quote' ? n : 1;
@@ -27,7 +27,7 @@ export class FakeProvider implements QuoteProvider {
       out[k] = {
         key: k, symbol: k.split(':')[0], name: 'Name ' + k, exchange: k.split(':')[1] ?? 'Forex', mic: null, currency: k.includes('/') ? k.split('/')[1] : s.currency, type: s.type === undefined ? 'Common Stock' : s.type,
         price: s.price, open: null, high: null, low: null, previousClose: null, change: s.change ?? null, changePercent: null, volume: null, averageVolume: null,
-        fiftyTwoWeekLow: null, fiftyTwoWeekHigh: null, asOf: s.asOf ?? this.clock(), isMarketOpen: s.open, source: 'fake',
+        fiftyTwoWeekLow: null, fiftyTwoWeekHigh: null, asOf: s.asOf ?? this.clock(), isMarketOpen: s.open, basis: s.basis ?? 'trade', source: 'fake',
       };
     }
     return out;

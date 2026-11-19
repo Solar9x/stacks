@@ -164,6 +164,13 @@ describe('order validation', () => {
     s.provider.set('AAPL:NASDAQ', '100', { asOf: s.clock.now() - 60 * 60_000 });
     await rejects(order({ key: 'AAPL:NASDAQ', quantity: '1' }), 'stale_quote');
   });
+
+  it('fills a market order at the last official close while the market is open', async () => {
+    s.provider.set('AAPL:NASDAQ', '352.45', { asOf: s.clock.now() - 22 * 60 * 60_000, basis: 'close' });
+    const r = await order({ key: 'AAPL:NASDAQ', quantity: '1' });
+    expect(r.order.status).toBe('filled');
+    expect(r.order.fillPrice).toBe('352.45');
+  });
 });
 
 describe('duplicate protection', () => {

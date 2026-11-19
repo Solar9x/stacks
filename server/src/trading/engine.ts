@@ -96,9 +96,13 @@ function validate(i: PlaceOrder) {
   return { quantity, notional, limit };
 }
 
-// Executable = venue open (or unknown) and the quote is recent enough.
+// Executable while the venue is open or its state is unknown.
+// A last official close is a fair paper fill: this data plan publishes no price from the open session.
+// A trade price still has to be recent, so an old tick is not used.
 export function executable(q: QuoteOk, maxAgeSec: number, now: number) {
-  return q.quote.isMarketOpen !== false && now - q.quote.asOf <= maxAgeSec * 1000;
+  if (q.quote.isMarketOpen === false) return false;
+  if (q.quote.basis === 'close') return true;
+  return now - q.quote.asOf <= maxAgeSec * 1000;
 }
 
 async function priceAndFx(deps: TradingDeps, key: string) {

@@ -26,6 +26,8 @@ export type Quote = {
   asOf: number;
   // Provider's own statement whether the venue is open right now (null = unknown).
   isMarketOpen: boolean | null;
+  // close: the last completed session. trade: a price from the session itself.
+  basis: 'close' | 'trade';
   source: string;
 };
 

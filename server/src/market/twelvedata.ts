@@ -72,6 +72,7 @@ export function parseQuote(key: InstrumentKey, q: any): Quote {
     fiftyTwoWeekHigh: scaled(q.fifty_two_week?.high, scale),
     asOf: Number.isFinite(asOfSec) && asOfSec > 0 ? asOfSec * 1000 : Date.now(),
     isMarketOpen: typeof q.is_market_open === 'boolean' ? q.is_market_open : null,
+    basis: 'trade',
     source: 'Twelve Data',
   };
 }
