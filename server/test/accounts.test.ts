@@ -8,7 +8,7 @@ const HOST = 'https://abcdefghij1234567890.supabase.co';
 const KEY = 'service-role-test';
 
 function cloud() {
-  const rows = new Map<string, { id: string; username: string; username_key: string; display_name: string; password_hash: string; created_at: string }>();
+  const rows = new Map<string, { id: string; username: string; username_key: string; display_name: string; password_hash: string; created_at: string; email_key?: string | null }>();
   const calls: string[] = [];
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -21,7 +21,7 @@ function cloud() {
     expect(String(init?.body ?? '').includes('sicheres-passwort')).toBe(false);
     if ((init?.method ?? 'GET') === 'POST') {
       const row = JSON.parse(String(init?.body));
-      if ([...rows.values()].some((r) => r.username_key === row.username_key)) return new Response(JSON.stringify({ code: '23505' }), { status: 409 });
+      if ([...rows.values()].some((r) => r.username_key === row.username_key || (row.email_key && r.email_key === row.email_key))) return new Response(JSON.stringify({ code: '23505' }), { status: 409 });
       rows.set(row.id, row);
       return new Response(JSON.stringify([row]), { status: 201 });
     }
@@ -30,10 +30,11 @@ function cloud() {
       rows.delete(id);
       return new Response(null, { status: 204 });
     }
+    const emailKey = (url.searchParams.get('email_key') ?? '').replace(/^eq\./, '').replace(/^"|"$/g, '');
     const filter = url.searchParams.get('username_key') ?? '';
     const key = filter.replace(/^eq\./, '').replace(/^"|"$/g, '');
     const id = (url.searchParams.get('id') ?? '').replace(/^eq\./, '');
-    const row = id ? rows.get(id) : [...rows.values()].find((r) => r.username_key === key);
+    const row = id ? rows.get(id) : emailKey ? [...rows.values()].find((r) => r.email_key === emailKey) : [...rows.values()].find((r) => r.username_key === key);
     return new Response(JSON.stringify(row ? [row] : []), { status: 200, headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
   return { accounts: supabaseAccounts(HOST, KEY, fetchImpl)!, calls, rows };

@@ -8,12 +8,14 @@ export type RemoteUser = {
   passwordHash: string;
   createdAt: number;
   googleSub?: string | null;
+  email?: string | null;
 };
 
 export type AccountDirectory = {
   findByUsername(username: string): Promise<RemoteUser | null>;
   findById(id: string): Promise<RemoteUser | null>;
   findByGoogleSub(sub: string): Promise<RemoteUser | null>;
+  findByEmail(email: string): Promise<RemoteUser | null>;
   insert(user: RemoteUser): Promise<'ok' | 'taken'>;
   remove(id: string): Promise<void>;
 };
@@ -43,12 +45,12 @@ function restRoot(raw: string): URL | null {
 
 const quote = (v: string) => `"${v.replace(/["\\]/g, '')}"`;
 
-type Row = { id: string; username: string; display_name: string; password_hash: string | null; created_at: string; google_sub?: string | null };
+type Row = { id: string; username: string; display_name: string; password_hash: string | null; created_at: string; google_sub?: string | null; email?: string | null };
 
 function toUser(row: Row): RemoteUser | null {
   const createdAt = Date.parse(row.created_at);
   if (!row?.id || !row.username || !Number.isFinite(createdAt)) return null;
-  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? '', createdAt, googleSub: row.google_sub ?? null };
+  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? '', createdAt, googleSub: row.google_sub ?? null, email: row.email ?? null };
 }
 
 export function supabaseAccounts(url: string, serviceRoleKey: string, fetchImpl: typeof fetch = fetch): AccountDirectory | null {
@@ -86,19 +88,26 @@ export function supabaseAccounts(url: string, serviceRoleKey: string, fetchImpl:
   return {
     async findByUsername(username) {
       const key = username.toLowerCase();
-      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub&username_key=eq.' + quote(key), { method: 'GET' });
+      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub,email&username_key=eq.' + quote(key), { method: 'GET' });
       if (status === 200) return one(body);
       throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
     },
     async findById(id) {
       if (!ID.test(id)) return null;
-      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub&id=eq.' + id, { method: 'GET' });
+      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub,email&id=eq.' + id, { method: 'GET' });
       if (status === 200) return one(body);
       throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
     },
     async findByGoogleSub(sub) {
       if (!/^[0-9]{1,30}$/.test(sub)) return null;
-      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub&google_sub=eq.' + sub, { method: 'GET' });
+      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub,email&google_sub=eq.' + sub, { method: 'GET' });
+      if (status === 200) return one(body);
+      throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    },
+    async findByEmail(email) {
+      const key = email.toLowerCase();
+      if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/.test(key)) return null;
+      const { status, body } = await request('?select=id,username,display_name,password_hash,created_at,google_sub,email&email_key=eq.' + quote(key), { method: 'GET' });
       if (status === 200) return one(body);
       throw new AccountError(503, 'accounts_unavailable', 'Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
     },
@@ -108,7 +117,7 @@ export function supabaseAccounts(url: string, serviceRoleKey: string, fetchImpl:
         headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
         body: JSON.stringify({
           id: user.id, username: user.username, username_key: user.username.toLowerCase(), display_name: user.displayName,
-          password_hash: user.passwordHash || null, google_sub: user.googleSub ?? null, created_at: new Date(user.createdAt).toISOString(),
+          password_hash: user.passwordHash || null, google_sub: user.googleSub ?? null, email: user.email ?? null, email_key: user.email ? user.email.toLowerCase() : null, created_at: new Date(user.createdAt).toISOString(),
         }),
       });
       if (status === 201) return 'ok';

@@ -51,7 +51,7 @@ var quote = (v) => `"${v.replace(/["\\]/g, "")}"`;
 function toUser(row) {
   const createdAt = Date.parse(row.created_at);
   if (!row?.id || !row.username || !Number.isFinite(createdAt)) return null;
-  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? "", createdAt, googleSub: row.google_sub ?? null };
+  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? "", createdAt, googleSub: row.google_sub ?? null, email: row.email ?? null };
 }
 function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
   const root = restRoot(url2);
@@ -85,19 +85,26 @@ function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
   return {
     async findByUsername(username) {
       const key = username.toLowerCase();
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub&username_key=eq." + quote(key), { method: "GET" });
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email&username_key=eq." + quote(key), { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findById(id) {
       if (!ID.test(id)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub&id=eq." + id, { method: "GET" });
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email&id=eq." + id, { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findByGoogleSub(sub2) {
       if (!/^[0-9]{1,30}$/.test(sub2)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub&google_sub=eq." + sub2, { method: "GET" });
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email&google_sub=eq." + sub2, { method: "GET" });
+      if (status === 200) return one(body);
+      throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
+    },
+    async findByEmail(email3) {
+      const key = email3.toLowerCase();
+      if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/.test(key)) return null;
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email&email_key=eq." + quote(key), { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
@@ -112,6 +119,8 @@ function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
           display_name: user.displayName,
           password_hash: user.passwordHash || null,
           google_sub: user.googleSub ?? null,
+          email: user.email ?? null,
+          email_key: user.email ? user.email.toLowerCase() : null,
           created_at: new Date(user.createdAt).toISOString()
         })
       });
@@ -22106,6 +22115,48 @@ async function verifyGoogleIdToken(idToken, clientId, fetchImpl = fetch, now = D
   return { sub: payload.sub, email: payload.email, givenName: payload.given_name };
 }
 
+// server/src/auth/email.ts
+var import_node_crypto3 = require("node:crypto");
+var EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
+function sign2(body, secret) {
+  return (0, import_node_crypto3.createHmac)("sha256", secret).update(body).digest("base64url");
+}
+function signupToken(pending, secret) {
+  const body = Buffer.from(JSON.stringify(pending)).toString("base64url");
+  return `e1.${body}.${sign2(body, secret)}`;
+}
+function readSignup(token, secret, now) {
+  if (!secret || !token?.startsWith("e1.")) return null;
+  const [, body, sig] = token.split(".");
+  if (!body || !sig) return null;
+  const expected = sign2(body, secret);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !(0, import_node_crypto3.timingSafeEqual)(a, b)) return null;
+  try {
+    const pending = JSON.parse(Buffer.from(body, "base64url").toString());
+    if (!EMAIL.test(pending.email) || !pending.username || !pending.passwordHash || pending.exp < now) return null;
+    return pending;
+  } catch {
+    return null;
+  }
+}
+async function sendResend(apiKey, from, mail, fetchImpl = fetch) {
+  let res;
+  try {
+    res = await fetchImpl("https://api.resend.com/emails", {
+      method: "POST",
+      redirect: "manual",
+      signal: AbortSignal.timeout(15e3),
+      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [mail.to], subject: mail.subject, text: mail.text })
+    });
+  } catch {
+    throw new Error("send");
+  }
+  if (!res.ok || res.status >= 300 && res.status < 400) throw new Error("send");
+}
+
 // server/src/db.ts
 var import_node_fs = require("node:fs");
 var import_node_path = require("node:path");
@@ -22524,6 +22575,11 @@ var MIGRATIONS = [
   `
   ALTER TABLE users ADD COLUMN google_sub TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;
+  `,
+  // 6: Email account creation. The address is written when the confirmation link is opened.
+  `
+  ALTER TABLE users ADD COLUMN email TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE email IS NOT NULL;
   `
 ];
 function openDb(path, options) {
@@ -25831,13 +25887,13 @@ var divide = /* @__PURE__ */ (function() {
     for (; !a[0] && a.length > 1; ) a.shift();
   }
   return function(x, y, pr, rm, dp, base) {
-    var cmp, e, i, k, logBase, more, prod, prodL, q, qd, rem, remL, rem0, sd, t, xi, xL, yd0, yL, yz, Ctor = x.constructor, sign3 = x.s == y.s ? 1 : -1, xd = x.d, yd = y.d;
+    var cmp, e, i, k, logBase, more, prod, prodL, q, qd, rem, remL, rem0, sd, t, xi, xL, yd0, yL, yz, Ctor = x.constructor, sign4 = x.s == y.s ? 1 : -1, xd = x.d, yd = y.d;
     if (!xd || !xd[0] || !yd || !yd[0]) {
       return new Ctor(
         // Return NaN if either NaN, or both Infinity or 0.
         !x.s || !y.s || (xd ? yd && xd[0] == yd[0] : !yd) ? NaN : (
           // Return ±0 if x is 0 or y is ±Infinity, or return ±Infinity as y is 0.
-          xd && xd[0] == 0 || !yd ? sign3 * 0 : sign3 / 0
+          xd && xd[0] == 0 || !yd ? sign4 * 0 : sign4 / 0
         )
       );
     }
@@ -25851,7 +25907,7 @@ var divide = /* @__PURE__ */ (function() {
     }
     yL = yd.length;
     xL = xd.length;
-    q = new Ctor(sign3);
+    q = new Ctor(sign4);
     qd = q.d = [];
     for (i = 0; yd[i] == (xd[i] || 0); i++) ;
     if (yd[i] > (xd[i] || 0)) e--;
@@ -26748,7 +26804,7 @@ function clone2(obj) {
   Decimal2.pow = pow;
   Decimal2.random = random;
   Decimal2.round = round;
-  Decimal2.sign = sign2;
+  Decimal2.sign = sign3;
   Decimal2.sin = sin;
   Decimal2.sinh = sinh;
   Decimal2.sqrt = sqrt;
@@ -26879,7 +26935,7 @@ function random(sd) {
 function round(x) {
   return finalise(x = new this(x), x.e + 1, this.rounding);
 }
-function sign2(x) {
+function sign3(x) {
   x = new this(x);
   return x.d ? x.d[0] ? x.s : 0 * x.s : x.s || NaN;
 }
@@ -27061,7 +27117,7 @@ function mapFact(row) {
 }
 
 // server/src/trading/engine.ts
-var import_node_crypto3 = require("node:crypto");
+var import_node_crypto4 = require("node:crypto");
 
 // server/src/trading/math.ts
 var gross = (f) => cash(f.quantity.mul(f.price).mul(f.fxRate));
@@ -27213,7 +27269,7 @@ async function placeOrder(deps, userId, i) {
     const avail = new D(acct.cash).sub(reservedCash(db, userId));
     const pos = position(db, userId, i.key);
     const base = {
-      id: (0, import_node_crypto3.randomUUID)(),
+      id: (0, import_node_crypto4.randomUUID)(),
       user_id: userId,
       client_order_id: i.clientOrderId,
       symbol: i.key,
@@ -27849,7 +27905,7 @@ function universeStatus(db) {
 }
 
 // server/src/universe/logos.ts
-var import_node_crypto4 = require("node:crypto");
+var import_node_crypto5 = require("node:crypto");
 
 // server/src/universe/client.ts
 var RateGate = class {
@@ -28402,7 +28458,7 @@ function saveLogo(d, l) {
     f.ok ? f.width : null,
     f.ok ? f.height : null,
     f.ok && ok ? f.bytes : null,
-    f.ok && ok ? (0, import_node_crypto4.createHash)("sha256").update(f.bytes).digest("hex") : null,
+    f.ok && ok ? (0, import_node_crypto5.createHash)("sha256").update(f.bytes).digest("hex") : null,
     l.attribution,
     l.status === "verified" ? now : null,
     ok ? now : null,
@@ -28554,7 +28610,7 @@ async function recheckLogos(d, limit) {
     const f = await fetchImage(d.massive.gate, d.fetch, url2, { Authorization: "Bearer " + d.massive.apiKey });
     const now = d.now();
     if (f.ok) {
-      const sha2 = (0, import_node_crypto4.createHash)("sha256").update(f.bytes).digest("hex");
+      const sha2 = (0, import_node_crypto5.createHash)("sha256").update(f.bytes).digest("hex");
       d.db.prepare("UPDATE asset_logos SET bytes = ?, sha256 = ?, mime = ?, width = ?, height = ?, last_valid_at = ?, checked_at = ? WHERE id = ?").run(f.bytes, sha2, f.mime, f.width, f.height, now, now, r.id);
       d.db.prepare("INSERT INTO asset_logo_checks (logo_id, at, http_status, mime, ok, detail) VALUES (?, ?, ?, ?, 1, ?)").run(r.id, now, f.status, f.mime, sha2 === r.sha256 ? "unver\xE4ndert" : "Datei aktualisiert");
     } else {
@@ -28863,7 +28919,7 @@ function createApp(deps) {
     if (byName && byName.id !== u.id) return "conflict";
     if (db.prepare("SELECT 1 FROM users WHERE id = ?").get(u.id)) return "ok";
     tx(db, () => {
-      db.prepare("INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub) VALUES (?, ?, ?, ?, ?, ?)").run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null);
+      db.prepare("INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email) VALUES (?, ?, ?, ?, ?, ?, ?)").run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null);
       openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
       initProfile(db, u.id, u.createdAt);
     });
@@ -28898,32 +28954,102 @@ function createApp(deps) {
     });
     return c.json({ token, user: { id, username: b.username, displayName: displayName2 } }, 201);
   });
+  const mailSecret = () => process.env.SESSION_SECRET || cfg.resend.apiKey;
+  const deliver = deps.mail ?? ((message) => sendResend(cfg.resend.apiKey, cfg.resend.from, message));
+  app2.post("/api/auth/email", async (c) => {
+    if (!cfg.resend.apiKey) return err(c, 503, "email_unconfigured", "Die Anmeldung per E-Mail ist noch nicht eingerichtet.");
+    const b = await body(c, creds.extend({ email: external_exports.string().trim().max(254), displayName: external_exports.string().trim().min(1).max(24).optional(), return: external_exports.string().max(300).optional() }));
+    const email3 = b.email.toLowerCase();
+    if (!EMAIL.test(email3)) return err(c, 400, "bad_email", "Die E-Mail-Adresse sieht nicht richtig aus.");
+    if (db.prepare("SELECT 1 FROM users WHERE username = ?").get(b.username)) return taken(c);
+    if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email3)) return err(c, 409, "email_taken", "Diese E-Mail hat schon ein Konto. Melde dich damit an.");
+    if (accounts) {
+      try {
+        if (await accounts.findByUsername(b.username)) return taken(c);
+        if (await accounts.findByEmail(email3)) return err(c, 409, "email_taken", "Diese E-Mail hat schon ein Konto. Melde dich damit an.");
+      } catch (e) {
+        return accountDown(c, e);
+      }
+    }
+    const hash2 = await hashPassword(b.password);
+    const displayName2 = b.displayName || b.username;
+    const pending = { email: email3, username: b.username, displayName: displayName2, passwordHash: hash2, exp: now() + 30 * 6e4 };
+    const token = signupToken(pending, mailSecret());
+    const here = new URL(c.req.url);
+    const ret = allowedReturn(b.return, [...cfg.corsOrigins, here.origin]);
+    const link = here.origin + "/api/auth/email/confirm?token=" + encodeURIComponent(token) + "&return=" + encodeURIComponent(ret);
+    try {
+      await deliver({
+        to: email3,
+        subject: "Best\xE4tige dein Divito-Konto",
+        text: `\xD6ffne diesen Link, um dein Divito-Konto anzulegen. Er gilt 30 Minuten.
+
+${link}
+
+Dein Benutzername ist ${b.username}.
+Wenn du das nicht warst, ignoriere diese Mail.
+
+Divito ist ein Lernspiel mit virtuellem Geld.`
+      });
+    } catch {
+      return err(c, 503, "email_failed", "Die Mail konnte gerade nicht verschickt werden. Versuch es gleich noch einmal.");
+    }
+    return c.json({ sent: true, message: "Wir haben dir eine Mail geschickt. \xD6ffne den Link darin, dann ist das Konto angelegt. Der Link gilt 30 Minuten." });
+  });
+  app2.get("/api/auth/email/confirm", async (c) => {
+    const here = new URL(c.req.url);
+    const ret = allowedReturn(c.req.query("return"), [...cfg.corsOrigins, here.origin]);
+    const fail = (message) => c.redirect(appReturn("auth_error=" + encodeURIComponent(message), ret), 302);
+    const pending = readSignup(c.req.query("token"), mailSecret(), now());
+    if (!pending) return fail("Der Link ist abgelaufen oder ung\xFCltig. Fordere eine neue Mail an.");
+    const takenLocal = db.prepare("SELECT 1 FROM users WHERE username = ? OR email = ?").get(pending.username, pending.email);
+    if (takenLocal) return fail("Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.");
+    const id = newUserId();
+    const t = now();
+    const created = { id, username: pending.username, displayName: pending.displayName, passwordHash: pending.passwordHash, createdAt: t, email: pending.email };
+    if (accounts) {
+      try {
+        if (await accounts.findByUsername(pending.username) || await accounts.findByEmail(pending.email)) return fail("Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.");
+        if (await accounts.insert(created) === "taken") return fail("Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.");
+      } catch {
+        return fail("Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
+      }
+    }
+    if (ensureShadow(created) === "conflict") {
+      if (accounts) await accounts.remove(id).catch(() => void 0);
+      return fail("Dieser Benutzername ist schon vergeben.");
+    }
+    const session = createSession(db, id, t, cfg.sessionDays);
+    return c.redirect(appReturn("auth=" + encodeURIComponent(session), ret), 302);
+  });
   app2.post("/api/auth/login", async (c) => {
-    const b = await body(c, external_exports.object({ username: external_exports.string().max(40), password: external_exports.string().max(200) }));
-    const k = b.username.toLowerCase() + "|" + (c.req.header("x-forwarded-for") ?? "");
+    const b = await body(c, external_exports.object({ username: external_exports.string().max(80), password: external_exports.string().max(200) }));
+    const ident = b.username.trim();
+    const email3 = EMAIL.test(ident.toLowerCase()) ? ident.toLowerCase() : "";
+    const k = ident.toLowerCase() + "|" + (c.req.header("x-forwarded-for") ?? "");
     if (throttle.blocked(k, now())) return err(c, 429, "throttled", "Zu viele Fehlversuche. Bitte warte 15 Minuten.");
-    let u = db.prepare("SELECT id, username, display_name, password_hash FROM users WHERE username = ?").get(b.username);
+    let u = email3 ? db.prepare("SELECT id, username, display_name, password_hash FROM users WHERE email = ?").get(email3) : db.prepare("SELECT id, username, display_name, password_hash FROM users WHERE username = ?").get(ident);
     if (accounts) {
       let remote;
       try {
-        remote = await accounts.findByUsername(b.username);
+        remote = email3 ? await accounts.findByEmail(email3) : await accounts.findByUsername(ident);
       } catch (e) {
         return accountDown(c, e);
       }
       if (remote) {
         if (!await verifyPassword(b.password, remote.passwordHash)) {
           throttle.fail(k, now());
-          return err(c, 401, "bad_credentials", "Benutzername oder Passwort stimmt nicht.");
+          return err(c, 401, "bad_credentials", "E-Mail, Benutzername oder Passwort stimmt nicht.");
         }
         if (ensureShadow(remote) === "conflict") return taken(c);
         u = { id: remote.id, username: remote.username, display_name: remote.displayName, password_hash: remote.passwordHash };
       } else if (!u || !await verifyPassword(b.password, u.password_hash)) {
         throttle.fail(k, now());
-        return err(c, 401, "bad_credentials", "Benutzername oder Passwort stimmt nicht.");
+        return err(c, 401, "bad_credentials", "E-Mail, Benutzername oder Passwort stimmt nicht.");
       }
     } else if (!u || !await verifyPassword(b.password, u.password_hash)) {
       throttle.fail(k, now());
-      return err(c, 401, "bad_credentials", "Benutzername oder Passwort stimmt nicht.");
+      return err(c, 401, "bad_credentials", "E-Mail, Benutzername oder Passwort stimmt nicht.");
     }
     if (!u) return err(c, 401, "bad_credentials", "Benutzername oder Passwort stimmt nicht.");
     throttle.clear(k);
@@ -29285,6 +29411,7 @@ function loadConfig() {
     sessionDays: num("SESSION_DAYS", 30),
     supabase: { url: str("SUPABASE_URL"), serviceRoleKey: str("SUPABASE_SERVICE_ROLE_KEY") },
     google: { clientId: str("GOOGLE_CLIENT_ID"), clientSecret: str("GOOGLE_CLIENT_SECRET") },
+    resend: { apiKey: str("RESEND_API_KEY"), from: str("RESEND_FROM", "Divito <onboarding@resend.dev>") },
     devTools: bool("ENABLE_DEV_TOOLS", env !== "production"),
     trading: {
       startingCash: str("STARTING_CASH_EUR", "10000.00"),

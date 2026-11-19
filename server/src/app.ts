@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { AccountError, type AccountDirectory, type RemoteUser } from './accounts/supabase';
 import { createSession, DevSessions, devPasswordOk, endSession, hashPassword, LoginThrottle, newUserId, sessionUser, USERNAME, verifyPassword } from './auth';
 import { allowedReturn, authorizationRedirect, displayFromGoogle, exchangeCode, googleConfigured, newVerifier, pendingCookie, readPending, usernameBase, verifyGoogleIdToken } from './auth/google';
+import { EMAIL, readSignup, sendResend, signupToken, type PendingSignup } from './auth/email';
 import type { Config } from './config';
 import { tx, type DB } from './db';
 import * as L from './learning/service';
@@ -23,7 +24,7 @@ import { logoFile, logoMapping, type LogoCategory } from './universe/logos';
 import type { UniverseRunner } from './universe/runner';
 import type { SearchResult } from './market/types';
 
-export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null; accounts?: AccountDirectory | null };
+export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null; accounts?: AccountDirectory | null; mail?: (mail: { to: string; subject: string; text: string }) => Promise<void> };
 type Env = { Variables: { userId: string; token: string } };
 
 const KEY = /^[A-Za-z0-9.\-]{1,24}:[A-Za-z0-9 .\-]{2,20}$/;
@@ -115,7 +116,7 @@ export function createApp(deps: AppDeps) {
     if (byName && byName.id !== u.id) return 'conflict';
     if (db.prepare('SELECT 1 FROM users WHERE id = ?').get(u.id)) return 'ok';
     tx(db, () => {
-      db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub) VALUES (?, ?, ?, ?, ?, ?)').run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null);
+      db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email) VALUES (?, ?, ?, ?, ?, ?, ?)').run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null);
       openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
       L.initProfile(db, u.id, u.createdAt);
     });
@@ -152,32 +153,99 @@ export function createApp(deps: AppDeps) {
     return c.json({ token, user: { id, username: b.username, displayName } }, 201);
   });
 
+  const mailSecret = () => process.env.SESSION_SECRET || cfg.resend.apiKey;
+  const deliver = deps.mail ?? ((message: { to: string; subject: string; text: string }) => sendResend(cfg.resend.apiKey, cfg.resend.from, message));
+  app.post('/api/auth/email', async (c) => {
+    if (!cfg.resend.apiKey) return err(c, 503, 'email_unconfigured', 'Die Anmeldung per E-Mail ist noch nicht eingerichtet.');
+    const b = await body(c, creds.extend({ email: z.string().trim().max(254), displayName: z.string().trim().min(1).max(24).optional(), return: z.string().max(300).optional() }));
+    const email = b.email.toLowerCase();
+    if (!EMAIL.test(email)) return err(c, 400, 'bad_email', 'Die E-Mail-Adresse sieht nicht richtig aus.');
+    if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(b.username)) return taken(c);
+    if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) return err(c, 409, 'email_taken', 'Diese E-Mail hat schon ein Konto. Melde dich damit an.');
+    if (accounts) {
+      try {
+        if (await accounts.findByUsername(b.username)) return taken(c);
+        if (await accounts.findByEmail(email)) return err(c, 409, 'email_taken', 'Diese E-Mail hat schon ein Konto. Melde dich damit an.');
+      } catch (e) {
+        return accountDown(c, e);
+      }
+    }
+    const hash = await hashPassword(b.password);
+    const displayName = b.displayName || b.username;
+    const pending: PendingSignup = { email, username: b.username, displayName, passwordHash: hash, exp: now() + 30 * 60_000 };
+    const token = signupToken(pending, mailSecret());
+    const here = new URL(c.req.url);
+    const ret = allowedReturn(b.return, [...cfg.corsOrigins, here.origin]);
+    const link = here.origin + '/api/auth/email/confirm?token=' + encodeURIComponent(token) + '&return=' + encodeURIComponent(ret);
+    try {
+      await deliver({
+        to: email,
+        subject: 'Bestätige dein Divito-Konto',
+        text: `Öffne diesen Link, um dein Divito-Konto anzulegen. Er gilt 30 Minuten.\n\n${link}\n\nDein Benutzername ist ${b.username}.\nWenn du das nicht warst, ignoriere diese Mail.\n\nDivito ist ein Lernspiel mit virtuellem Geld.`,
+      });
+    } catch {
+      return err(c, 503, 'email_failed', 'Die Mail konnte gerade nicht verschickt werden. Versuch es gleich noch einmal.');
+    }
+    return c.json({ sent: true, message: 'Wir haben dir eine Mail geschickt. Öffne den Link darin, dann ist das Konto angelegt. Der Link gilt 30 Minuten.' });
+  });
+
+  app.get('/api/auth/email/confirm', async (c) => {
+    const here = new URL(c.req.url);
+    const ret = allowedReturn(c.req.query('return'), [...cfg.corsOrigins, here.origin]);
+    const fail = (message: string) => c.redirect(appReturn('auth_error=' + encodeURIComponent(message), ret), 302);
+    const pending = readSignup(c.req.query('token'), mailSecret(), now());
+    if (!pending) return fail('Der Link ist abgelaufen oder ungültig. Fordere eine neue Mail an.');
+    const takenLocal = db.prepare('SELECT 1 FROM users WHERE username = ? OR email = ?').get(pending.username, pending.email);
+    if (takenLocal) return fail('Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.');
+    const id = newUserId();
+    const t = now();
+    const created: RemoteUser = { id, username: pending.username, displayName: pending.displayName, passwordHash: pending.passwordHash, createdAt: t, email: pending.email };
+    if (accounts) {
+      try {
+        if (await accounts.findByUsername(pending.username) || await accounts.findByEmail(pending.email)) return fail('Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.');
+        if (await accounts.insert(created) === 'taken') return fail('Dieser Benutzername oder diese E-Mail hat schon ein Konto. Melde dich an.');
+      } catch {
+        return fail('Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.');
+      }
+    }
+    if (ensureShadow(created) === 'conflict') {
+      if (accounts) await accounts.remove(id).catch(() => undefined);
+      return fail('Dieser Benutzername ist schon vergeben.');
+    }
+    const session = createSession(db, id, t, cfg.sessionDays);
+    return c.redirect(appReturn('auth=' + encodeURIComponent(session), ret), 302);
+  });
+
   app.post('/api/auth/login', async (c) => {
-    const b = await body(c, z.object({ username: z.string().max(40), password: z.string().max(200) }));
-    const k = b.username.toLowerCase() + '|' + (c.req.header('x-forwarded-for') ?? '');
+    const b = await body(c, z.object({ username: z.string().max(80), password: z.string().max(200) }));
+    const ident = b.username.trim();
+    const email = EMAIL.test(ident.toLowerCase()) ? ident.toLowerCase() : '';
+    const k = ident.toLowerCase() + '|' + (c.req.header('x-forwarded-for') ?? '');
     if (throttle.blocked(k, now())) return err(c, 429, 'throttled', 'Zu viele Fehlversuche. Bitte warte 15 Minuten.');
-    let u = db.prepare('SELECT id, username, display_name, password_hash FROM users WHERE username = ?').get(b.username) as { id: string; username: string; display_name: string; password_hash: string } | undefined;
+    let u = (email
+      ? db.prepare('SELECT id, username, display_name, password_hash FROM users WHERE email = ?').get(email)
+      : db.prepare('SELECT id, username, display_name, password_hash FROM users WHERE username = ?').get(ident)) as { id: string; username: string; display_name: string; password_hash: string } | undefined;
     if (accounts) {
       let remote: RemoteUser | null;
       try {
-        remote = await accounts.findByUsername(b.username);
+        remote = email ? await accounts.findByEmail(email) : await accounts.findByUsername(ident);
       } catch (e) {
         return accountDown(c, e);
       }
       if (remote) {
         if (!(await verifyPassword(b.password, remote.passwordHash))) {
           throttle.fail(k, now());
-          return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
+          return err(c, 401, 'bad_credentials', 'E-Mail, Benutzername oder Passwort stimmt nicht.');
         }
         if (ensureShadow(remote) === 'conflict') return taken(c);
         u = { id: remote.id, username: remote.username, display_name: remote.displayName, password_hash: remote.passwordHash };
       } else if (!u || !(await verifyPassword(b.password, u.password_hash))) {
         throttle.fail(k, now());
-        return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
+        return err(c, 401, 'bad_credentials', 'E-Mail, Benutzername oder Passwort stimmt nicht.');
       }
     } else if (!u || !(await verifyPassword(b.password, u.password_hash))) {
       throttle.fail(k, now());
-      return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
+      return err(c, 401, 'bad_credentials', 'E-Mail, Benutzername oder Passwort stimmt nicht.');
     }
     if (!u) return err(c, 401, 'bad_credentials', 'Benutzername oder Passwort stimmt nicht.');
     throttle.clear(k);

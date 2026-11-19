@@ -421,6 +421,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN google_sub TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;
   `,
+  // 6: Email account creation. The address is written when the confirmation link is opened.
+  `
+  ALTER TABLE users ADD COLUMN email TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE email IS NOT NULL;
+  `,
 ];
 
 export function openDb(path: string, options?: { readOnly?: boolean }): DB {

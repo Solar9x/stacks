@@ -10,6 +10,7 @@ import { api, API_URL, ApiError, type User } from '../lib/api';
 import { setToken } from '../lib/session';
 
 const USERNAME = /^[a-zA-Z0-9_.-]{3,20}$/;
+const EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/i;
 
 // Anmelden oder Konto anlegen. Bewusst ohne E-Mail, Telefonnummer oder echten Namen.
 function PressableGoogle({ onPress }: { onPress: () => void }) {
@@ -24,26 +25,34 @@ function PressableGoogle({ onPress }: { onPress: () => void }) {
 export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: User) => void; offline?: string | null; startError?: string | null }) {
   const [mode, setMode] = useState<'register' | 'login'>('register');
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [name, setName] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(startError ?? null);
+  const [sent, setSent] = useState<string | null>(null);
 
   const reg = mode === 'register';
   let problem: string | null = null;
-  if (username && !USERNAME.test(username)) problem = 'Benutzername: 3 bis 20 Zeichen, nur Buchstaben, Zahlen, Punkt, Strich oder Unterstrich.';
+  if (reg && email && !EMAIL.test(email.trim())) problem = 'Die E-Mail-Adresse sieht nicht richtig aus.';
+  else if (reg && username && !USERNAME.test(username)) problem = 'Benutzername: 3 bis 20 Zeichen, nur Buchstaben, Zahlen, Punkt, Strich oder Unterstrich.';
+  else if (!reg && username && !USERNAME.test(username) && !EMAIL.test(username.trim())) problem = 'Gib deinen Benutzernamen oder deine E-Mail ein.';
   else if (reg && password && password.length < 8) problem = 'Das Passwort braucht mindestens 8 Zeichen.';
   else if (reg && password2 && password !== password2) problem = 'Die Passwörter sind nicht gleich.';
-  const ready = USERNAME.test(username) && password.length >= (reg ? 8 : 1) && (!reg || password === password2) && !problem;
+  const identOk = reg ? USERNAME.test(username) : USERNAME.test(username) || EMAIL.test(username.trim());
+  const ready = identOk && (!reg || EMAIL.test(email.trim())) && password.length >= (reg ? 8 : 1) && (!reg || password === password2) && !problem;
 
   const submit = async () => {
     setBusy(true); setErr(null);
     try {
-      const body: any = { username, password };
-      if (reg && name.trim()) body.displayName = name.trim();
-      const r = await api<{ token: string; user: User }>('POST', reg ? '/api/auth/register' : '/api/auth/login', body);
+      if (reg) {
+        const r = await api<{ sent: true; message: string }>('POST', '/api/auth/email', { username, email: email.trim(), password, displayName: name.trim() || undefined, return: Platform.OS === 'web' ? location.origin : undefined });
+        setSent(r.message);
+        return;
+      }
+      const r = await api<{ token: string; user: User }>('POST', '/api/auth/login', { username, password });
       await setToken(r.token);
       onAuthed(r.user);
     } catch (e) {
@@ -77,10 +86,10 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
             <Text style={a.word}>Divito</Text>
           </View>
           <Text style={a.h}>{reg ? 'Leg dein Konto an' : 'Willkommen zurück'}</Text>
-          <Text style={a.sub}>{reg ? 'Damit dein Lernfortschritt und dein Übungsdepot sicher gespeichert sind, auch wenn du das Handy wechselst.' : 'Melde dich mit deinem Benutzernamen an.'}</Text>
+          <Text style={a.sub}>{reg ? 'Wir schicken dir eine Mail. Erst der Link darin legt das Konto an.' : 'Melde dich mit Benutzername oder E-Mail an.'}</Text>
 
           <View style={{ marginTop: 18 }}>
-            <Segmented items={[['register', 'Neu hier'], ['login', 'Anmelden']]} value={mode} onChange={(v) => { setMode(v); setErr(null); }} />
+            <Segmented items={[['register', 'Neu hier'], ['login', 'Anmelden']]} value={mode} onChange={(v) => { setMode(v); setErr(null); setSent(null); }} />
           </View>
           {Platform.OS === 'web' && (
             <PressableGoogle onPress={() => { location.assign(API_URL + '/api/auth/google?return=' + encodeURIComponent(location.origin)); }} />
@@ -88,23 +97,24 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
 
           {offline && <Notice tone="bad" icon="cloud-offline" title="Server nicht erreichbar">{offline}</Notice>}
 
-          {field(username, setUsername, 'z. B. blauerfuchs27', 'person', { label: 'BENUTZERNAME', hint: reg ? 'Nimm einen Spitznamen, nicht deinen echten Namen.' : undefined, type: 'username' })}
+          {reg && field(email, setEmail, 'du@example.com', 'mail', { label: 'E-MAIL', hint: 'Dorthin schicken wir den Link, der das Konto anlegt.', type: 'emailAddress' })}
+          {field(username, setUsername, reg ? 'z. B. blauerfuchs27' : 'Benutzername oder E-Mail', 'person', { label: reg ? 'BENUTZERNAME' : 'BENUTZERNAME ODER E-MAIL', hint: reg ? 'Nimm einen Spitznamen, nicht deinen echten Namen.' : undefined, type: 'username' })}
           {reg && field(name, setName, 'optional', 'happy', { label: 'WIE SOLLEN WIR DICH NENNEN?', hint: 'Wird nur dir in der App angezeigt.' })}
           {field(password, setPassword, reg ? 'mindestens 8 Zeichen' : 'Passwort', 'lock-closed', { label: 'PASSWORT', secure: true, type: reg ? 'newPassword' : 'password' })}
           {reg && field(password2, setPassword2, 'nochmal eingeben', 'lock-closed', { label: 'PASSWORT WIEDERHOLEN', secure: true, type: 'newPassword' })}
 
           {problem && <Notice tone="warn" icon="alert-circle">{problem}</Notice>}
+          {sent && <Notice tone="ok" icon="mail">{sent}</Notice>}
           {err && <Notice tone="bad" icon="alert-circle">{err}</Notice>}
-          <Btn t={reg ? 'Konto anlegen' : 'Anmelden'} busy={busy} off={!ready} go={submit} />
+          <Btn t={reg ? 'Mail schicken' : 'Anmelden'} busy={busy} off={!ready} go={submit} />
 
           <View style={a.priv}>
             <Ionicons name="shield-checkmark" size={20} color={C.green} />
             <Text style={a.privT}>
-              Beim Konto mit Benutzername fragen wir nicht nach E-Mail oder Telefonnummer. Mit Google bekommen wir nur die Kennung des Google-Kontos und den Vornamen, den Google nennt. Du kannst dein Konto in den Einstellungen jederzeit löschen.
+              Für ein neues Konto schicken wir eine Bestätigungsmail an die Adresse, die du angibst. Eine Telefonnummer fragen wir nicht. Mit Google bekommen wir nur die Kennung des Google-Kontos und den Vornamen, den Google nennt. Du kannst dein Konto in den Einstellungen jederzeit löschen.
             </Text>
           </View>
           <Text style={a.fine}>Divito ist ein Lernspiel.  Das Depot nutzt echte Börsenkurse, aber nur virtuelles Geld. Es gibt keine echten Käufe, Einzahlungen oder Auszahlungen.</Text>
-          {reg && <Text style={a.fine}>Passwort vergessen lässt sich ohne E-Mail nicht zurücksetzen. Schreib es dir an einem sicheren Ort auf oder frag deine Eltern.</Text>}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
