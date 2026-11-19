@@ -1,6 +1,14 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { createRuntime } from './src/runtime';
+import { ensureBrowseSeed } from './src/universe/seed';
 
 let app: ReturnType<typeof createRuntime>['app'] | null = null;
+
+function seedFile() {
+  const candidates = [join(process.cwd(), 'api', 'universe-seed.db'), join(process.cwd(), 'universe-seed.db')];
+  return candidates.find((path) => existsSync(path));
+}
 
 function getApp() {
   if (!app) {
@@ -8,12 +16,19 @@ function getApp() {
     process.env.UNIVERSE_SYNC_SCHEDULED = 'false';
     process.env.LOGO_BACKGROUND = 'false';
     if (!process.env.CORS_ORIGINS) process.env.CORS_ORIGINS = '*';
-    // The market cache is not part of the git deploy, and opening that file here hung the function.
-    // Accounts live in Supabase. This file only holds the schema and the per-instance depot shadow.
+    // Accounts live in Supabase. This file only holds the schema, the per-instance depot shadow,
+    // and a copy of the saved browse list. The full market cache is not opened here.
     process.env.DATABASE_PATH = '/tmp/divito.db';
     delete process.env.DATABASE_READONLY;
     process.stderr.write(`[divito] db tmp ${Date.now() - started}\n`);
-    app = createRuntime({ background: false }).app;
+    const runtime = createRuntime({ background: false });
+    try {
+      const loaded = ensureBrowseSeed(runtime.db, seedFile());
+      process.stderr.write(`[divito] universe seed ${loaded ? 'loaded' : 'skip'} ${Date.now() - started}\n`);
+    } catch (error) {
+      console.error('[divito] universe seed failed', error);
+    }
+    app = runtime.app;
     process.stderr.write(`[divito] app ready ${Date.now() - started}\n`);
   }
   return app;

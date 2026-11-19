@@ -23,6 +23,8 @@ __export(vercel_entry_exports, {
   default: () => vercel_entry_default
 });
 module.exports = __toCommonJS(vercel_entry_exports);
+var import_node_fs3 = require("node:fs");
+var import_node_path2 = require("node:path");
 
 // server/src/accounts/supabase.ts
 var AccountError = class extends Error {
@@ -27905,7 +27907,7 @@ var dec2 = (c) => {
 };
 var SELECT = `SELECT i.id, i.app_key, i.name, i.name_lc, i.massive_ticker, i.market, i.class, i.type, i.exchange, i.currency, i.base_currency, i.quote_currency, i.active,
   i.asset_id, a.name AS asset_name FROM market_instruments i JOIN market_assets a ON a.id = i.asset_id`;
-var RELEVANT = {
+var BROWSE_LISTS = {
   crypto: { column: "upper(i.base_currency)", symbols: ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "TRX", "AVAX", "LINK", "TON", "DOT", "SHIB", "LTC", "BCH", "UNI", "ATOM", "NEAR", "APT", "SUI", "ICP", "FIL", "ARB", "OP", "PEPE", "MATIC", "POL", "ETC", "XLM", "HBAR", "AAVE", "CRO"] },
   equity: { column: "i.massive_ticker", symbols: ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "GOOG", "META", "TSLA", "AVGO", "BRK.B", "BRK.A", "JPM", "V", "UNH", "XOM", "LLY", "MA", "JNJ", "WMT", "PG", "HD", "COST", "BAC", "NFLX", "AMD", "CRM", "ORCL", "KO", "PEP", "DIS", "CSCO", "ADBE", "INTC", "QCOM", "IBM", "GE", "CAT", "BA", "NKE", "MCD", "GS", "MS", "AXP", "CVX", "ABBV", "MRK", "TMO", "PFE", "SAP", "NVO", "COIN", "PLTR", "UBER", "SHOP"] },
   fund: { column: "i.massive_ticker", symbols: ["SPY", "VOO", "IVV", "QQQ", "VTI", "IWM", "DIA", "VUG", "VTV", "SCHD", "VWO", "EEM", "EFA", "GLD", "TLT", "BND", "AGG", "XLK", "XLF", "SMH", "ARKK"] },
@@ -27917,9 +27919,9 @@ var rankSql = (column, symbols) => {
   const arms = symbols.filter((s) => SYMBOL.test(s)).map((s, i) => `WHEN ${column} = '${s}' THEN ${i}`);
   return arms.length ? `CASE ${arms.join(" ")} ELSE ${symbols.length} END` : "0";
 };
-var relevanceSql = (cls) => rankSql(RELEVANT[cls ?? ""]?.column ?? "i.massive_ticker", RELEVANT[cls ?? ""]?.symbols ?? []);
+var relevanceSql = (cls) => rankSql(BROWSE_LISTS[cls ?? ""]?.column ?? "i.massive_ticker", BROWSE_LISTS[cls ?? ""]?.symbols ?? []);
 var QUOTE_RANK = "CASE WHEN i.quote_currency = 'USD' OR i.quote_currency IS NULL THEN 0 WHEN i.quote_currency = 'USDT' THEN 1 WHEN i.quote_currency = 'EUR' THEN 2 ELSE 3 END";
-var KNOWN_CRYPTO = RELEVANT.crypto.symbols.filter((s) => SYMBOL.test(s)).map((s) => `'${s}'`).join(",");
+var KNOWN_CRYPTO = BROWSE_LISTS.crypto.symbols.filter((s) => SYMBOL.test(s)).map((s) => `'${s}'`).join(",");
 var HIDDEN = `i.class != 'otc' AND (i.class != 'crypto' OR upper(coalesce(i.base_currency, '')) IN (${KNOWN_CRYPTO}))`;
 function browseUniverse(db, query) {
   const limit = Math.min(Math.max(query.limit ?? 40, 1), 100);
@@ -30617,8 +30619,45 @@ function createRuntime(options) {
   };
 }
 
+// server/src/universe/seed.ts
+var import_node_fs2 = require("node:fs");
+var TABLES = ["market_assets", "market_instruments", "asset_logos", "market_sync_runs"];
+function columns(db, schema, table) {
+  const rows = db.prepare(`PRAGMA ${schema}.table_info(${table})`).all();
+  return rows.map((r) => r.name);
+}
+function ensureBrowseSeed(db, seedPath) {
+  if (!seedPath || !(0, import_node_fs2.existsSync)(seedPath)) return false;
+  const have = db.prepare("SELECT 1 AS ok FROM market_instruments WHERE class = 'crypto' AND active = 1 LIMIT 1").get();
+  if (have) return false;
+  const esc2 = seedPath.replaceAll("\\", "/").replaceAll("'", "''");
+  db.exec(`ATTACH DATABASE '${esc2}' AS seed`);
+  try {
+    tx(db, () => {
+      for (const table of TABLES) {
+        const dest = columns(db, "main", table);
+        const src = new Set(columns(db, "seed", table));
+        const shared = dest.filter((name) => src.has(name));
+        if (shared.length === 0) throw new Error("seed " + table);
+        const list = shared.map((name) => `"${name}"`).join(", ");
+        db.exec(`INSERT INTO ${table} (${list}) SELECT ${list} FROM seed.${table}`);
+      }
+    });
+    return true;
+  } finally {
+    try {
+      db.exec("DETACH DATABASE seed");
+    } catch {
+    }
+  }
+}
+
 // server/vercel-entry.ts
 var app = null;
+function seedFile() {
+  const candidates = [(0, import_node_path2.join)(process.cwd(), "api", "universe-seed.db"), (0, import_node_path2.join)(process.cwd(), "universe-seed.db")];
+  return candidates.find((path) => (0, import_node_fs3.existsSync)(path));
+}
 function getApp() {
   if (!app) {
     const started = Date.now();
@@ -30629,7 +30668,15 @@ function getApp() {
     delete process.env.DATABASE_READONLY;
     process.stderr.write(`[divito] db tmp ${Date.now() - started}
 `);
-    app = createRuntime({ background: false }).app;
+    const runtime = createRuntime({ background: false });
+    try {
+      const loaded = ensureBrowseSeed(runtime.db, seedFile());
+      process.stderr.write(`[divito] universe seed ${loaded ? "loaded" : "skip"} ${Date.now() - started}
+`);
+    } catch (error62) {
+      console.error("[divito] universe seed failed", error62);
+    }
+    app = runtime.app;
     process.stderr.write(`[divito] app ready ${Date.now() - started}
 `);
   }

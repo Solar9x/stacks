@@ -33,7 +33,7 @@ const SELECT = `SELECT i.id, i.app_key, i.name, i.name_lc, i.massive_ticker, i.m
   i.asset_id, a.name AS asset_name FROM market_instruments i JOIN market_assets a ON a.id = i.asset_id`;
 
 // First screen of each market tab. For crypto this list is the whole tab: lesser-known coins stay in the database and out of browse, search and counts. Dogecoin stays out.
-const RELEVANT: Record<string, { column: string; symbols: readonly string[] }> = {
+export const BROWSE_LISTS: Record<string, { column: string; symbols: readonly string[] }> = {
   crypto: { column: 'upper(i.base_currency)', symbols: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'TRX', 'AVAX', 'LINK', 'TON', 'DOT', 'SHIB', 'LTC', 'BCH', 'UNI', 'ATOM', 'NEAR', 'APT', 'SUI', 'ICP', 'FIL', 'ARB', 'OP', 'PEPE', 'MATIC', 'POL', 'ETC', 'XLM', 'HBAR', 'AAVE', 'CRO'] },
   equity: { column: 'i.massive_ticker', symbols: ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'GOOG', 'META', 'TSLA', 'AVGO', 'BRK.B', 'BRK.A', 'JPM', 'V', 'UNH', 'XOM', 'LLY', 'MA', 'JNJ', 'WMT', 'PG', 'HD', 'COST', 'BAC', 'NFLX', 'AMD', 'CRM', 'ORCL', 'KO', 'PEP', 'DIS', 'CSCO', 'ADBE', 'INTC', 'QCOM', 'IBM', 'GE', 'CAT', 'BA', 'NKE', 'MCD', 'GS', 'MS', 'AXP', 'CVX', 'ABBV', 'MRK', 'TMO', 'PFE', 'SAP', 'NVO', 'COIN', 'PLTR', 'UBER', 'SHOP'] },
   fund: { column: 'i.massive_ticker', symbols: ['SPY', 'VOO', 'IVV', 'QQQ', 'VTI', 'IWM', 'DIA', 'VUG', 'VTV', 'SCHD', 'VWO', 'EEM', 'EFA', 'GLD', 'TLT', 'BND', 'AGG', 'XLK', 'XLF', 'SMH', 'ARKK'] },
@@ -46,9 +46,9 @@ const rankSql = (column: string, symbols: readonly string[]) => {
   const arms = symbols.filter((s) => SYMBOL.test(s)).map((s, i) => `WHEN ${column} = '${s}' THEN ${i}`);
   return arms.length ? `CASE ${arms.join(' ')} ELSE ${symbols.length} END` : '0';
 };
-const relevanceSql = (cls?: string) => rankSql(RELEVANT[cls ?? '']?.column ?? 'i.massive_ticker', RELEVANT[cls ?? '']?.symbols ?? []);
+const relevanceSql = (cls?: string) => rankSql(BROWSE_LISTS[cls ?? '']?.column ?? 'i.massive_ticker', BROWSE_LISTS[cls ?? '']?.symbols ?? []);
 const QUOTE_RANK = "CASE WHEN i.quote_currency = 'USD' OR i.quote_currency IS NULL THEN 0 WHEN i.quote_currency = 'USDT' THEN 1 WHEN i.quote_currency = 'EUR' THEN 2 ELSE 3 END";
-const KNOWN_CRYPTO = RELEVANT.crypto.symbols.filter((s) => SYMBOL.test(s)).map((s) => `'${s}'`).join(',');
+const KNOWN_CRYPTO = BROWSE_LISTS.crypto.symbols.filter((s) => SYMBOL.test(s)).map((s) => `'${s}'`).join(',');
 const HIDDEN = `i.class != 'otc' AND (i.class != 'crypto' OR upper(coalesce(i.base_currency, '')) IN (${KNOWN_CRYPTO}))`;
 
 export type BrowseQuery = { cls?: string; market?: string; q?: string; cursor?: string; limit?: number; inactive?: boolean };

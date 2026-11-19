@@ -7,10 +7,11 @@
     { "source": "/api/:path*", "destination": "/api?__path=:path*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
-  "functions": {
+    "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "memory": 1024
+      "memory": 1024,
+      "includeFiles": "api/universe-seed.db"
     }
   }
 }
