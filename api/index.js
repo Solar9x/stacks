@@ -20,7 +20,7 @@ var __toCommonJS = (mod2) => __copyProps(__defProp({}, "__esModule", { value: tr
 // server/vercel-entry.ts
 var vercel_entry_exports = {};
 __export(vercel_entry_exports, {
-  default: () => handler
+  default: () => vercel_entry_default
 });
 module.exports = __toCommonJS(vercel_entry_exports);
 
@@ -1129,13 +1129,13 @@ var compose = (middleware, onError, onNotFound) => {
       index = i;
       let res;
       let isError = false;
-      let handler2;
+      let handler;
       if (middleware[i]) {
-        handler2 = middleware[i][0][0];
+        handler = middleware[i][0][0];
         context.req.routeIndex = i;
-      } else handler2 = i === middleware.length && next || void 0;
-      if (handler2) try {
-        res = await handler2(context, () => dispatch(i + 1));
+      } else handler = i === middleware.length && next || void 0;
+      if (handler) try {
+        res = await handler(context, () => dispatch(i + 1));
       } catch (err2) {
         if (err2 instanceof Error && onError) {
           context.error = err2;
@@ -1232,8 +1232,8 @@ var Hono = class Hono2 {
         const methodName = method.toUpperCase();
         if (typeof args1 === "string") this.#path = args1;
         else this.#addRoute(methodName, this.#path, args1);
-        args.forEach((handler2) => {
-          this.#addRoute(methodName, this.#path, handler2);
+        args.forEach((handler) => {
+          this.#addRoute(methodName, this.#path, handler);
         });
         return this;
       };
@@ -1243,7 +1243,7 @@ var Hono = class Hono2 {
         this.#path = p;
         for (const m of [method].flat()) {
           const methodName = m.toUpperCase();
-          for (const handler2 of handlers) this.#addRoute(methodName, this.#path, handler2);
+          for (const handler of handlers) this.#addRoute(methodName, this.#path, handler);
         }
       }
       return this;
@@ -1254,8 +1254,8 @@ var Hono = class Hono2 {
         this.#path = "*";
         handlers.unshift(arg1);
       }
-      handlers.forEach((handler2) => {
-        this.#addRoute("ALL", this.#path, handler2);
+      handlers.forEach((handler) => {
+        this.#addRoute("ALL", this.#path, handler);
       });
       return this;
     };
@@ -1296,13 +1296,13 @@ var Hono = class Hono2 {
   route(path, app2) {
     const subApp = this.basePath(path);
     app2.routes.map((r) => {
-      let handler2;
-      if (app2.errorHandler === errorHandler) handler2 = r.handler;
+      let handler;
+      if (app2.errorHandler === errorHandler) handler = r.handler;
       else {
-        handler2 = async (c, next) => (await compose([], app2.errorHandler)(c, () => r.handler(c, next))).res;
-        handler2[COMPOSED_HANDLER] = r.handler;
+        handler = async (c, next) => (await compose([], app2.errorHandler)(c, () => r.handler(c, next))).res;
+        handler[COMPOSED_HANDLER] = r.handler;
       }
-      subApp.#addRoute(r.method, r.path, handler2, r.basePath);
+      subApp.#addRoute(r.method, r.path, handler, r.basePath);
     });
     return this;
   }
@@ -1340,8 +1340,8 @@ var Hono = class Hono2 {
   * })
   * ```
   */
-  onError = (handler2) => {
-    this.errorHandler = handler2;
+  onError = (handler) => {
+    this.errorHandler = handler;
     return this;
   };
   /**
@@ -1359,8 +1359,8 @@ var Hono = class Hono2 {
   * })
   * ```
   */
-  notFound = (handler2) => {
-    this.#notFoundHandler = handler2;
+  notFound = (handler) => {
+    this.#notFoundHandler = handler;
     return this;
   };
   /**
@@ -1421,23 +1421,23 @@ var Hono = class Hono2 {
     };
     const mergedPath = mergePath(this._basePath, path);
     const defaultReplaceRequest = (c) => createMountedRequest(c, mergedPath.replace(/\/$/, ""), mergePath(mergedPath, "*"));
-    const handler2 = async (c, next) => {
+    const handler = async (c, next) => {
       const res = await applicationHandler(replaceRequest ? replaceRequest(c.req.raw) : defaultReplaceRequest(c), ...getOptions(c));
       if (res) return res;
       await next();
     };
-    this.#addRoute("ALL", mergePath(path, "*"), handler2);
+    this.#addRoute("ALL", mergePath(path, "*"), handler);
     return this;
   }
-  #addRoute(method, path, handler2, baseRoutePath) {
+  #addRoute(method, path, handler, baseRoutePath) {
     path = mergePath(this._basePath, path);
     const r = {
       basePath: baseRoutePath !== void 0 ? mergePath(this._basePath, baseRoutePath) : this._basePath,
       path,
       method,
-      handler: handler2
+      handler
     };
-    this.router.add(method, path, [handler2, r]);
+    this.router.add(method, path, [handler, r]);
     this.routes.push(r);
   }
   #handleError(err2, c) {
@@ -1736,7 +1736,7 @@ var RegExpRouter = class {
       throw e === PATH_ERROR ? new UnsupportedPathError(path) : e;
     }
   }
-  add(method, path, handler2) {
+  add(method, path, handler) {
     const handlers = this.#handlers;
     if (!handlers) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
     const tries = this.#tries;
@@ -1750,7 +1750,7 @@ var RegExpRouter = class {
     const paths = checkOptionalParameter(path) || [path];
     for (const path2 of paths) for (const m of methods) {
       if (!tries[m].paths[path2]) this.#insertPath(m, path2);
-      handlers[m].push([handler2, path2]);
+      handlers[m].push([handler, path2]);
     }
   }
   match = match;
@@ -1801,12 +1801,12 @@ var SmartRouter = class {
   constructor(init) {
     this.#routers = init.routers;
   }
-  add(method, path, handler2) {
+  add(method, path, handler) {
     if (!this.#routes) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
     this.#routes.push([
       method,
       path,
-      handler2
+      handler
     ]);
   }
   match(method, path) {
@@ -1849,7 +1849,7 @@ var Node3 = class Node4 {
   #patterns = [];
   #pattern;
   #params = emptyParams;
-  insert(method, path, handler2) {
+  insert(method, path, handler) {
     let curNode = this;
     const parts = splitRoutingPath(path);
     const possibleKeys = /* @__PURE__ */ new Set();
@@ -1868,7 +1868,7 @@ var Node3 = class Node4 {
       if (isParam) possibleKeys.add(pattern[1]);
     }
     curNode.#methods.push({ [method]: {
-      handler: handler2,
+      handler,
       possibleKeys: [...possibleKeys],
       score: ++order
     } });
@@ -1966,7 +1966,7 @@ var Node3 = class Node4 {
     if (handlerSets[1]) handlerSets.sort((a, b) => {
       return a.score - b.score;
     });
-    return [handlerSets.map(({ handler: handler2, params }) => [handler2, params])];
+    return [handlerSets.map(({ handler, params }) => [handler, params])];
   }
 };
 
@@ -1974,8 +1974,8 @@ var Node3 = class Node4 {
 var TrieRouter = class {
   name = "TrieRouter";
   #node = new Node3();
-  add(method, path, handler2) {
-    for (const result of checkOptionalParameter(path) || [path]) this.#node.insert(method, result, handler2);
+  add(method, path, handler) {
+    for (const result of checkOptionalParameter(path) || [path]) this.#node.insert(method, result, handler);
   }
   match(method, path) {
     return this.#node.search(method, path);
@@ -30533,9 +30533,26 @@ function getApp() {
   }
   return app;
 }
-function handler(request) {
-  return getApp().fetch(request);
+function withOriginalPath(request) {
+  const url2 = new URL(request.url);
+  const marker = url2.searchParams.get("__path");
+  if (!marker) return request;
+  url2.searchParams.delete("__path");
+  if (url2.pathname === "/api" || url2.pathname === "/api/") {
+    url2.pathname = "/api/" + marker.replace(/^\/+/, "");
+  }
+  return new Request(url2, request);
 }
+var vercel_entry_default = {
+  async fetch(request) {
+    try {
+      return await getApp().fetch(withOriginalPath(request));
+    } catch (error62) {
+      console.error(error62);
+      return Response.json({ error: { code: "internal", message: "Interner Fehler. Bitte sp\xE4ter nochmal versuchen." } }, { status: 500 });
+    }
+  }
+};
 /*! Bundled license information:
 
 decimal.js/decimal.mjs:

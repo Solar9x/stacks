@@ -11,7 +11,7 @@ import { Btn } from '../components/ui';
 import { api, API_URL, getConfig, setUnauthorizedHandler, type ServerConfig } from '../lib/api';
 import { C, prefs, themeBus } from '../lib/feedback';
 import { getToken, setToken } from '../lib/session';
-import { signOutGoogle } from '../lib/supabase';
+import { completeGoogleReturn, signOutGoogle } from '../lib/supabase';
 import { useProfile } from '../lib/store';
 
 // Im Browser bleibt die App im Handy-Format (höchstens 480 Pixel breit) und steht in der Mitte
@@ -63,6 +63,8 @@ useEffect(() => {
       if (error) setGoogleErr(error);
       if (token || error) history.replaceState(null, '', location.pathname + location.search);
     }
+    const google = await completeGoogleReturn();
+    if (!stop && google && google !== 'ok') setGoogleErr(google);
     const t = await getToken();
     if (!stop) setAuthed(!!t);
   })();
