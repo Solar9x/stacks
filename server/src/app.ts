@@ -191,11 +191,11 @@ export function createApp(deps: AppDeps) {
     return url.toString();
   };
   app.get('/api/auth/google', (c) => {
-    const ret = allowedReturn(c.req.query('return'), cfg.corsOrigins);
+    const here = new URL(c.req.url);
+    const ret = allowedReturn(c.req.query('return'), [...cfg.corsOrigins, here.origin]);
     if (!googleConfigured(cfg.google.clientId, cfg.google.clientSecret)) {
       return c.redirect(appReturn('auth_error=' + encodeURIComponent('Die Anmeldung mit Google ist noch nicht eingerichtet.'), ret), 302);
     }
-    const here = new URL(c.req.url);
     const verifier = newVerifier();
     const state = newVerifier();
     const secure = here.protocol === 'https:';
@@ -203,15 +203,15 @@ export function createApp(deps: AppDeps) {
     return c.redirect(authorizationRedirect({ clientId: cfg.google.clientId, redirectUri: here.origin + '/api/auth/google/callback', state, verifier }), 302);
   });
   app.get('/api/auth/google/callback', async (c) => {
+    const here = new URL(c.req.url);
     const pending = readPending(c.req.header('cookie'), cfg.google.clientSecret, now());
-    const ret = pending?.ret ?? allowedReturn(undefined, cfg.corsOrigins);
+    const ret = pending?.ret ?? allowedReturn(undefined, [...cfg.corsOrigins, here.origin]);
     const fail = (message: string) => c.redirect(appReturn('auth_error=' + encodeURIComponent(message), ret), 302);
     c.header('Set-Cookie', 'divito_google=; HttpOnly; Path=/api/auth/google; Max-Age=0; SameSite=Lax');
     if (!pending || pending.state !== c.req.query('state') || !c.req.query('code')) return fail('Die Anmeldung mit Google wurde abgebrochen.');
     if (!googleConfigured(cfg.google.clientId, cfg.google.clientSecret)) return fail('Die Anmeldung mit Google ist noch nicht eingerichtet.');
     let identity: { sub: string; email: string; givenName?: string };
     try {
-      const here = new URL(c.req.url);
       const idToken = await exchangeCode({ code: c.req.query('code')!, clientId: cfg.google.clientId, clientSecret: cfg.google.clientSecret, redirectUri: here.origin + '/api/auth/google/callback', verifier: pending.v });
       identity = await verifyGoogleIdToken(idToken, cfg.google.clientId);
     } catch {
@@ -259,6 +259,14 @@ export function createApp(deps: AppDeps) {
     const token = h.startsWith('Bearer ') ? h.slice(7) : '';
     const userId = token ? sessionUser(db, token, now()) : null;
     if (!userId) return err(c, 401, 'unauthorized', 'Bitte melde dich an.');
+    if (accounts && !db.prepare('SELECT 1 FROM users WHERE id = ?').get(userId)) {
+      try {
+        const remote = await accounts.findById(userId);
+        if (remote) ensureShadow(remote);
+      } catch (e) {
+        return accountDown(c, e);
+      }
+    }
     c.set('userId', userId);
     c.set('token', token);
     await next();

@@ -46,5 +46,5 @@ app-example
 .env
 .vercel
 server/data/
-api/[[...path]].js
+api/index.js
 server/node_modules/
