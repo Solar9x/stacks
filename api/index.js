@@ -30114,6 +30114,13 @@ function isWeekend(ymd2) {
   const dow = (/* @__PURE__ */ new Date(ymd2 + "T12:00:00Z")).getUTCDay();
   return dow === 0 || dow === 6;
 }
+function usSessionOpen(now) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: ET, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(now));
+  const get = (type) => parts.find((p) => p.type === type)?.value ?? "";
+  if (get("weekday") === "Sat" || get("weekday") === "Sun") return false;
+  const minutes = Number(get("hour")) * 60 + Number(get("minute"));
+  return minutes >= 9 * 60 + 30 && minutes < 16 * 60;
+}
 var RANGES = {
   "1D": { mult: 5, span: "minute", back: 3, limit: 8e3, interval: "5min" },
   "1W": { mult: 30, span: "minute", back: 10, limit: 2e4, interval: "30min" },
@@ -30137,6 +30144,7 @@ var MassiveProvider = class {
   id = "massive";
   days = /* @__PURE__ */ new Map();
   dayFlight = /* @__PURE__ */ new Map();
+  bookFlight = /* @__PURE__ */ new Map();
   fx = /* @__PURE__ */ new Map();
   cost(kind, n = 1) {
     if (kind === "quote") return n <= 1 ? 1 : 2;
@@ -30209,12 +30217,32 @@ var MassiveProvider = class {
     return bars;
   }
   async recentDays(book) {
+    const flight = this.bookFlight.get(book);
+    if (flight) return flight;
+    const job = this.loadRecent(book).finally(() => this.bookFlight.delete(book));
+    this.bookFlight.set(book, job);
+    return job;
+  }
+  cachedDays(book) {
+    const now = this.now();
+    return [...this.days.entries()].filter(([id, hit]) => id.startsWith(book + ":") && now < hit.exp && hit.bars.size > 0).sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 2).map(([, hit]) => hit.bars);
+  }
+  async loadRecent(book) {
     const out = [];
     let date5 = etDate(this.now());
+    if (book !== "crypto" && usSessionOpen(this.now())) date5 = shiftDate(date5, -1);
     for (let i = 0; i < 10 && out.length < 2; i++) {
       if (book === "crypto" || !isWeekend(date5)) {
-        const bars = await this.grouped(book, date5);
-        if (bars.size) out.push(bars);
+        try {
+          const bars = await this.grouped(book, date5);
+          if (bars.size) out.push(bars);
+        } catch (e) {
+          if (e instanceof MarketDataError && e.code === "rate_limited") {
+            const cached2 = this.cachedDays(book);
+            if (cached2.length) return cached2;
+          }
+          throw e;
+        }
       }
       date5 = shiftDate(date5, -1);
     }
@@ -30266,7 +30294,11 @@ var MassiveProvider = class {
         const bar = latest?.get(s.ticker) ?? older?.get(s.ticker);
         const prior = latest?.has(s.ticker) ? older?.get(s.ticker) : void 0;
         if (!bar) out[s.key] = new MarketDataError("not_found", "Keine Daten f\xFCr " + s.ticker);
-        else out[s.key] = quoteFromBars(s.key, s.ticker, bar, prior, curated(s.key)?.name ?? s.ticker);
+        else {
+          const quote2 = quoteFromBars(s.key, s.ticker, bar, prior, curated(s.key)?.name ?? s.ticker);
+          if (book === "stocks" || book === "indices") quote2.isMarketOpen = usSessionOpen(this.now());
+          out[s.key] = quote2;
+        }
       }
     }
     for (const f of singles) {

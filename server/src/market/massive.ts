@@ -116,6 +116,15 @@ function isWeekend(ymd: string) {
   return dow === 0 || dow === 6;
 }
 
+// Regular US hours only. Holidays are not listed here; the provider's market status covers those when it answers.
+function usSessionOpen(now: number) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: ET, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  if (get('weekday') === 'Sat' || get('weekday') === 'Sun') return false;
+  const minutes = Number(get('hour')) * 60 + Number(get('minute'));
+  return minutes >= 9 * 60 + 30 && minutes < 16 * 60;
+}
+
 const RANGES: Record<HistoryRange, { mult: number; span: 'minute' | 'day' | 'week'; back: number; limit: number; interval: string }> = {
   '1D': { mult: 5, span: 'minute', back: 3, limit: 8000, interval: '5min' },
   '1W': { mult: 30, span: 'minute', back: 10, limit: 20000, interval: '30min' },
@@ -137,6 +146,7 @@ export class MassiveProvider implements QuoteProvider {
   readonly id = 'massive';
   private days = new Map<string, { exp: number; bars: Map<string, Bar> }>();
   private dayFlight = new Map<string, Promise<Map<string, Bar>>>();
+  private bookFlight = new Map<Book, Promise<Map<string, Bar>[]>>();
   private fx = new Map<string, { exp: number; quote: Quote }>();
 
   constructor(private apiKey: string, private fetchImpl: typeof fetch = fetch, private now: () => number = Date.now) {}
@@ -220,13 +230,40 @@ export class MassiveProvider implements QuoteProvider {
   }
 
   private async recentDays(book: Book) {
+    const flight = this.bookFlight.get(book);
+    if (flight) return flight;
+    const job = this.loadRecent(book).finally(() => this.bookFlight.delete(book));
+    this.bookFlight.set(book, job);
+    return job;
+  }
+
+  private cachedDays(book: Book) {
+    const now = this.now();
+    return [...this.days.entries()]
+      .filter(([id, hit]) => id.startsWith(book + ':') && now < hit.exp && hit.bars.size > 0)
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .slice(0, 2)
+      .map(([, hit]) => hit.bars);
+  }
+
+  private async loadRecent(book: Book) {
     const out: Map<string, Bar>[] = [];
     let date = etDate(this.now());
+    // This plan rejects the US session that is still open. Start at the last completed day instead of spending that request.
+    if (book !== 'crypto' && usSessionOpen(this.now())) date = shiftDate(date, -1);
     // Crypto trades through the weekend. The other books do not, so those days are not requested.
     for (let i = 0; i < 10 && out.length < 2; i++) {
       if (book === 'crypto' || !isWeekend(date)) {
-        const bars = await this.grouped(book, date);
-        if (bars.size) out.push(bars);
+        try {
+          const bars = await this.grouped(book, date);
+          if (bars.size) out.push(bars);
+        } catch (e) {
+          if (e instanceof MarketDataError && e.code === 'rate_limited') {
+            const cached = this.cachedDays(book);
+            if (cached.length) return cached;
+          }
+          throw e;
+        }
       }
       date = shiftDate(date, -1);
     }
@@ -281,7 +318,11 @@ export class MassiveProvider implements QuoteProvider {
         const bar = latest?.get(s.ticker) ?? older?.get(s.ticker);
         const prior = latest?.has(s.ticker) ? older?.get(s.ticker) : undefined;
         if (!bar) out[s.key] = new MarketDataError('not_found', 'Keine Daten für ' + s.ticker);
-        else out[s.key] = quoteFromBars(s.key, s.ticker, bar, prior, curated(s.key)?.name ?? s.ticker);
+        else {
+          const quote = quoteFromBars(s.key, s.ticker, bar, prior, curated(s.key)?.name ?? s.ticker);
+          if (book === 'stocks' || book === 'indices') quote.isMarketOpen = usSessionOpen(this.now());
+          out[s.key] = quote;
+        }
       }
     }
     for (const f of singles) {
