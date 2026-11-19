@@ -1,13 +1,18 @@
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRuntime } from './src/runtime';
 import { ensureBrowseSeed } from './src/universe/seed';
+import seedBytes from '../api/universe-seed.db';
 
 let app: ReturnType<typeof createRuntime>['app'] | null = null;
 
 function seedFile() {
-  const candidates = [join(process.cwd(), 'api', 'universe-seed.db'), join(process.cwd(), 'universe-seed.db'), '/var/task/api/universe-seed.db'];
-  return candidates.find((path) => existsSync(path));
+  const external = [join(process.cwd(), 'api', 'universe-seed.db'), join(process.cwd(), 'universe-seed.db'), '/var/task/api/universe-seed.db'].find((path) => existsSync(path));
+  if (external) return external;
+  const baked = join(tmpdir(), 'divito-universe-seed.db');
+  if (!existsSync(baked)) writeFileSync(baked, Buffer.from(seedBytes));
+  return baked;
 }
 
 function getApp() {
@@ -24,7 +29,7 @@ function getApp() {
     const runtime = createRuntime({ background: false });
     try {
       const loaded = ensureBrowseSeed(runtime.db, seedFile());
-      process.stderr.write(`[divito] universe seed ${loaded ? 'loaded' : 'skip'} ${Date.now() - started}\n`);
+      console.log(`[divito] universe seed ${loaded ? 'loaded' : 'skip'} ${Date.now() - started}`);
     } catch (error) {
       console.error('[divito] universe seed failed', error);
     }
