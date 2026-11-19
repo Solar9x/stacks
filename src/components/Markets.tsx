@@ -186,7 +186,7 @@ export function Markets({ cfg, open, watchFirst }: { cfg: ServerConfig; open: (k
             ))}
           </ScrollView>
           {group !== 'popular' && synced === false && !(list && list.length > 0) && <Notice icon="sync">Der Abgleich mit Massive läuft seitenweise. Die Liste wird voller, sobald weitere Seiten gespeichert sind.</Notice>}
-          {(group === 'popular' || group === 'equity') && <Notice icon="time">Während die US-Börse offen ist, steht hier der letzte Tagesschluss. Der laufende Handel ist in diesem Tarif nicht enthalten.</Notice>}
+          {group === 'equity' && <Notice icon="pulse">Der Kurs einer US-Aktie ist der letzte Handel von Finnhub.</Notice>}
           {group === 'fund' && <Notice icon="layers">Fonds und ETFs stehen mit dem Namen der Anteilsklasse. Ein Logo erscheint erst, wenn es zum Produkt geprüft wurde.</Notice>}
           {group === 'fx' && <Notice icon="swap-horizontal">Der Kurs ist der letzte Tagesschluss. Ein Logo gibt es nur, wenn Massive eines für genau dieses Paar liefert. Gehandelt wird hier nicht.</Notice>}
           {group === 'crypto' && <Notice icon="pulse">Der Kurs ist der letzte Tagesschluss von Massive. Das Logo kommt aus der geprüften Sammlung.</Notice>}

@@ -1,17 +1,51 @@
 import { D } from '../money';
-import { MarketDataError, splitKey } from './types';
-import type { CompanyProfile, FundamentalsProvider, InstrumentKey, NewsItem } from './types';
+import { curated, curatedType } from './universe';
+import { MarketDataError, isFx, splitKey } from './types';
+import type { Candle, CompanyProfile, FundamentalsProvider, History, HistoryRange, InstrumentKey, NewsItem, Quote } from './types';
 
-// Finnhub (https://finnhub.io/docs/api) for company profile, market cap and company news.
-// The free plan covers US listings only, so other venues return null / [] instead of guessing a mapping.
+// Finnhub (https://finnhub.io/docs/api). US stock prices, company profile, market cap and company news.
+// Other venues are not mapped: the free plan does not cover them, and guessing a ticker would show the wrong price.
 const BASE = 'https://finnhub.io/api/v1';
+const ET = 'America/New_York';
 export const US_EXCHANGES = new Set(['NASDAQ', 'NYSE', 'NYSE ARCA', 'NYSE MKT', 'NYSEARCA', 'AMEX', 'CBOE', 'BATS']);
+
+const CHART: Record<HistoryRange, { resolution: string; back: number; interval: string }> = {
+  '1D': { resolution: '5', back: 3 * 86400, interval: '5min' },
+  '1W': { resolution: '30', back: 10 * 86400, interval: '30min' },
+  '1M': { resolution: 'D', back: 40 * 86400, interval: '1day' },
+  '6M': { resolution: 'D', back: 200 * 86400, interval: '1day' },
+  '1Y': { resolution: 'D', back: 380 * 86400, interval: '1day' },
+  '5Y': { resolution: 'W', back: 2000 * 86400, interval: '1week' },
+};
+
+const dec = (v: unknown): string | null => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+  try {
+    const n = new D(String(v));
+    return n.isFinite() ? n.toFixed() : null;
+  } catch {
+    return null;
+  }
+};
+
+const etDay = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: ET, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+
+// A US listing. Crypto, forex, indices and other countries stay with the other provider.
+export function usStockSymbol(key: InstrumentKey): string | null {
+  if (isFx(key) || /:(CRYPTO|FX|INDEX|OTC)$/.test(key)) return null;
+  const { symbol, mic } = splitKey(key);
+  if (!symbol || !mic || (!US_EXCHANGES.has(mic.toUpperCase()) && mic.toUpperCase() !== 'US')) return null;
+  return /[a-z]/.test(symbol) ? symbol : symbol.toUpperCase();
+}
 
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export class FinnhubProvider implements FundamentalsProvider {
   readonly id = 'finnhub';
-  constructor(private apiKey: string, private fetchImpl: typeof fetch = fetch) {}
+  private calls: number[] = [];
+  private quoteCache = new Map<string, { exp: number; quote: Quote }>();
+  private openCache: { exp: number; open: boolean | null } | null = null;
+  constructor(private apiKey: string, private fetchImpl: typeof fetch = fetch, private now: () => number = Date.now) {}
 
   private usTicker(key: InstrumentKey): string | null {
     const { symbol, mic } = splitKey(key);
@@ -19,6 +53,10 @@ export class FinnhubProvider implements FundamentalsProvider {
   }
 
   private async get(path: string, params: Record<string, string>): Promise<any> {
+    const t = this.now();
+    this.calls = this.calls.filter((at) => t - at < 60_000);
+    if (this.calls.length >= 50) throw new MarketDataError('rate_limited', 'Das Abruflimit von Finnhub ist erreicht.');
+    this.calls.push(t);
     const url = new URL(BASE + path);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     let res: Response;
@@ -63,5 +101,76 @@ export class FinnhubProvider implements FundamentalsProvider {
       .filter((n: any) => n.headline && n.url)
       .slice(0, 12)
       .map((n: any) => ({ id: String(n.id), headline: String(n.headline), summary: String(n.summary ?? ''), source: String(n.source ?? ''), url: String(n.url), datetime: Number(n.datetime) * 1000, image: n.image || null }));
+  }
+
+  private async marketOpen(): Promise<boolean | null> {
+    if (this.openCache && this.now() < this.openCache.exp) return this.openCache.open;
+    try {
+      const body = await this.get('/stock/market-status', { exchange: 'US' });
+      const open = typeof body?.isOpen === 'boolean' ? body.isOpen : null;
+      this.openCache = { exp: this.now() + 60_000, open };
+      return open;
+    } catch {
+      return this.openCache?.open ?? null;
+    }
+  }
+
+  // Last trade for one US listing. Cached briefly so a list and the detail page share one request.
+  async stockQuotes(keys: InstrumentKey[]): Promise<Record<InstrumentKey, Quote | MarketDataError>> {
+    const open = await this.marketOpen();
+    const out: Record<InstrumentKey, Quote | MarketDataError> = {};
+    await Promise.all(keys.map(async (key) => {
+      const symbol = usStockSymbol(key);
+      if (!symbol) {
+        out[key] = new MarketDataError('not_found', 'Finnhub liefert nur Kurse für US-Aktien.');
+        return;
+      }
+      const hit = this.quoteCache.get(symbol);
+      if (hit && this.now() < hit.exp) {
+        out[key] = { ...hit.quote, key };
+        return;
+      }
+      try {
+        const q = await this.get('/quote', { symbol });
+        const price = dec(q?.c);
+        const asOf = Number(q?.t);
+        if (!price || new D(price).lte(0) || !Number.isFinite(asOf) || asOf <= 0) {
+          out[key] = new MarketDataError('not_found', 'Keine Kursdaten für ' + symbol);
+          return;
+        }
+        const { mic } = splitKey(key);
+        const quote: Quote = {
+          key, symbol, name: curated(key)?.name ?? symbol, exchange: mic ?? 'US', mic, currency: 'USD', type: curatedType(key),
+          price, open: dec(q.o), high: dec(q.h), low: dec(q.l), previousClose: dec(q.pc),
+          change: dec(q.d), changePercent: dec(q.dp), volume: null, averageVolume: null,
+          fiftyTwoWeekLow: null, fiftyTwoWeekHigh: null, asOf: asOf * 1000, isMarketOpen: open, basis: 'trade', source: 'Finnhub',
+        };
+        this.quoteCache.set(symbol, { exp: this.now() + 20_000, quote });
+        out[key] = quote;
+      } catch (e) {
+        out[key] = e instanceof MarketDataError ? e : new MarketDataError('upstream', 'Finnhub ist gerade nicht erreichbar.');
+      }
+    }));
+    return out;
+  }
+
+  async stockHistory(key: InstrumentKey, range: HistoryRange): Promise<History> {
+    const symbol = usStockSymbol(key);
+    if (!symbol) throw new MarketDataError('not_found', 'Finnhub liefert nur Charts für US-Aktien.');
+    const spec = CHART[range];
+    const to = Math.floor(this.now() / 1000);
+    const body = await this.get('/stock/candle', { symbol, resolution: spec.resolution, from: String(to - spec.back), to: String(to) });
+    if (body?.s === 'no_data') throw new MarketDataError('not_found', 'Keine Chartdaten für ' + symbol);
+    const times: number[] = Array.isArray(body?.t) ? body.t : [];
+    let candles: Candle[] = times.map((t, i) => {
+      const c = dec(body.c?.[i]);
+      return c ? { t: t * 1000, o: dec(body.o?.[i]) ?? c, h: dec(body.h?.[i]) ?? c, l: dec(body.l?.[i]) ?? c, c, v: dec(body.v?.[i]) } : null;
+    }).filter((c): c is Candle => !!c);
+    candles.sort((a, b) => a.t - b.t);
+    if (range === '1D' && candles.length) {
+      const last = etDay(candles[candles.length - 1].t);
+      candles = candles.filter((c) => etDay(c.t) === last);
+    }
+    return { key, range, interval: spec.interval, currency: 'USD', timezone: ET, candles, source: 'Finnhub' };
   }
 }

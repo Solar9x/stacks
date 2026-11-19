@@ -29700,19 +29700,52 @@ function loadConfig() {
 
 // server/src/market/finnhub.ts
 var BASE2 = "https://finnhub.io/api/v1";
+var ET = "America/New_York";
 var US_EXCHANGES = /* @__PURE__ */ new Set(["NASDAQ", "NYSE", "NYSE ARCA", "NYSE MKT", "NYSEARCA", "AMEX", "CBOE", "BATS"]);
+var CHART = {
+  "1D": { resolution: "5", back: 3 * 86400, interval: "5min" },
+  "1W": { resolution: "30", back: 10 * 86400, interval: "30min" },
+  "1M": { resolution: "D", back: 40 * 86400, interval: "1day" },
+  "6M": { resolution: "D", back: 200 * 86400, interval: "1day" },
+  "1Y": { resolution: "D", back: 380 * 86400, interval: "1day" },
+  "5Y": { resolution: "W", back: 2e3 * 86400, interval: "1week" }
+};
+var dec3 = (v) => {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  try {
+    const n = new D(String(v));
+    return n.isFinite() ? n.toFixed() : null;
+  } catch {
+    return null;
+  }
+};
+var etDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: ET, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+function usStockSymbol(key) {
+  if (isFx(key) || /:(CRYPTO|FX|INDEX|OTC)$/.test(key)) return null;
+  const { symbol: symbol2, mic } = splitKey(key);
+  if (!symbol2 || !mic || !US_EXCHANGES.has(mic.toUpperCase()) && mic.toUpperCase() !== "US") return null;
+  return /[a-z]/.test(symbol2) ? symbol2 : symbol2.toUpperCase();
+}
 var ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
 var FinnhubProvider = class {
-  constructor(apiKey, fetchImpl = fetch) {
+  constructor(apiKey, fetchImpl = fetch, now = Date.now) {
     this.apiKey = apiKey;
     this.fetchImpl = fetchImpl;
+    this.now = now;
   }
   id = "finnhub";
+  calls = [];
+  quoteCache = /* @__PURE__ */ new Map();
+  openCache = null;
   usTicker(key) {
     const { symbol: symbol2, mic } = splitKey(key);
     return mic && US_EXCHANGES.has(mic.toUpperCase()) ? symbol2 : null;
   }
   async get(path, params) {
+    const t = this.now();
+    this.calls = this.calls.filter((at) => t - at < 6e4);
+    if (this.calls.length >= 50) throw new MarketDataError("rate_limited", "Das Abruflimit von Finnhub ist erreicht.");
+    this.calls.push(t);
     const url2 = new URL(BASE2 + path);
     for (const [k, v] of Object.entries(params)) url2.searchParams.set(k, v);
     let res;
@@ -29752,6 +29785,92 @@ var FinnhubProvider = class {
     const now = Date.now();
     const list = await this.get("/company-news", { symbol: ticker, from: ymd(now - days * 864e5), to: ymd(now) });
     return (Array.isArray(list) ? list : []).filter((n) => n.headline && n.url).slice(0, 12).map((n) => ({ id: String(n.id), headline: String(n.headline), summary: String(n.summary ?? ""), source: String(n.source ?? ""), url: String(n.url), datetime: Number(n.datetime) * 1e3, image: n.image || null }));
+  }
+  async marketOpen() {
+    if (this.openCache && this.now() < this.openCache.exp) return this.openCache.open;
+    try {
+      const body = await this.get("/stock/market-status", { exchange: "US" });
+      const open2 = typeof body?.isOpen === "boolean" ? body.isOpen : null;
+      this.openCache = { exp: this.now() + 6e4, open: open2 };
+      return open2;
+    } catch {
+      return this.openCache?.open ?? null;
+    }
+  }
+  // Last trade for one US listing. Cached briefly so a list and the detail page share one request.
+  async stockQuotes(keys) {
+    const open2 = await this.marketOpen();
+    const out = {};
+    await Promise.all(keys.map(async (key) => {
+      const symbol2 = usStockSymbol(key);
+      if (!symbol2) {
+        out[key] = new MarketDataError("not_found", "Finnhub liefert nur Kurse f\xFCr US-Aktien.");
+        return;
+      }
+      const hit = this.quoteCache.get(symbol2);
+      if (hit && this.now() < hit.exp) {
+        out[key] = { ...hit.quote, key };
+        return;
+      }
+      try {
+        const q = await this.get("/quote", { symbol: symbol2 });
+        const price = dec3(q?.c);
+        const asOf = Number(q?.t);
+        if (!price || new D(price).lte(0) || !Number.isFinite(asOf) || asOf <= 0) {
+          out[key] = new MarketDataError("not_found", "Keine Kursdaten f\xFCr " + symbol2);
+          return;
+        }
+        const { mic } = splitKey(key);
+        const quote2 = {
+          key,
+          symbol: symbol2,
+          name: curated(key)?.name ?? symbol2,
+          exchange: mic ?? "US",
+          mic,
+          currency: "USD",
+          type: curatedType(key),
+          price,
+          open: dec3(q.o),
+          high: dec3(q.h),
+          low: dec3(q.l),
+          previousClose: dec3(q.pc),
+          change: dec3(q.d),
+          changePercent: dec3(q.dp),
+          volume: null,
+          averageVolume: null,
+          fiftyTwoWeekLow: null,
+          fiftyTwoWeekHigh: null,
+          asOf: asOf * 1e3,
+          isMarketOpen: open2,
+          basis: "trade",
+          source: "Finnhub"
+        };
+        this.quoteCache.set(symbol2, { exp: this.now() + 2e4, quote: quote2 });
+        out[key] = quote2;
+      } catch (e) {
+        out[key] = e instanceof MarketDataError ? e : new MarketDataError("upstream", "Finnhub ist gerade nicht erreichbar.");
+      }
+    }));
+    return out;
+  }
+  async stockHistory(key, range) {
+    const symbol2 = usStockSymbol(key);
+    if (!symbol2) throw new MarketDataError("not_found", "Finnhub liefert nur Charts f\xFCr US-Aktien.");
+    const spec = CHART[range];
+    const to = Math.floor(this.now() / 1e3);
+    const body = await this.get("/stock/candle", { symbol: symbol2, resolution: spec.resolution, from: String(to - spec.back), to: String(to) });
+    if (body?.s === "no_data") throw new MarketDataError("not_found", "Keine Chartdaten f\xFCr " + symbol2);
+    const times = Array.isArray(body?.t) ? body.t : [];
+    let candles = times.map((t, i) => {
+      const c = dec3(body.c?.[i]);
+      return c ? { t: t * 1e3, o: dec3(body.o?.[i]) ?? c, h: dec3(body.h?.[i]) ?? c, l: dec3(body.l?.[i]) ?? c, c, v: dec3(body.v?.[i]) } : null;
+    }).filter((c) => !!c);
+    candles.sort((a, b) => a.t - b.t);
+    if (range === "1D" && candles.length) {
+      const last = etDay(candles[candles.length - 1].t);
+      candles = candles.filter((c) => etDay(c.t) === last);
+    }
+    return { key, range, interval: spec.interval, currency: "USD", timezone: ET, candles, source: "Finnhub" };
   }
 };
 
@@ -30013,7 +30132,7 @@ var MarketService = class {
 
 // server/src/market/massive.ts
 var BASE3 = "https://api.massive.com";
-var ET = "America/New_York";
+var ET2 = "America/New_York";
 var EXCHANGE_NAME2 = {
   XNAS: "NASDAQ",
   XNYS: "NYSE",
@@ -30107,7 +30226,7 @@ function quoteFromBars(key, ticker, bar, prior, name) {
   };
 }
 function etDate(ms) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: ET, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+  return new Intl.DateTimeFormat("en-CA", { timeZone: ET2, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
 }
 function shiftDate(ymd2, days) {
   const [y, m, d] = ymd2.split("-").map(Number);
@@ -30118,7 +30237,7 @@ function isWeekend(ymd2) {
   return dow === 0 || dow === 6;
 }
 function usSessionOpen(now) {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: ET, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(now));
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: ET2, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(now));
   const get = (type) => parts.find((p) => p.type === type)?.value ?? "";
   if (get("weekday") === "Sat" || get("weekday") === "Sun") return false;
   const minutes = Number(get("hour")) * 60 + Number(get("minute"));
@@ -30334,7 +30453,7 @@ var MassiveProvider = class {
       const lastDay = etDate(candles[candles.length - 1].t);
       candles = candles.filter((c) => etDate(c.t) === lastDay);
     }
-    return { key, range, interval: spec.interval, currency: keyCurrency(key), timezone: ET, candles, source: "Massive" };
+    return { key, range, interval: spec.interval, currency: keyCurrency(key), timezone: ET2, candles, source: "Massive" };
   }
   async search(query) {
     const body = await this.get("/v3/reference/tickers", { search: query, market: "stocks", active: "true", limit: "30" });
@@ -30370,6 +30489,38 @@ var MassiveProvider = class {
       timeToClose: null
     });
     return [row("XNYS", "NYSE", ex.nyse), row("XNGS", "NASDAQ", ex.nasdaq)];
+  }
+};
+
+// server/src/market/split.ts
+var SplitQuotes = class {
+  constructor(base, us) {
+    this.base = base;
+    this.us = us;
+    this.id = base.id + "+finnhub";
+  }
+  id;
+  cost(kind, n = 1) {
+    return this.base.cost(kind, n);
+  }
+  async quotes(keys) {
+    const us = [];
+    const rest = [];
+    for (const key of keys) (usStockSymbol(key) ? us : rest).push(key);
+    const [fromUs, fromBase] = await Promise.all([
+      us.length ? this.us.stockQuotes(us) : {},
+      rest.length ? this.base.quotes(rest) : {}
+    ]);
+    return { ...fromBase, ...fromUs };
+  }
+  history(key, range) {
+    return usStockSymbol(key) ? this.us.stockHistory(key, range) : this.base.history(key, range);
+  }
+  search(query) {
+    return this.base.search(query);
+  }
+  marketState() {
+    return this.base.marketState();
   }
 };
 
@@ -30634,12 +30785,10 @@ function createRuntime(options) {
   const background = options?.background !== false;
   const cfg = loadConfig();
   const db = openDb(cfg.databasePath, { readOnly: process.env.DATABASE_READONLY === "1" });
-  const quotes = cfg.market.massiveKey ? new MassiveProvider(cfg.market.massiveKey) : cfg.market.twelveDataKey ? new TwelveDataProvider(cfg.market.twelveDataKey) : null;
-  const market = new MarketService(
-    quotes,
-    cfg.market.finnhubKey ? new FinnhubProvider(cfg.market.finnhubKey) : null,
-    cfg.market
-  );
+  const base = cfg.market.massiveKey ? new MassiveProvider(cfg.market.massiveKey) : cfg.market.twelveDataKey ? new TwelveDataProvider(cfg.market.twelveDataKey) : null;
+  const finnhub = cfg.market.finnhubKey ? new FinnhubProvider(cfg.market.finnhubKey) : null;
+  const quotes = base && finnhub ? new SplitQuotes(base, finnhub) : base;
+  const market = new MarketService(quotes, finnhub, cfg.market);
   const universe = cfg.market.massiveKey ? new UniverseRunner({
     db,
     apiKey: cfg.market.massiveKey,
@@ -30653,8 +30802,8 @@ function createRuntime(options) {
   else if (accounts) console.log("[stacks] accounts: Supabase");
   const app2 = createApp({ db, market, cfg, universe, accounts });
   if (!market.configured) console.warn("[stacks] MASSIVE_API_KEY or TWELVE_DATA_API_KEY is not set: market data and trading are disabled until one is configured.");
-  else if (cfg.market.massiveKey) console.log("[stacks] market data: Massive");
-  if (!cfg.market.finnhubKey) console.warn("[stacks] FINNHUB_API_KEY is not set: company profiles, market cap and news are unavailable.");
+  else if (cfg.market.massiveKey) console.log("[stacks] market data: Massive" + (finnhub ? ", US stock prices: Finnhub" : ""));
+  if (!finnhub) console.warn("[stacks] FINNHUB_API_KEY is not set: US stock prices, company profiles, market cap and news are unavailable.");
   let timer;
   if (background) {
     if (universe && cfg.universe.scheduled) universe.start();
