@@ -263,4 +263,10 @@ export function initProfile(db: DB, userId: string, now: number) {
   save(db, userId, { ...emptyProfile }, now);
 }
 
+export function rememberStart(db: DB, userId: string, level: 1 | 2 | 3, now: number) {
+  const p = loadRaw(db, userId);
+  if (p.onboarded) return;
+  save(db, userId, { ...p, onboarded: true, level }, now);
+}
+
 export type { Ctx as LearningCtx };

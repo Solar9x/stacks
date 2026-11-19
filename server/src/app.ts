@@ -115,12 +115,16 @@ export function createApp(deps: AppDeps) {
   const ensureShadow = (u: RemoteUser): 'ok' | 'conflict' => {
     const byName = db.prepare('SELECT id FROM users WHERE username = ?').get(u.username) as { id: string } | undefined;
     if (byName && byName.id !== u.id) return 'conflict';
-    if (db.prepare('SELECT 1 FROM users WHERE id = ?').get(u.id)) return 'ok';
-    tx(db, () => {
-      db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email, auth_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null, u.authUserId ?? null);
-      openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
-      L.initProfile(db, u.id, u.createdAt);
-    });
+    const level = u.startLevel === 2 || u.startLevel === 3 ? u.startLevel : 1;
+    const exists = db.prepare('SELECT 1 FROM users WHERE id = ?').get(u.id);
+    if (!exists) {
+      tx(db, () => {
+        db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email, auth_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null, u.authUserId ?? null);
+        openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
+        L.initProfile(db, u.id, u.createdAt);
+      });
+    }
+    if (u.onboarded) L.rememberStart(db, u.id, level, now());
     return 'ok';
   };
 
@@ -468,7 +472,15 @@ export function createApp(deps: AppDeps) {
   const withStats = (c: Context<Env>, r: { profile: any; events: L.Events }) => ({ ...r, tradeStats: L.tradeStats(db, c.get('userId')) });
 
   app.get('/api/me', (c) => c.json({ user: me(c), ...withStats(c, L.getProfile(lctx(c))) }));
-  app.patch('/api/me/profile', async (c) => c.json(withStats(c, L.patchProfile(lctx(c), await body(c, z.record(z.string(), z.unknown()))))));
+  app.patch('/api/me/profile', async (c) => {
+    const patch = await body(c, z.record(z.string(), z.unknown()));
+    const view = withStats(c, L.patchProfile(lctx(c), patch));
+    if (accounts && patch.onboarded === true) {
+      const lv = view.profile.level === 2 || view.profile.level === 3 ? view.profile.level : 1;
+      await accounts.setStart(c.get('userId'), lv).catch(() => undefined);
+    }
+    return c.json(view);
+  });
   app.delete('/api/me', async (c) => {
     const b = await body(c, z.object({ password: z.string().max(200) }));
     const local = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(c.get('userId')) as { password_hash: string } | undefined;

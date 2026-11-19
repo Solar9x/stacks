@@ -48,10 +48,12 @@ function restRoot(raw2) {
   return u;
 }
 var quote = (v) => `"${v.replace(/["\\]/g, "")}"`;
+var FIELDS = "id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id,onboarded,start_level";
 function toUser(row) {
   const createdAt = Date.parse(row.created_at);
   if (!row?.id || !row.username || !Number.isFinite(createdAt)) return null;
-  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? "", createdAt, googleSub: row.google_sub ?? null, email: row.email ?? null, authUserId: row.auth_user_id ?? null };
+  const startLevel = row.start_level === 2 || row.start_level === 3 ? row.start_level : 1;
+  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? "", createdAt, googleSub: row.google_sub ?? null, email: row.email ?? null, authUserId: row.auth_user_id ?? null, onboarded: row.onboarded === true, startLevel };
 }
 function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
   const root = restRoot(url2);
@@ -85,32 +87,32 @@ function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
   return {
     async findByUsername(username) {
       const key = username.toLowerCase();
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&username_key=eq." + quote(key), { method: "GET" });
+      const { status, body } = await request("?select=" + FIELDS + "&username_key=eq." + quote(key), { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findById(id) {
       if (!ID.test(id)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&id=eq." + id, { method: "GET" });
+      const { status, body } = await request("?select=" + FIELDS + "&id=eq." + id, { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findByGoogleSub(sub2) {
       if (!/^[0-9]{1,30}$/.test(sub2)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&google_sub=eq." + sub2, { method: "GET" });
+      const { status, body } = await request("?select=" + FIELDS + "&google_sub=eq." + sub2, { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findByEmail(email3) {
       const key = email3.toLowerCase();
       if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/.test(key)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&email_key=eq." + quote(key), { method: "GET" });
+      const { status, body } = await request("?select=" + FIELDS + "&email_key=eq." + quote(key), { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findByAuthUserId(id) {
       if (!ID.test(id)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&auth_user_id=eq." + id, { method: "GET" });
+      const { status, body } = await request("?select=" + FIELDS + "&auth_user_id=eq." + id, { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
@@ -124,6 +126,11 @@ function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
       }
       if (patch.authUserId !== void 0) body.auth_user_id = patch.authUserId;
       const { status } = await request("?id=eq." + id, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(body) });
+      if (status !== 204 && status !== 200) throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
+    },
+    async setStart(id, level) {
+      if (!ID.test(id)) throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
+      const { status } = await request("?id=eq." + id, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ onboarded: true, start_level: level }) });
       if (status !== 204 && status !== 200) throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async insert(user) {
@@ -24691,6 +24698,11 @@ function loadSim(db, userId) {
 function initProfile(db, userId, now) {
   save(db, userId, { ...emptyProfile }, now);
 }
+function rememberStart(db, userId, level, now) {
+  const p = loadRaw(db, userId);
+  if (p.onboarded) return;
+  save(db, userId, { ...p, onboarded: true, level }, now);
+}
 
 // server/src/market/types.ts
 var HISTORY_RANGES = ["1D", "1W", "1M", "6M", "1Y", "5Y"];
@@ -29008,12 +29020,16 @@ function createApp(deps) {
   const ensureShadow = (u) => {
     const byName = db.prepare("SELECT id FROM users WHERE username = ?").get(u.username);
     if (byName && byName.id !== u.id) return "conflict";
-    if (db.prepare("SELECT 1 FROM users WHERE id = ?").get(u.id)) return "ok";
-    tx(db, () => {
-      db.prepare("INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email, auth_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null, u.authUserId ?? null);
-      openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
-      initProfile(db, u.id, u.createdAt);
-    });
+    const level = u.startLevel === 2 || u.startLevel === 3 ? u.startLevel : 1;
+    const exists = db.prepare("SELECT 1 FROM users WHERE id = ?").get(u.id);
+    if (!exists) {
+      tx(db, () => {
+        db.prepare("INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email, auth_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null, u.authUserId ?? null);
+        openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
+        initProfile(db, u.id, u.createdAt);
+      });
+    }
+    if (u.onboarded) rememberStart(db, u.id, level, now());
     return "ok";
   };
   app2.post("/api/auth/register", async (c) => {
@@ -29358,7 +29374,15 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
   };
   const withStats = (c, r) => ({ ...r, tradeStats: tradeStats(db, c.get("userId")) });
   app2.get("/api/me", (c) => c.json({ user: me(c), ...withStats(c, getProfile(lctx(c))) }));
-  app2.patch("/api/me/profile", async (c) => c.json(withStats(c, patchProfile(lctx(c), await body(c, external_exports.record(external_exports.string(), external_exports.unknown()))))));
+  app2.patch("/api/me/profile", async (c) => {
+    const patch = await body(c, external_exports.record(external_exports.string(), external_exports.unknown()));
+    const view = withStats(c, patchProfile(lctx(c), patch));
+    if (accounts && patch.onboarded === true) {
+      const lv = view.profile.level === 2 || view.profile.level === 3 ? view.profile.level : 1;
+      await accounts.setStart(c.get("userId"), lv).catch(() => void 0);
+    }
+    return c.json(view);
+  });
   app2.delete("/api/me", async (c) => {
     const b = await body(c, external_exports.object({ password: external_exports.string().max(200) }));
     const local = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(c.get("userId"));
