@@ -51,7 +51,7 @@ var quote = (v) => `"${v.replace(/["\\]/g, "")}"`;
 function toUser(row) {
   const createdAt = Date.parse(row.created_at);
   if (!row?.id || !row.username || !Number.isFinite(createdAt)) return null;
-  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? "", createdAt, googleSub: row.google_sub ?? null, email: row.email ?? null };
+  return { id: row.id, username: row.username, displayName: row.display_name, passwordHash: row.password_hash ?? "", createdAt, googleSub: row.google_sub ?? null, email: row.email ?? null, authUserId: row.auth_user_id ?? null };
 }
 function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
   const root = restRoot(url2);
@@ -85,28 +85,46 @@ function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
   return {
     async findByUsername(username) {
       const key = username.toLowerCase();
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email&username_key=eq." + quote(key), { method: "GET" });
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&username_key=eq." + quote(key), { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findById(id) {
       if (!ID.test(id)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email&id=eq." + id, { method: "GET" });
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&id=eq." + id, { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findByGoogleSub(sub2) {
       if (!/^[0-9]{1,30}$/.test(sub2)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email&google_sub=eq." + sub2, { method: "GET" });
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&google_sub=eq." + sub2, { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async findByEmail(email3) {
       const key = email3.toLowerCase();
       if (!/^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/.test(key)) return null;
-      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email&email_key=eq." + quote(key), { method: "GET" });
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&email_key=eq." + quote(key), { method: "GET" });
       if (status === 200) return one(body);
       throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
+    },
+    async findByAuthUserId(id) {
+      if (!ID.test(id)) return null;
+      const { status, body } = await request("?select=id,username,display_name,password_hash,created_at,google_sub,email,auth_user_id&auth_user_id=eq." + id, { method: "GET" });
+      if (status === 200) return one(body);
+      throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
+    },
+    async link(id, patch) {
+      if (!ID.test(id)) throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
+      const body = {};
+      if (patch.googleSub !== void 0) body.google_sub = patch.googleSub;
+      if (patch.email !== void 0) {
+        body.email = patch.email;
+        body.email_key = patch.email ? patch.email.toLowerCase() : null;
+      }
+      if (patch.authUserId !== void 0) body.auth_user_id = patch.authUserId;
+      const { status } = await request("?id=eq." + id, { method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(body) });
+      if (status !== 204 && status !== 200) throw new AccountError(503, "accounts_unavailable", "Die Konten sind gerade nicht erreichbar. Versuch es gleich noch einmal.");
     },
     async insert(user) {
       const { status, body } = await request("", {
@@ -121,6 +139,7 @@ function supabaseAccounts(url2, serviceRoleKey, fetchImpl = fetch) {
           google_sub: user.googleSub ?? null,
           email: user.email ?? null,
           email_key: user.email ? user.email.toLowerCase() : null,
+          auth_user_id: user.authUserId ?? null,
           created_at: new Date(user.createdAt).toISOString()
         })
       });
@@ -22115,9 +22134,58 @@ async function verifyGoogleIdToken(idToken, clientId, fetchImpl = fetch, now = D
   return { sub: payload.sub, email: payload.email, givenName: payload.given_name };
 }
 
+// server/src/auth/supabase.ts
+var ID2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var SUB = /^[0-9]{1,30}$/;
+var EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
+async function readGoogleIdentity(url2, apiKey, accessToken, fetchImpl = fetch) {
+  let host;
+  try {
+    host = new URL(url2);
+  } catch {
+    return "unavailable";
+  }
+  if (host.protocol !== "https:" || !/^[a-z0-9]{8,40}\.supabase\.co$/.test(host.hostname) || !apiKey) return "unavailable";
+  if (!/^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/.test(accessToken)) return "invalid";
+  host.pathname = "/auth/v1/user";
+  host.search = "";
+  host.hash = "";
+  let res;
+  try {
+    res = await fetchImpl(host, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(15e3), headers: { apikey: apiKey, Authorization: "Bearer " + accessToken, Accept: "application/json" } });
+  } catch {
+    return "unavailable";
+  }
+  if (res.status >= 300 && res.status < 400) return "unavailable";
+  if (res.status === 401 || res.status === 403) return "invalid";
+  if (!res.ok) return "unavailable";
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    return "invalid";
+  }
+  return identityFrom(body);
+}
+function identityFrom(body) {
+  if (!body || typeof body !== "object") return "invalid";
+  const user = body;
+  if (typeof user.id !== "string" || !ID2.test(user.id) || !Array.isArray(user.identities)) return "invalid";
+  const google = user.identities.find((item) => item && typeof item === "object" && item.provider === "google");
+  if (!google) return "invalid";
+  const data = google.identity_data ?? {};
+  const sub2 = String(google.provider_id ?? data.sub ?? "");
+  const email3 = String(data.email ?? user.email ?? "").trim().toLowerCase();
+  const verified = data.email_verified === true || typeof user.email_confirmed_at === "string" && user.email_confirmed_at.length > 0;
+  if (!SUB.test(sub2) || !EMAIL.test(email3)) return "invalid";
+  if (!verified) return "unverified";
+  const given = typeof data.given_name === "string" ? data.given_name : void 0;
+  return { authUserId: user.id, email: email3, sub: sub2, givenName: given };
+}
+
 // server/src/auth/email.ts
 var import_node_crypto3 = require("node:crypto");
-var EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
+var EMAIL2 = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
 function sign2(body, secret) {
   return (0, import_node_crypto3.createHmac)("sha256", secret).update(body).digest("base64url");
 }
@@ -22135,7 +22203,7 @@ function readSignup(token, secret, now) {
   if (a.length !== b.length || !(0, import_node_crypto3.timingSafeEqual)(a, b)) return null;
   try {
     const pending = JSON.parse(Buffer.from(body, "base64url").toString());
-    if (!EMAIL.test(pending.email) || !pending.username || !pending.passwordHash || pending.exp < now) return null;
+    if (!EMAIL2.test(pending.email) || !pending.username || !pending.passwordHash || pending.exp < now) return null;
     return pending;
   } catch {
     return null;
@@ -22580,6 +22648,11 @@ var MIGRATIONS = [
   `
   ALTER TABLE users ADD COLUMN email TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE email IS NOT NULL;
+  `,
+  // 7: Supabase Auth user id, so a Google sign-in finds the same account again.
+  `
+  ALTER TABLE users ADD COLUMN auth_user_id TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS users_auth_user_id ON users(auth_user_id) WHERE auth_user_id IS NOT NULL;
   `
 ];
 function openDb(path, options) {
@@ -28919,7 +28992,7 @@ function createApp(deps) {
     if (byName && byName.id !== u.id) return "conflict";
     if (db.prepare("SELECT 1 FROM users WHERE id = ?").get(u.id)) return "ok";
     tx(db, () => {
-      db.prepare("INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email) VALUES (?, ?, ?, ?, ?, ?, ?)").run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null);
+      db.prepare("INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email, auth_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null, u.authUserId ?? null);
       openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
       initProfile(db, u.id, u.createdAt);
     });
@@ -28960,7 +29033,7 @@ function createApp(deps) {
     if (!cfg.resend.apiKey) return err(c, 503, "email_unconfigured", "Die Anmeldung per E-Mail ist noch nicht eingerichtet.");
     const b = await body(c, creds.extend({ email: external_exports.string().trim().max(254), displayName: external_exports.string().trim().min(1).max(24).optional(), return: external_exports.string().max(300).optional() }));
     const email3 = b.email.toLowerCase();
-    if (!EMAIL.test(email3)) return err(c, 400, "bad_email", "Die E-Mail-Adresse sieht nicht richtig aus.");
+    if (!EMAIL2.test(email3)) return err(c, 400, "bad_email", "Die E-Mail-Adresse sieht nicht richtig aus.");
     if (db.prepare("SELECT 1 FROM users WHERE username = ?").get(b.username)) return taken(c);
     if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email3)) return err(c, 409, "email_taken", "Diese E-Mail hat schon ein Konto. Melde dich damit an.");
     if (accounts) {
@@ -29022,10 +29095,60 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
     const session = createSession(db, id, t, cfg.sessionDays);
     return c.redirect(appReturn("auth=" + encodeURIComponent(session), ret), 302);
   });
+  const remember = (u) => {
+    if (ensureShadow(u) === "conflict") return "conflict";
+    db.prepare("UPDATE users SET google_sub = COALESCE(?, google_sub), email = COALESCE(?, email), auth_user_id = COALESCE(?, auth_user_id) WHERE id = ?").run(u.googleSub ?? null, u.email ?? null, u.authUserId ?? null, u.id);
+    return "ok";
+  };
+  app2.post("/api/auth/supabase", async (c) => {
+    const b = await body(c, external_exports.object({ accessToken: external_exports.string().min(20).max(8e3) }));
+    if (!cfg.supabase.url || !cfg.supabase.serviceRoleKey) return err(c, 503, "accounts_unavailable", "Die Anmeldung mit Google ist noch nicht eingerichtet.");
+    const identity = await readGoogleIdentity(cfg.supabase.url, cfg.supabase.serviceRoleKey, b.accessToken, deps.authFetch ?? fetch);
+    if (identity === "unavailable") return err(c, 503, "accounts_unavailable", "Die Anmeldung mit Google ist gerade nicht erreichbar. Versuch es gleich noch einmal.");
+    if (identity === "unverified") return err(c, 401, "unverified", "Google hat die E-Mail-Adresse nicht best\xE4tigt.");
+    if (identity === "invalid") return err(c, 401, "bad_credentials", "Die Google-Anmeldung ist abgelaufen. Versuch es noch einmal.");
+    const finish = (user) => {
+      const token = createSession(db, user.id, now(), cfg.sessionDays);
+      return c.json({ token, user });
+    };
+    try {
+      const bySub = accounts ? await accounts.findByGoogleSub(identity.sub) : db.prepare("SELECT id, username, display_name, google_sub, auth_user_id FROM users WHERE google_sub = ?").get(identity.sub);
+      const byAuth = !bySub && accounts ? await accounts.findByAuthUserId(identity.authUserId) : !bySub ? db.prepare("SELECT id, username, display_name, google_sub, auth_user_id FROM users WHERE auth_user_id = ?").get(identity.authUserId) : null;
+      const byEmail = !bySub && !byAuth && accounts ? await accounts.findByEmail(identity.email) : !bySub && !byAuth ? db.prepare("SELECT id, username, display_name, google_sub, auth_user_id FROM users WHERE email = ?").get(identity.email) : null;
+      const existing = bySub || byAuth || byEmail;
+      if (existing) {
+        const sub2 = "googleSub" in existing ? existing.googleSub : existing.google_sub;
+        const authId = "authUserId" in existing ? existing.authUserId : existing.auth_user_id;
+        if (sub2 && sub2 !== identity.sub || authId && authId !== identity.authUserId) return err(c, 409, "account_conflict", "Diese E-Mail geh\xF6rt schon zu einem anderen Konto.");
+        const linked = { id: existing.id, username: existing.username, displayName: "displayName" in existing ? existing.displayName : existing.display_name, passwordHash: "passwordHash" in existing ? existing.passwordHash : "", createdAt: now(), googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId };
+        if (accounts) await accounts.link(existing.id, { googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId });
+        if (remember(linked) === "conflict") return err(c, 409, "account_conflict", "Diese E-Mail geh\xF6rt schon zu einem anderen Konto.");
+        return finish({ id: linked.id, username: linked.username, displayName: linked.displayName });
+      }
+      const base = usernameBase(identity.email);
+      let username = base;
+      for (let n = 0; n < 40; n++) {
+        username = (n === 0 ? base : base.slice(0, 18) + n).slice(0, 20);
+        const takenLocal = db.prepare("SELECT 1 FROM users WHERE username = ?").get(username);
+        const takenRemote = accounts ? await accounts.findByUsername(username) : null;
+        if (!takenLocal && !takenRemote) break;
+      }
+      const id = newUserId();
+      const created = { id, username, displayName: displayFromGoogle(identity.givenName, username), passwordHash: "", createdAt: now(), googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId };
+      if (accounts && await accounts.insert(created) === "taken") return err(c, 409, "account_conflict", "Diese E-Mail geh\xF6rt schon zu einem anderen Konto.");
+      if (remember(created) === "conflict") {
+        if (accounts) await accounts.remove(id).catch(() => void 0);
+        return err(c, 409, "account_conflict", "Diese E-Mail geh\xF6rt schon zu einem anderen Konto.");
+      }
+      return finish({ id, username, displayName: created.displayName });
+    } catch (e) {
+      return accountDown(c, e);
+    }
+  });
   app2.post("/api/auth/login", async (c) => {
     const b = await body(c, external_exports.object({ username: external_exports.string().max(80), password: external_exports.string().max(200) }));
     const ident = b.username.trim();
-    const email3 = EMAIL.test(ident.toLowerCase()) ? ident.toLowerCase() : "";
+    const email3 = EMAIL2.test(ident.toLowerCase()) ? ident.toLowerCase() : "";
     const k = ident.toLowerCase() + "|" + (c.req.header("x-forwarded-for") ?? "");
     if (throttle.blocked(k, now())) return err(c, 429, "throttled", "Zu viele Fehlversuche. Bitte warte 15 Minuten.");
     let u = email3 ? db.prepare("SELECT id, username, display_name, password_hash FROM users WHERE email = ?").get(email3) : db.prepare("SELECT id, username, display_name, password_hash FROM users WHERE username = ?").get(ident);

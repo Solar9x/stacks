@@ -426,6 +426,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN email TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS users_email ON users(email) WHERE email IS NOT NULL;
   `,
+  // 7: Supabase Auth user id, so a Google sign-in finds the same account again.
+  `
+  ALTER TABLE users ADD COLUMN auth_user_id TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS users_auth_user_id ON users(auth_user_id) WHERE auth_user_id IS NOT NULL;
+  `,
 ];
 
 export function openDb(path: string, options?: { readOnly?: boolean }): DB {

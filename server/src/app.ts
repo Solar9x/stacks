@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { AccountError, type AccountDirectory, type RemoteUser } from './accounts/supabase';
 import { createSession, DevSessions, devPasswordOk, endSession, hashPassword, LoginThrottle, newUserId, sessionUser, USERNAME, verifyPassword } from './auth';
 import { allowedReturn, authorizationRedirect, displayFromGoogle, exchangeCode, googleConfigured, newVerifier, pendingCookie, readPending, usernameBase, verifyGoogleIdToken } from './auth/google';
+import { readGoogleIdentity } from './auth/supabase';
 import { EMAIL, readSignup, sendResend, signupToken, type PendingSignup } from './auth/email';
 import type { Config } from './config';
 import { tx, type DB } from './db';
@@ -24,7 +25,7 @@ import { logoFile, logoMapping, type LogoCategory } from './universe/logos';
 import type { UniverseRunner } from './universe/runner';
 import type { SearchResult } from './market/types';
 
-export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null; accounts?: AccountDirectory | null; mail?: (mail: { to: string; subject: string; text: string }) => Promise<void> };
+export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null; accounts?: AccountDirectory | null; mail?: (mail: { to: string; subject: string; text: string }) => Promise<void>; authFetch?: typeof fetch };
 type Env = { Variables: { userId: string; token: string } };
 
 const KEY = /^[A-Za-z0-9.\-]{1,24}:[A-Za-z0-9 .\-]{2,20}$/;
@@ -116,7 +117,7 @@ export function createApp(deps: AppDeps) {
     if (byName && byName.id !== u.id) return 'conflict';
     if (db.prepare('SELECT 1 FROM users WHERE id = ?').get(u.id)) return 'ok';
     tx(db, () => {
-      db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email) VALUES (?, ?, ?, ?, ?, ?, ?)').run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null);
+      db.prepare('INSERT INTO users (id, username, display_name, password_hash, created_at, google_sub, email, auth_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(u.id, u.username, u.displayName, u.passwordHash, u.createdAt, u.googleSub ?? null, u.email ?? null, u.authUserId ?? null);
       openAccount(db, u.id, cfg.trading.startingCash, u.createdAt);
       L.initProfile(db, u.id, u.createdAt);
     });
@@ -214,6 +215,57 @@ export function createApp(deps: AppDeps) {
     }
     const session = createSession(db, id, t, cfg.sessionDays);
     return c.redirect(appReturn('auth=' + encodeURIComponent(session), ret), 302);
+  });
+
+  const remember = (u: RemoteUser) => {
+    if (ensureShadow(u) === 'conflict') return 'conflict' as const;
+    db.prepare('UPDATE users SET google_sub = COALESCE(?, google_sub), email = COALESCE(?, email), auth_user_id = COALESCE(?, auth_user_id) WHERE id = ?').run(u.googleSub ?? null, u.email ?? null, u.authUserId ?? null, u.id);
+    return 'ok' as const;
+  };
+  app.post('/api/auth/supabase', async (c) => {
+    const b = await body(c, z.object({ accessToken: z.string().min(20).max(8000) }));
+    if (!cfg.supabase.url || !cfg.supabase.serviceRoleKey) return err(c, 503, 'accounts_unavailable', 'Die Anmeldung mit Google ist noch nicht eingerichtet.');
+    const identity = await readGoogleIdentity(cfg.supabase.url, cfg.supabase.serviceRoleKey, b.accessToken, deps.authFetch ?? fetch);
+    if (identity === 'unavailable') return err(c, 503, 'accounts_unavailable', 'Die Anmeldung mit Google ist gerade nicht erreichbar. Versuch es gleich noch einmal.');
+    if (identity === 'unverified') return err(c, 401, 'unverified', 'Google hat die E-Mail-Adresse nicht bestätigt.');
+    if (identity === 'invalid') return err(c, 401, 'bad_credentials', 'Die Google-Anmeldung ist abgelaufen. Versuch es noch einmal.');
+    const finish = (user: { id: string; username: string; displayName: string }) => {
+      const token = createSession(db, user.id, now(), cfg.sessionDays);
+      return c.json({ token, user });
+    };
+    try {
+      const bySub = accounts ? await accounts.findByGoogleSub(identity.sub) : db.prepare('SELECT id, username, display_name, google_sub, auth_user_id FROM users WHERE google_sub = ?').get(identity.sub) as { id: string; username: string; display_name: string; google_sub: string | null; auth_user_id: string | null } | undefined;
+      const byAuth = !bySub && accounts ? await accounts.findByAuthUserId(identity.authUserId) : !bySub ? db.prepare('SELECT id, username, display_name, google_sub, auth_user_id FROM users WHERE auth_user_id = ?').get(identity.authUserId) as { id: string; username: string; display_name: string; google_sub: string | null; auth_user_id: string | null } | undefined : null;
+      const byEmail = !bySub && !byAuth && accounts ? await accounts.findByEmail(identity.email) : !bySub && !byAuth ? db.prepare('SELECT id, username, display_name, google_sub, auth_user_id FROM users WHERE email = ?').get(identity.email) as { id: string; username: string; display_name: string; google_sub: string | null; auth_user_id: string | null } | undefined : null;
+      const existing = bySub || byAuth || byEmail;
+      if (existing) {
+        const sub = 'googleSub' in existing ? existing.googleSub : existing.google_sub;
+        const authId = 'authUserId' in existing ? existing.authUserId : existing.auth_user_id;
+        if ((sub && sub !== identity.sub) || (authId && authId !== identity.authUserId)) return err(c, 409, 'account_conflict', 'Diese E-Mail gehört schon zu einem anderen Konto.');
+        const linked: RemoteUser = { id: existing.id, username: existing.username, displayName: 'displayName' in existing ? existing.displayName : existing.display_name, passwordHash: 'passwordHash' in existing ? existing.passwordHash : '', createdAt: now(), googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId };
+        if (accounts) await accounts.link(existing.id, { googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId });
+        if (remember(linked) === 'conflict') return err(c, 409, 'account_conflict', 'Diese E-Mail gehört schon zu einem anderen Konto.');
+        return finish({ id: linked.id, username: linked.username, displayName: linked.displayName });
+      }
+      const base = usernameBase(identity.email);
+      let username = base;
+      for (let n = 0; n < 40; n++) {
+        username = (n === 0 ? base : base.slice(0, 18) + n).slice(0, 20);
+        const takenLocal = db.prepare('SELECT 1 FROM users WHERE username = ?').get(username);
+        const takenRemote = accounts ? await accounts.findByUsername(username) : null;
+        if (!takenLocal && !takenRemote) break;
+      }
+      const id = newUserId();
+      const created: RemoteUser = { id, username, displayName: displayFromGoogle(identity.givenName, username), passwordHash: '', createdAt: now(), googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId };
+      if (accounts && await accounts.insert(created) === 'taken') return err(c, 409, 'account_conflict', 'Diese E-Mail gehört schon zu einem anderen Konto.');
+      if (remember(created) === 'conflict') {
+        if (accounts) await accounts.remove(id).catch(() => undefined);
+        return err(c, 409, 'account_conflict', 'Diese E-Mail gehört schon zu einem anderen Konto.');
+      }
+      return finish({ id, username, displayName: created.displayName });
+    } catch (e) {
+      return accountDown(c, e);
+    }
   });
 
   app.post('/api/auth/login', async (c) => {

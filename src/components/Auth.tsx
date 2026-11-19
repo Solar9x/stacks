@@ -1,23 +1,24 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './Extras';
 import { Btn, Notice, Segmented } from './ui';
 import { C, onStyles } from '../lib/feedback';
-import { api, API_URL, ApiError, type User } from '../lib/api';
+import { api, ApiError, type User } from '../lib/api';
 import { setToken } from '../lib/session';
+import { signInWithGoogle } from '../lib/supabase';
 
 const USERNAME = /^[a-zA-Z0-9_.-]{3,20}$/;
 const EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/i;
 
 // Anmelden oder Konto anlegen. Bewusst ohne E-Mail, Telefonnummer oder echten Namen.
-function PressableGoogle({ onPress }: { onPress: () => void }) {
+function PressableGoogle({ onPress, busy }: { onPress: () => void; busy: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Mit Google anmelden" style={a.google}>
-      <Ionicons name="logo-google" size={18} color={C.ink} />
-      <Text style={a.googleT}>Mit Google anmelden</Text>
+    <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityState={{ busy, disabled: busy }} accessibilityLabel="Mit Google fortfahren" style={[a.google, busy && { opacity: 0.65 }]}>
+      {busy ? <ActivityIndicator color={C.ink} /> : <Ionicons name="logo-google" size={18} color={C.ink} />}
+      <Text style={a.googleT}>{busy ? 'Weiter zu Google…' : 'Mit Google fortfahren'}</Text>
     </Pressable>
   );
 }
@@ -33,6 +34,7 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(startError ?? null);
   const [sent, setSent] = useState<string | null>(null);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   const reg = mode === 'register';
   let problem: string | null = null;
@@ -92,7 +94,19 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
             <Segmented items={[['register', 'Neu hier'], ['login', 'Anmelden']]} value={mode} onChange={(v) => { setMode(v); setErr(null); setSent(null); }} />
           </View>
           {Platform.OS === 'web' && (
-            <PressableGoogle onPress={() => { location.assign(API_URL + '/api/auth/google?return=' + encodeURIComponent(location.origin)); }} />
+            <>
+              <PressableGoogle busy={googleBusy} onPress={() => {
+                setGoogleBusy(true);
+                setErr(null);
+                void signInWithGoogle(location.origin + '/auth/callback').then((result) => {
+                  if (result.error) {
+                    setErr(result.error);
+                    setGoogleBusy(false);
+                  }
+                });
+              }} />
+              <View style={a.or}><View style={a.orLine} /><Text style={a.orT}>oder</Text><View style={a.orLine} /></View>
+            </>
           )}
 
           {offline && <Notice tone="bad" icon="cloud-offline" title="Server nicht erreichbar">{offline}</Notice>}
@@ -132,8 +146,11 @@ const mkA = () => StyleSheet.create({
   priv: { flexDirection: 'row', gap: 10, backgroundColor: C.okBg, borderRadius: 18, padding: 14, marginTop: 22 },
   privT: { flex: 1, color: C.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
   fine: { color: C.mute, fontSize: 12.5, lineHeight: 18, marginTop: 12, textAlign: 'center' },
-  google: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 13 },
+  google: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 14 },
   googleT: { color: C.ink, fontSize: 16, fontWeight: '800' },
+  or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 },
+  orLine: { flex: 1, height: 1, backgroundColor: C.line },
+  orT: { color: C.mute, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
 });
 let a: any;
 onStyles(() => { a = mkA(); });

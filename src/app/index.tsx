@@ -11,6 +11,7 @@ import { Btn } from '../components/ui';
 import { api, API_URL, getConfig, setUnauthorizedHandler, type ServerConfig } from '../lib/api';
 import { C, prefs, themeBus } from '../lib/feedback';
 import { getToken, setToken } from '../lib/session';
+import { signOutGoogle } from '../lib/supabase';
 import { useProfile } from '../lib/store';
 
 // Im Browser bleibt die App im Handy-Format (höchstens 480 Pixel breit) und steht in der Mitte
@@ -70,6 +71,7 @@ useEffect(() => {
 }, [loadCfg]);
 const logout = async () => {
   try { await api('POST', '/api/auth/logout'); } catch {}
+  await signOutGoogle();
   await setToken(null);
   setAuthed(false);
 };
