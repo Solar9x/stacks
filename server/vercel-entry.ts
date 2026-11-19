@@ -6,10 +6,10 @@ import { ensureBrowseSeed } from './src/universe/seed';
 import seedBytes from '../api/universe-seed.db';
 
 let app: ReturnType<typeof createRuntime>['app'] | null = null;
+let seedNote = 'pending';
 
 function seedFile() {
-  const external = [join(process.cwd(), 'api', 'universe-seed.db'), join(process.cwd(), 'universe-seed.db'), '/var/task/api/universe-seed.db'].find((path) => existsSync(path));
-  if (external) return external;
+  // The deployed copy sits on a read-only disk. SQLite refuses to open it there, so the bytes baked into this function are written to the writable temp directory.
   const baked = join(tmpdir(), 'divito-universe-seed.db');
   if (!existsSync(baked)) writeFileSync(baked, Buffer.from(seedBytes));
   return baked;
@@ -29,10 +29,13 @@ function getApp() {
     const runtime = createRuntime({ background: false });
     try {
       const loaded = ensureBrowseSeed(runtime.db, seedFile());
-      console.log(`[divito] universe seed ${loaded ? 'loaded' : 'skip'} ${Date.now() - started}`);
+      seedNote = loaded ? 'loaded' : 'skip';
+      console.log(`[divito] universe seed ${seedNote} ${Date.now() - started}`);
     } catch (error) {
+      seedNote = error instanceof Error ? error.message.slice(0, 180) : 'failed';
       console.error('[divito] universe seed failed', error);
     }
+    process.env.DIVITO_SEED = seedNote;
     app = runtime.app;
     process.stderr.write(`[divito] app ready ${Date.now() - started}\n`);
   }

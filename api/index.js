@@ -29000,7 +29000,7 @@ function createApp(deps) {
   app2.get("/api/health", (c) => {
     const cryptos = db.prepare("SELECT COUNT(*) AS n FROM market_instruments WHERE class = 'crypto' AND active = 1 AND app_key IS NOT NULL").get().n;
     const logos = db.prepare("SELECT COUNT(*) AS n FROM asset_logos WHERE status = 'verified'").get().n;
-    return c.json({ ok: true, cryptos, logos });
+    return c.json({ ok: true, cryptos, logos, seed: process.env.DIVITO_SEED ?? "unknown" });
   });
   app2.get("/api/logo/:id", (c) => {
     const id = Number(c.req.param("id"));
@@ -30678,9 +30678,8 @@ var universe_seed_default = __toBinaryNode("U1FMaXRlIGZvcm1hdCAzABAAAgIAQCAgAAAA
 
 // server/vercel-entry.ts
 var app = null;
+var seedNote = "pending";
 function seedFile() {
-  const external2 = [(0, import_node_path2.join)(process.cwd(), "api", "universe-seed.db"), (0, import_node_path2.join)(process.cwd(), "universe-seed.db"), "/var/task/api/universe-seed.db"].find((path) => (0, import_node_fs3.existsSync)(path));
-  if (external2) return external2;
   const baked = (0, import_node_path2.join)((0, import_node_os.tmpdir)(), "divito-universe-seed.db");
   if (!(0, import_node_fs3.existsSync)(baked)) (0, import_node_fs3.writeFileSync)(baked, Buffer.from(universe_seed_default));
   return baked;
@@ -30698,10 +30697,13 @@ function getApp() {
     const runtime = createRuntime({ background: false });
     try {
       const loaded = ensureBrowseSeed(runtime.db, seedFile());
-      console.log(`[divito] universe seed ${loaded ? "loaded" : "skip"} ${Date.now() - started}`);
+      seedNote = loaded ? "loaded" : "skip";
+      console.log(`[divito] universe seed ${seedNote} ${Date.now() - started}`);
     } catch (error62) {
+      seedNote = error62 instanceof Error ? error62.message.slice(0, 180) : "failed";
       console.error("[divito] universe seed failed", error62);
     }
+    process.env.DIVITO_SEED = seedNote;
     app = runtime.app;
     process.stderr.write(`[divito] app ready ${Date.now() - started}
 `);

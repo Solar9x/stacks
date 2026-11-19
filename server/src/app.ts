@@ -87,7 +87,7 @@ export function createApp(deps: AppDeps) {
   app.get('/api/health', (c) => {
     const cryptos = (db.prepare("SELECT COUNT(*) AS n FROM market_instruments WHERE class = 'crypto' AND active = 1 AND app_key IS NOT NULL").get() as { n: number }).n;
     const logos = (db.prepare("SELECT COUNT(*) AS n FROM asset_logos WHERE status = 'verified'").get() as { n: number }).n;
-    return c.json({ ok: true, cryptos, logos });
+    return c.json({ ok: true, cryptos, logos, seed: process.env.DIVITO_SEED ?? 'unknown' });
   });
   // Verified Massive branding, already fetched with the server key and checked against the branding path.
   // The browser receives these bytes only. It never sees the Massive URL or the API key, and it cannot pass its own URL.
