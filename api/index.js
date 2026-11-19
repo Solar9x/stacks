@@ -28995,7 +28995,11 @@ function createApp(deps) {
   };
   const devSessions = new DevSessions();
   const lctx = (c) => ({ db, userId: c.get("userId"), now: now(), tzOffset: tzOffset(c), devTools: devSessions.has(c.get("token")) });
-  app2.get("/api/health", (c) => c.json({ ok: true }));
+  app2.get("/api/health", (c) => {
+    const cryptos = db.prepare("SELECT COUNT(*) AS n FROM market_instruments WHERE class = 'crypto' AND active = 1 AND app_key IS NOT NULL").get().n;
+    const logos = db.prepare("SELECT COUNT(*) AS n FROM asset_logos WHERE status = 'verified'").get().n;
+    return c.json({ ok: true, cryptos, logos });
+  });
   app2.get("/api/logo/:id", (c) => {
     const id = Number(c.req.param("id"));
     const f = Number.isSafeInteger(id) && id > 0 ? logoFile(db, id) : void 0;
@@ -29190,7 +29194,18 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
         const sub2 = "googleSub" in existing ? existing.googleSub : existing.google_sub;
         const authId = "authUserId" in existing ? existing.authUserId : existing.auth_user_id;
         if (sub2 && sub2 !== identity.sub || authId && authId !== identity.authUserId) return err(c, 409, "account_conflict", "Diese E-Mail geh\xF6rt schon zu einem anderen Konto.");
-        const linked = { id: existing.id, username: existing.username, displayName: "displayName" in existing ? existing.displayName : existing.display_name, passwordHash: "passwordHash" in existing ? existing.passwordHash : "", createdAt: now(), googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId };
+        const linked = {
+          id: existing.id,
+          username: existing.username,
+          displayName: "displayName" in existing ? existing.displayName : existing.display_name,
+          passwordHash: "passwordHash" in existing ? existing.passwordHash : "",
+          createdAt: "createdAt" in existing ? existing.createdAt : now(),
+          googleSub: identity.sub,
+          email: identity.email,
+          authUserId: identity.authUserId,
+          onboarded: "onboarded" in existing ? existing.onboarded : void 0,
+          startLevel: "startLevel" in existing ? existing.startLevel : void 0
+        };
         if (accounts) await accounts.link(existing.id, { googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId });
         if (remember(linked) === "conflict") return err(c, 409, "account_conflict", "Diese E-Mail geh\xF6rt schon zu einem anderen Konto.");
         return finish({ id: linked.id, username: linked.username, displayName: linked.displayName });
@@ -29347,12 +29362,16 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
     const token = h.startsWith("Bearer ") ? h.slice(7) : "";
     const userId = token ? sessionUser(db, token, now()) : null;
     if (!userId) return err(c, 401, "unauthorized", "Bitte melde dich an.");
-    if (accounts && !db.prepare("SELECT 1 FROM users WHERE id = ?").get(userId)) {
-      try {
-        const remote = await accounts.findById(userId);
-        if (remote) ensureShadow(remote);
-      } catch (e) {
-        return accountDown(c, e);
+    if (accounts) {
+      const local = db.prepare("SELECT 1 FROM users WHERE id = ?").get(userId);
+      const answered = local ? loadRaw(db, userId).onboarded : false;
+      if (!local || !answered) {
+        try {
+          const remote = await accounts.findById(userId);
+          if (remote) ensureShadow(remote);
+        } catch (e) {
+          if (!local) return accountDown(c, e);
+        }
       }
     }
     c.set("userId", userId);
@@ -30655,7 +30674,7 @@ function ensureBrowseSeed(db, seedPath) {
 // server/vercel-entry.ts
 var app = null;
 function seedFile() {
-  const candidates = [(0, import_node_path2.join)(process.cwd(), "api", "universe-seed.db"), (0, import_node_path2.join)(process.cwd(), "universe-seed.db")];
+  const candidates = [(0, import_node_path2.join)(process.cwd(), "api", "universe-seed.db"), (0, import_node_path2.join)(process.cwd(), "universe-seed.db"), "/var/task/api/universe-seed.db"];
   return candidates.find((path) => (0, import_node_fs3.existsSync)(path));
 }
 function getApp() {

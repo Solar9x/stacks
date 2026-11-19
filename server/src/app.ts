@@ -84,7 +84,11 @@ export function createApp(deps: AppDeps) {
   const lctx = (c: Context<Env>): L.LearningCtx => ({ db, userId: c.get('userId'), now: now(), tzOffset: tzOffset(c), devTools: devSessions.has(c.get('token')) });
 
   // ---------- public ----------
-  app.get('/api/health', (c) => c.json({ ok: true }));
+  app.get('/api/health', (c) => {
+    const cryptos = (db.prepare("SELECT COUNT(*) AS n FROM market_instruments WHERE class = 'crypto' AND active = 1 AND app_key IS NOT NULL").get() as { n: number }).n;
+    const logos = (db.prepare("SELECT COUNT(*) AS n FROM asset_logos WHERE status = 'verified'").get() as { n: number }).n;
+    return c.json({ ok: true, cryptos, logos });
+  });
   // Verified Massive branding, already fetched with the server key and checked against the branding path.
   // The browser receives these bytes only. It never sees the Massive URL or the API key, and it cannot pass its own URL.
   app.get('/api/logo/:id', (c) => {
@@ -282,7 +286,15 @@ export function createApp(deps: AppDeps) {
         const sub = 'googleSub' in existing ? existing.googleSub : existing.google_sub;
         const authId = 'authUserId' in existing ? existing.authUserId : existing.auth_user_id;
         if ((sub && sub !== identity.sub) || (authId && authId !== identity.authUserId)) return err(c, 409, 'account_conflict', 'Diese E-Mail gehört schon zu einem anderen Konto.');
-        const linked: RemoteUser = { id: existing.id, username: existing.username, displayName: 'displayName' in existing ? existing.displayName : existing.display_name, passwordHash: 'passwordHash' in existing ? existing.passwordHash : '', createdAt: now(), googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId };
+        const linked: RemoteUser = {
+          id: existing.id, username: existing.username,
+          displayName: 'displayName' in existing ? existing.displayName : existing.display_name,
+          passwordHash: 'passwordHash' in existing ? existing.passwordHash : '',
+          createdAt: 'createdAt' in existing ? existing.createdAt : now(),
+          googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId,
+          onboarded: 'onboarded' in existing ? existing.onboarded : undefined,
+          startLevel: 'startLevel' in existing ? existing.startLevel : undefined,
+        };
         if (accounts) await accounts.link(existing.id, { googleSub: identity.sub, email: identity.email, authUserId: identity.authUserId });
         if (remember(linked) === 'conflict') return err(c, 409, 'account_conflict', 'Diese E-Mail gehört schon zu einem anderen Konto.');
         return finish({ id: linked.id, username: linked.username, displayName: linked.displayName });
@@ -439,12 +451,16 @@ export function createApp(deps: AppDeps) {
     const token = h.startsWith('Bearer ') ? h.slice(7) : '';
     const userId = token ? sessionUser(db, token, now()) : null;
     if (!userId) return err(c, 401, 'unauthorized', 'Bitte melde dich an.');
-    if (accounts && !db.prepare('SELECT 1 FROM users WHERE id = ?').get(userId)) {
-      try {
-        const remote = await accounts.findById(userId);
-        if (remote) ensureShadow(remote);
-      } catch (e) {
-        return accountDown(c, e);
+    if (accounts) {
+      const local = db.prepare('SELECT 1 FROM users WHERE id = ?').get(userId);
+      const answered = local ? L.loadRaw(db, userId).onboarded : false;
+      if (!local || !answered) {
+        try {
+          const remote = await accounts.findById(userId);
+          if (remote) ensureShadow(remote);
+        } catch (e) {
+          if (!local) return accountDown(c, e);
+        }
       }
     }
     c.set('userId', userId);

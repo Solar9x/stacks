@@ -6,7 +6,7 @@ import { ensureBrowseSeed } from './src/universe/seed';
 let app: ReturnType<typeof createRuntime>['app'] | null = null;
 
 function seedFile() {
-  const candidates = [join(process.cwd(), 'api', 'universe-seed.db'), join(process.cwd(), 'universe-seed.db')];
+  const candidates = [join(process.cwd(), 'api', 'universe-seed.db'), join(process.cwd(), 'universe-seed.db'), '/var/task/api/universe-seed.db'];
   return candidates.find((path) => existsSync(path));
 }
 
