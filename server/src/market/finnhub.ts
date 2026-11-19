@@ -77,7 +77,8 @@ export class FinnhubProvider implements FundamentalsProvider {
       throw new MarketDataError('upstream', 'Finnhub ist gerade nicht erreichbar.');
     }
     if (res.status === 429) throw new MarketDataError('rate_limited', 'Das Abruflimit von Finnhub ist erreicht.');
-    if (res.status === 401 || res.status === 403) throw new MarketDataError('not_configured', 'Der Finnhub-API-Schlüssel ist ungültig oder hat keinen Zugriff.');
+    if (res.status === 401) throw new MarketDataError('not_configured', 'Der Finnhub-API-Schlüssel ist ungültig oder hat keinen Zugriff.');
+    if (res.status === 403) throw new MarketDataError('plan_restricted', 'Dieser Finnhub-Tarif enthält diese Abfrage nicht.');
     if (!res.ok) throw new MarketDataError('upstream', 'Finnhub hat einen Fehler gemeldet (' + res.status + ').');
     return res.json();
   }

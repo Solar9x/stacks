@@ -29814,7 +29814,8 @@ var FinnhubProvider = class {
       throw new MarketDataError("upstream", "Finnhub ist gerade nicht erreichbar.");
     }
     if (res.status === 429) throw new MarketDataError("rate_limited", "Das Abruflimit von Finnhub ist erreicht.");
-    if (res.status === 401 || res.status === 403) throw new MarketDataError("not_configured", "Der Finnhub-API-Schl\xFCssel ist ung\xFCltig oder hat keinen Zugriff.");
+    if (res.status === 401) throw new MarketDataError("not_configured", "Der Finnhub-API-Schl\xFCssel ist ung\xFCltig oder hat keinen Zugriff.");
+    if (res.status === 403) throw new MarketDataError("plan_restricted", "Dieser Finnhub-Tarif enth\xE4lt diese Abfrage nicht.");
     if (!res.ok) throw new MarketDataError("upstream", "Finnhub hat einen Fehler gemeldet (" + res.status + ").");
     return res.json();
   }
@@ -30620,10 +30621,20 @@ var SplitQuotes = class {
     return { ...fromBase, ...fromUs };
   }
   history(key, range) {
-    return usStockSymbol(key) ? this.us.stockHistory(key, range) : this.base.history(key, range);
+    return this.usOrBase(key, () => this.us.stockHistory(key, range), () => this.base.history(key, range));
   }
   candles(key, interval) {
-    return usStockSymbol(key) ? this.us.stockCandles(key, interval) : this.base.candles(key, interval);
+    return this.usOrBase(key, () => this.us.stockCandles(key, interval), () => this.base.candles(key, interval));
+  }
+  // Finnhub quotes stay in place. Candle history falls back when that plan does not include it.
+  async usOrBase(key, primary, fallback) {
+    if (!usStockSymbol(key)) return fallback();
+    try {
+      return await primary();
+    } catch (e) {
+      if (e instanceof MarketDataError && e.code === "plan_restricted") return fallback();
+      throw e;
+    }
   }
   search(query) {
     return this.base.search(query);

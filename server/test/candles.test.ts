@@ -71,6 +71,28 @@ describe('Finnhub intervals', () => {
     await expect(provider.candles('BTC-USD:CRYPTO', '1m')).rejects.toThrow('Massive-Tarif');
     expect(crypto).toBe('1m');
   });
+
+  it('uses the other provider when Finnhub does not include candles', async () => {
+    const fetchImpl = async (url: unknown) => {
+      if (String(url).includes('/stock/candle')) return json({ error: 'no access' }, 403);
+      return json({ isOpen: false });
+    };
+    const finn = new FinnhubProvider('test', fetchImpl as typeof fetch, () => NOW);
+    const base: QuoteProvider = {
+      id: 'massive',
+      cost: () => 1,
+      async quotes() { return {}; },
+      async history() { throw new Error('history'); },
+      async candles(key, interval) {
+        return { key, range: interval, interval: '1day', currency: 'USD', timezone: 'America/New_York', candles: [{ t: NOW, o: '1', h: '2', l: '1', c: '1.5', v: '4' }], source: 'Massive' };
+      },
+      async search() { return []; },
+      async marketState() { return []; },
+    };
+    const chart = await new SplitQuotes(base, finn).candles('AAPL:NASDAQ', '1D');
+    expect(chart.source).toBe('Massive');
+    expect(chart.candles.map((c) => c.c)).toEqual(['1.5']);
+  });
 });
 
 describe('live candle', () => {
