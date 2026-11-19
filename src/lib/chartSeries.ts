@@ -2,6 +2,9 @@ export type ChartInterval = '1m' | '5m' | '15m' | '1h' | '4h' | '1D' | '1W';
 
 type ChartCandle = { t: number; o: string; h: string; l: string; c: string; v: string | null };
 
+export type ChartTrade = { id: string; side: 'buy' | 'sell'; time: number; price: string };
+export type ChartLevels = { avg: string | null; takeProfit: string | null; stopLoss: string | null; quantity: string | null };
+
 export type MarketChartProps = {
   candles: ChartCandle[];
   mode: 'candles' | 'line';
@@ -10,6 +13,8 @@ export type MarketChartProps = {
   live: { price: string; asOf: number } | null;
   onCrosshair: (point: { t: number; c: number } | null) => void;
   height?: number;
+  trades?: ChartTrade[];
+  levels?: ChartLevels | null;
 };
 
 export const INTERVAL_MS: Record<ChartInterval, number> = {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { tx } from '../src/db';
 import { D } from '../src/money';
-import { availableCash, cancelOrder, openAccount, OrderError, placeOrder, processPendingOrders } from '../src/trading/engine';
+import { availableCash, cancelOrder, openAccount, OrderError, placeOrder, processPendingOrders, setExitLevels } from '../src/trading/engine';
 import { applyBuy, applySell, replay } from '../src/trading/math';
 import { valuePortfolio, verifyLedger } from '../src/trading/portfolio';
 import { setup, uid } from './helpers';
@@ -285,6 +285,28 @@ describe('portfolio valuation', () => {
     expect(p.incomplete).toBe(false);
     const w = p.holdings.reduce((a, h) => a.add(h.weight), new D(0));
     expect(w.add(new D(p.cash).div(p.total)).toDecimalPlaces(4).toFixed()).toBe('1');
+  });
+
+  it('reports the quote-currency average and keeps exit levels across a partial sale', async () => {
+    await order({ key: 'AAPL:NASDAQ', quantity: '2' });
+    s.provider.set('AAPL:NASDAQ', '140');
+    s.clock.advance(61_000);
+    await order({ key: 'AAPL:NASDAQ', quantity: '2' });
+    const levels = setExitLevels(s.trading, USER, 'AAPL:NASDAQ', { takeProfit: '180', stopLoss: '90,5' });
+    expect(levels).toEqual({ takeProfit: '180', stopLoss: '90.5' });
+    s.clock.advance(61_000);
+    await order({ key: 'AAPL:NASDAQ', side: 'sell', quantity: '1' });
+    const p = await valuePortfolio(s.trading, USER);
+    const h = p.holdings.find((row) => row.key === 'AAPL:NASDAQ')!;
+    expect(h.quantity).toBe('3');
+    expect(new D(h.avgPrice!).toFixed()).toBe('120');
+    expect(h.takeProfit).toBe('180');
+    expect(h.stopLoss).toBe('90.5');
+    setExitLevels(s.trading, USER, 'AAPL:NASDAQ', { takeProfit: null, stopLoss: null });
+    const cleared = await valuePortfolio(s.trading, USER);
+    expect(cleared.holdings[0].takeProfit).toBeNull();
+    expect(cleared.holdings[0].stopLoss).toBeNull();
+    expect(() => setExitLevels(s.trading, USER, 'SAP:XETR', { takeProfit: '10', stopLoss: null })).toThrow(OrderError);
   });
 
   it('falls back to the last execution price when no quote is available, and says so', async () => {

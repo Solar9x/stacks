@@ -1,9 +1,11 @@
 'use no memo';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts';
+import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, HistogramSeries, LineSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker } from 'lightweight-charts';
 import { C, themeBus } from '../lib/feedback';
-import { applyLive, INTERVAL_MS, toBars, type Bar, type MarketChartProps } from '../lib/chartSeries';
+import { applyLive, INTERVAL_MS, toBars, type Bar, type ChartLevels, type MarketChartProps } from '../lib/chartSeries';
+import { placedTrades } from '../lib/chartTrades';
+import { ChartPnl } from './ChartPnl';
 import { PriceChart } from './PriceChart';
 
 const two = (n: number) => String(n).padStart(2, '0');
@@ -27,6 +29,33 @@ function options(width: number, height: number) {
   };
 }
 
+function levelOptions(levels: ChartLevels | null | undefined) {
+  if (!levels) return [];
+  const row = (id: string, raw: string | null, title: string, color: string, lineStyle: LineStyle, lineWidth: 1 | 2) => {
+    const price = Number(raw);
+    if (!raw || !Number.isFinite(price) || price <= 0) return null;
+    return { id, price, title, color, lineStyle, lineWidth, axisLabelColor: color, axisLabelTextColor: id === 'avg' ? C.bg : C.dk };
+  };
+  return [
+    row('avg', levels.avg, 'AVG ENTRY', C.ink, LineStyle.Solid, 2),
+    row('tp', levels.takeProfit, 'TAKE PROFIT', C.sun, LineStyle.Dashed, 1),
+    row('sl', levels.stopLoss, 'STOP LOSS', C.coral, LineStyle.Dotted, 1),
+  ].filter((line) => line !== null);
+}
+
+function tradeMarkers(bars: Bar[], props: MarketChartProps): SeriesMarker<number>[] {
+  return placedTrades(props.trades ?? [], bars.map((bar) => bar.time), INTERVAL_MS[props.interval]).map((trade) => ({
+    id: trade.id,
+    time: trade.time,
+    price: trade.price,
+    position: 'atPriceMiddle' as const,
+    shape: trade.side === 'buy' ? 'arrowUp' as const : 'arrowDown' as const,
+    color: trade.side === 'buy' ? C.mint : C.coral,
+    text: trade.side === 'buy' ? 'BUY' : 'SELL',
+    size: 1,
+  }));
+}
+
 function Fallback(props: MarketChartProps) {
   const price = props.live ? Number(props.live.price) : NaN;
   const merged = applyLive(toBars(props.candles), Number.isFinite(price) ? { price, asOf: props.live!.asOf } : null, INTERVAL_MS[props.interval]);
@@ -34,14 +63,17 @@ function Fallback(props: MarketChartProps) {
     t: bar.time * 1000, o: String(bar.open), h: String(bar.high), l: String(bar.low), c: String(bar.close), v: bar.volume === null ? null : String(bar.volume),
   }));
   return (
-    <PriceChart
-      candles={shown}
-      currency={props.currency}
-      height={props.height ?? 260}
-      mode={props.mode === 'candles' ? 'candles' : 'line'}
-      fmtTime={fmt(props.interval)}
-      onScrub={(point) => props.onCrosshair(point ? { t: point.t, c: point.c } : null)}
-    />
+    <View style={{ height: props.height ?? 260, position: 'relative' }}>
+      <PriceChart
+        candles={shown}
+        currency={props.currency}
+        height={props.height ?? 260}
+        mode={props.mode === 'candles' ? 'candles' : 'line'}
+        fmtTime={fmt(props.interval)}
+        onScrub={(point) => props.onCrosshair(point ? { t: point.t, c: point.c } : null)}
+      />
+      <ChartPnl levels={props.levels} price={price} currency={props.currency} />
+    </View>
   );
 }
 
@@ -56,7 +88,11 @@ export function MarketChart(props: MarketChartProps) {
   const barsRef = useRef<Bar[]>([]);
   const modeRef = useRef(mode);
   const crossRef = useRef(onCrosshair);
+  const markersRef = useRef<ISeriesMarkersPluginApi<number> | null>(null);
+  const linesRef = useRef<Map<string, IPriceLine>>(new Map());
+  const attachedRef = useRef<ISeriesApi<'Candlestick'> | ISeriesApi<'Line'> | null>(null);
   const [failed, setFailed] = useState(false);
+  const [themeTick, setThemeTick] = useState(0);
   modeRef.current = mode;
   crossRef.current = onCrosshair;
 
@@ -116,6 +152,10 @@ export function MarketChart(props: MarketChartProps) {
         observer.disconnect();
         themeBus.delete(onTheme);
         if (onMove) chart?.unsubscribeCrosshairMove(onMove);
+        try { markersRef.current?.detach(); } catch { /* chart is going away */ }
+        markersRef.current = null;
+        attachedRef.current = null;
+        linesRef.current.clear();
         chart?.remove();
         chartRef.current = null;
         candleRef.current = null;
@@ -141,6 +181,43 @@ export function MarketChart(props: MarketChartProps) {
   }, [mode]);
 
   useEffect(() => {
+    const bump = () => setThemeTick((n) => n + 1);
+    themeBus.add(bump);
+    return () => { themeBus.delete(bump); };
+  }, []);
+
+  useEffect(() => {
+    const series = mode === 'candles' ? candleRef.current : lineRef.current;
+    if (!series) return;
+    if (attachedRef.current !== series) {
+      const previous = attachedRef.current;
+      if (previous) for (const line of linesRef.current.values()) { try { previous.removePriceLine(line); } catch { /* series already removed */ } }
+      linesRef.current.clear();
+      try { markersRef.current?.detach(); } catch { /* already detached */ }
+      markersRef.current = createSeriesMarkers(series, [], { autoScale: true, zOrder: 'aboveSeries' });
+      attachedRef.current = series;
+    }
+    const bars = toBars(candles);
+    try {
+      markersRef.current?.setMarkers(tradeMarkers(bars, props));
+      const next = new Set<string>();
+      for (const level of levelOptions(props.levels)) {
+        next.add(level.id);
+        const current = linesRef.current.get(level.id);
+        if (current) current.applyOptions(level);
+        else linesRef.current.set(level.id, series.createPriceLine(level));
+      }
+      for (const [id, line] of linesRef.current) {
+        if (next.has(id)) continue;
+        series.removePriceLine(line);
+        linesRef.current.delete(id);
+      }
+    } catch {
+      setFailed(true);
+    }
+  }, [candles, props.trades, props.levels, interval, mode, height, themeTick]);
+
+  useEffect(() => {
     const price = live ? Number(live.price) : NaN;
     const next = applyLive(barsRef.current, Number.isFinite(price) ? { price, asOf: live!.asOf } : null, INTERVAL_MS[interval]);
     if (next.changed === 'none' || !candleRef.current) return;
@@ -155,6 +232,12 @@ export function MarketChart(props: MarketChartProps) {
     }
   }, [live, interval]);
 
+  const livePrice = live ? Number(live.price) : NaN;
   if (failed) return <Fallback {...props} />;
-  return <View ref={host as never} style={{ height, width: '100%', position: 'relative', overflow: 'hidden', backgroundColor: C.card }} />;
+  return (
+    <View style={{ height, width: '100%', position: 'relative' }}>
+      <View ref={host as never} style={{ height, width: '100%', position: 'relative', overflow: 'hidden', backgroundColor: C.card }} />
+      <ChartPnl levels={props.levels} price={livePrice} currency={props.currency} />
+    </View>
+  );
 }

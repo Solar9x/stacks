@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Config } from '../config';
 import { tx, type DB } from '../db';
-import { D, ZERO, cash, qtyDown, s2, sp, sq, type Dec } from '../money';
+import { D, ZERO, cash, parseDec, qtyDown, s2, sp, sq, type Dec } from '../money';
 import type { MarketService, QuoteOk } from '../market/service';
 import { applyBuy, applySell, SettlementError } from './math';
 
@@ -224,6 +224,26 @@ function settle(db: DB, o: OrderRow, f: { quantity: Dec; price: Dec; fxRate: Dec
   db.prepare(
     `UPDATE orders SET status = 'filled', reserved_cash = '0.00', filled_at = ?, updated_at = ?, filled_quantity = ?, fill_price = ?, fx_rate = ?, gross_amount = ?, fee = ?, realized_pnl = ?, quantity = COALESCE(quantity, ?) WHERE id = ?`,
   ).run(now, now, f.quantity.toFixed(), sp(f.price), f.fxRate.toDecimalPlaces(10).toFixed(), s2(g), s2(f.fee), realized, f.quantity.toFixed(), o.id);
+}
+
+// Chart levels only. They do not reserve cash, sell shares, or create an order.
+function levelPrice(v: string | null): string | null {
+  if (v === null || v.trim() === '') return null;
+  const raw = v.trim().replace(',', '.');
+  const x = parseDec(raw);
+  const dp = raw.includes('.') ? raw.split('.')[1]?.length ?? 0 : 0;
+  if (!x || !x.gt(0) || dp > 8) throw new OrderError(422, 'invalid_level', 'Bitte einen gültigen Preis eingeben.');
+  return sp(x);
+}
+
+export function setExitLevels(deps: TradingDeps, userId: string, symbol: string, levels: { takeProfit: string | null; stopLoss: string | null }) {
+  const row = position(deps.db, userId, symbol);
+  if (!row || !new D(row.quantity).gt(0)) throw new OrderError(422, 'no_position', 'Diese Linien gibt es nur bei einer offenen Position.');
+  const takeProfit = levelPrice(levels.takeProfit);
+  const stopLoss = levelPrice(levels.stopLoss);
+  deps.db.prepare('UPDATE positions SET take_profit = ?, stop_loss = ?, updated_at = ? WHERE user_id = ? AND symbol = ?')
+    .run(takeProfit, stopLoss, deps.now(), userId, symbol);
+  return { takeProfit, stopLoss };
 }
 
 // ---------- cancelling ----------

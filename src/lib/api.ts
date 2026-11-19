@@ -107,6 +107,7 @@ export type Holding = {
   key: string; name: string | null; exchange: string | null; instrumentType: string | null; currency: string; quantity: string; costBasis: string; avgCost: string;
   price: string | null; priceTime: number | null; priceSource: 'live' | 'last_trade'; freshness: Freshness | null; fxRate: string; value: string;
   unrealizedPnl: string; unrealizedPct: string; dayChange: string | null; weight: string;
+  avgPrice: string | null; takeProfit: string | null; stopLoss: string | null;
 };
 export type Portfolio = {
   currency: string; cash: string; reservedCash: string; availableCash: string; invested: string; total: string; startingCash: string;

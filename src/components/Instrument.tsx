@@ -1,6 +1,6 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
@@ -10,7 +10,7 @@ import { AssetLogo, Btn, Change, FreshBadge, Loading, Notice, Section, Segmented
 import { LESSONS } from './Lessons';
 import { C, feedback, onStyles } from '../lib/feedback';
 import { lift } from '../lib/surface';
-import { api, ApiError, enc, type History, type Instrument as Inst, type KnowledgeView, type LearnResult, type NewsItem, type Portfolio, type QuoteResult, type ServerConfig } from '../lib/api';
+import { api, ApiError, enc, type History, type Instrument as Inst, type KnowledgeView, type LearnResult, type NewsItem, type Order, type OrderHistory, type Portfolio, type QuoteResult, type ServerConfig } from '../lib/api';
 import { ago, compact, date, FRESH, money, pct, qty as fq, TYPE_DE } from '../lib/format';
 
 type Interval = '1m' | '5m' | '15m' | '1h' | '4h' | '1D' | '1W';
@@ -27,9 +27,9 @@ const timeFmt = (r: Interval) => (t: number) => {
 // Auf ein Wertpapier passende Lektionen: verbindet echtes Handeln mit dem Lernpfad
 const lessonsFor = (type: string | null) => (type === 'Crypto' ? ['blockchain', 'kryptorisiko', 'quellen'] : type === 'ETF' ? ['factsheet', 'etf', 'index'] : ['aktie', 'chart', 'risiko']).map((id) => LESSONS.find((l) => l.id === id)).filter(Boolean) as typeof LESSONS;
 
-export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn, onEvents }: {
+export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn, onEvents, onReload }: {
   k: string; cfg: ServerConfig; portfolio: Portfolio | null; onBack: () => void;
-  onTraded: (r: LearnResult) => void; onLearn: (lessonId: string) => void; onEvents: (r: LearnResult) => void;
+  onTraded: (r: LearnResult) => void; onLearn: (lessonId: string) => void; onEvents: (r: LearnResult) => void; onReload: () => void;
 }) {
   const [inst, setInst] = useState<(Inst & { fx: { rate: string } | null }) | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -44,6 +44,8 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
   const [knowErr, setKnowErr] = useState(false);
   const [ticket, setTicket] = useState<'buy' | 'sell' | null>(null);
   const [watched, setWatched] = useState(false);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [levels, setLevels] = useState<{ takeProfit: string | null; stopLoss: string | null } | null>(null);
 
   const load = useCallback(async () => {
     setErr(null);
@@ -56,6 +58,12 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
     }
   }, [k]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { setLevels(null); }, [k]);
+  useEffect(() => {
+    let live = true;
+    api<OrderHistory>('GET', '/api/orders?key=' + enc(k)).then((r) => { if (live) setOrders(r.orders); }).catch(() => { if (live) setOrders([]); });
+    return () => { live = false; };
+  }, [k, portfolio?.asOf]);
   useEffect(() => {
     let live = true;
     setHist((h) => (h && h.r === interval ? h : null));
@@ -99,6 +107,10 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
   const name = inst?.name || q?.quote.name || inst?.profile?.name || sym;
   const type = q?.quote.type ?? inst?.catalog?.instrumentType ?? inst?.universe?.type ?? null;
   const holding = portfolio?.holdings.find((h) => h.key === k) ?? null;
+  const takeProfit = levels?.takeProfit ?? holding?.takeProfit ?? null;
+  const stopLoss = levels?.stopLoss ?? holding?.stopLoss ?? null;
+  const trades = orders.filter((o) => o.status === 'filled' && o.filledAt && o.fillPrice).map((o) => ({ id: o.id, side: o.side, time: o.filledAt as number, price: o.fillPrice as string }));
+  const chartLevels = holding ? { avg: holding.avgPrice, takeProfit, stopLoss, quantity: holding.quantity } : null;
   const candles = hist?.r === interval ? hist.h?.candles ?? [] : [];
   const firstC = candles[0] ? +candles[0].c : null, lastC = candles.length ? +candles[candles.length - 1].c : null;
   const periodPct = firstC && lastC ? String(((lastC - firstC) / firstC) * 100) : null;
@@ -159,7 +171,7 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
                 <Text style={[i.sub, { textAlign: 'center' }]}>Für dieses Intervall liegen keine Kerzen vor.</Text>
               </View>
             ) : (
-              <MarketChart candles={candles} currency={cur} mode={mode} interval={interval} live={live} onCrosshair={(p) => setScrub(p)} />
+              <MarketChart candles={candles} currency={cur} mode={mode} interval={interval} live={live} trades={trades} levels={chartLevels} onCrosshair={(p) => setScrub(p)} />
             )}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
@@ -169,7 +181,7 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
             </Pressable>
           </View>
           {hist?.h?.fallback ? <Text style={[i.fine, { color: C.coral }]}>Anbieter gerade nicht erreichbar: zuletzt geladene Daten.</Text> : null}
-          <Text style={i.fine}>Tippe und ziehe über den Chart, um Kurse zu jedem Zeitpunkt zu sehen. {mode === 'candles' ? 'Grüne Kerze: Kurs gestiegen, rote: gefallen.' : ''}</Text>
+          <Text style={i.fine}>Tippe und ziehe über den Chart, um Kurse zu jedem Zeitpunkt zu sehen. {mode === 'candles' ? 'Grüne Kerze: Kurs gestiegen, rote: gefallen.' : ''}{trades.length ? ' Grüne Pfeile sind Käufe, rote Pfeile Verkäufe aus deinem Depot.' : ''}</Text>
         </View>
       )}
 
@@ -189,6 +201,16 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
             <Stat l="EINSTAND" v={money(holding.costBasis)} h="Was du bezahlt hast, inklusive Gebühren" />
             <Stat l="GEWINN / VERLUST" v={money(holding.unrealizedPnl, 'EUR', { sign: true }) + ' · ' + pct(holding.unrealizedPct)} c={+holding.unrealizedPnl >= 0 ? C.mint : C.coral} />
           </View>
+          <ExitLevels
+            currency={cur}
+            takeProfit={takeProfit}
+            stopLoss={stopLoss}
+            onSave={async (next) => {
+              const saved = await api<{ takeProfit: string | null; stopLoss: string | null }>('PATCH', '/api/positions/' + enc(k), next);
+              setLevels(saved);
+              onReload();
+            }}
+          />
         </>
       )}
 
@@ -293,6 +315,57 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
   );
 }
 
+function priceText(v: string | null) {
+  if (!v) return '';
+  const n = Number(v);
+  return Number.isFinite(n) ? String(n).replace('.', ',') : '';
+}
+function parseLevel(raw: string) {
+  const t = raw.trim().replace(/\s/g, '').replace(',', '.');
+  if (!t) return null;
+  const dp = t.includes('.') ? t.split('.')[1].length : 0;
+  if (!/^\d+(\.\d+)?$/.test(t) || !(Number(t) > 0) || dp > 8) return undefined;
+  return t;
+}
+function ExitLevels({ currency, takeProfit, stopLoss, onSave }: {
+  currency: string; takeProfit: string | null; stopLoss: string | null;
+  onSave: (next: { takeProfit: string | null; stopLoss: string | null }) => Promise<void>;
+}) {
+  const [tp, setTp] = useState(priceText(takeProfit));
+  const [sl, setSl] = useState(priceText(stopLoss));
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setTp(priceText(takeProfit)); setSl(priceText(stopLoss)); }, [takeProfit, stopLoss]);
+  const save = async () => {
+    const nextTp = parseLevel(tp);
+    const nextSl = parseLevel(sl);
+    if (nextTp === undefined || nextSl === undefined) { setErr('Bitte einen gültigen Preis eingeben oder das Feld leer lassen.'); return; }
+    setBusy(true); setErr(null);
+    try { await onSave({ takeProfit: nextTp, stopLoss: nextSl }); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <View style={i.box}>
+      <Text style={i.statL}>LINIEN IM CHART</Text>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+        <LevelField label="Gewinnmitnahme" value={tp} onChange={setTp} />
+        <LevelField label="Stop-Loss" value={sl} onChange={setSl} />
+      </View>
+      <Text style={i.fine}>Nur Markierungen in {currency}. Es wird keine Order ausgelöst.</Text>
+      {err ? <Text style={[i.fine, { color: C.coral }]}>{err}</Text> : null}
+      <Tap onPress={save} disabled={busy} style={[i.retryBtn, { marginTop: 10, alignSelf: 'flex-start', opacity: busy ? 0.6 : 1 }]}><Text style={i.retry}>{busy ? 'Speichert…' : 'Übernehmen'}</Text></Tap>
+    </View>
+  );
+}
+function LevelField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text style={i.statL}>{label}</Text>
+      <TextInput value={value} onChangeText={onChange} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={C.mute} style={i.field} />
+    </View>
+  );
+}
 function Stat({ l, v, h, c }: { l: string; v: string; h?: string; c?: string }) {
   return (
     <View style={i.stat}>
@@ -314,6 +387,7 @@ const mkI = () => StyleSheet.create({
   fine: { color: C.mute, fontSize: 12, marginTop: 10, lineHeight: 17 },
   retryBtn: { paddingHorizontal: 16, height: 38, borderRadius: 12, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   retry: { color: C.ink, fontWeight: '800', fontSize: 14 },
+  field: { marginTop: 6, height: 42, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.tile, color: C.ink, fontWeight: '800', fontSize: 16, paddingHorizontal: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   stat: { flexBasis: '47%', flexGrow: 1, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 12, ...lift },
   statL: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },

@@ -1,15 +1,19 @@
 import type { DB } from '../db';
-import { D, ZERO, cash, s2, type Dec } from '../money';
+import { D, ZERO, cash, s2, sp, type Dec } from '../money';
 import type { Freshness } from '../market/service';
 import { orderView, type OrderRow, type TradingDeps } from './engine';
-import { replay } from './math';
+import { averageFillPrices, replay } from './math';
 
-type PosRow = { symbol: string; name: string | null; exchange: string | null; instrument_type: string | null; currency: string; quantity: string; cost_basis: string };
+type PosRow = {
+  symbol: string; name: string | null; exchange: string | null; instrument_type: string | null; currency: string; quantity: string; cost_basis: string;
+  take_profit: string | null; stop_loss: string | null;
+};
 
 export type HoldingView = {
   key: string; name: string | null; exchange: string | null; instrumentType: string | null; currency: string; quantity: string; costBasis: string; avgCost: string;
   price: string | null; priceTime: number | null; priceSource: 'live' | 'last_trade'; freshness: Freshness | null;
   fxRate: string; value: string; unrealizedPnl: string; unrealizedPct: string; dayChange: string | null; weight: string;
+  avgPrice: string | null; takeProfit: string | null; stopLoss: string | null;
 };
 
 const day = (ms: number) => Math.floor(ms / 864e5);
@@ -18,6 +22,8 @@ export async function valuePortfolio(deps: TradingDeps, userId: string) {
   const { db } = deps;
   const acct = db.prepare('SELECT * FROM accounts WHERE user_id = ?').get(userId) as { cash: string; starting_cash: string; currency: string };
   const rows = db.prepare('SELECT * FROM positions WHERE user_id = ? ORDER BY symbol').all(userId) as PosRow[];
+  const fills = db.prepare("SELECT symbol, side, filled_quantity, fill_price FROM orders WHERE user_id = ? AND status = 'filled' ORDER BY filled_at, rowid").all(userId) as { symbol: string; side: 'buy' | 'sell'; filled_quantity: string; fill_price: string }[];
+  const avgPrice = averageFillPrices(fills);
   const quotes = rows.length ? await deps.market.getQuotes(rows.map((r) => r.symbol), { priority: 'normal' }) : {};
   const fxBy = new Map<string, Dec | null>();
   for (const cur of new Set(rows.map((r) => r.currency))) {
@@ -49,6 +55,8 @@ export async function valuePortfolio(deps: TradingDeps, userId: string) {
         price: px.toFixed(), priceTime: live ? q.quote.asOf : last.filled_at, priceSource: live ? 'live' : 'last_trade', freshness: live ? q.freshness : null,
         fxRate: fx.toDecimalPlaces(8).toFixed(), value: s2(value), unrealizedPnl: s2(pnl), unrealizedPct: cost.gt(0) ? pnl.div(cost).toDecimalPlaces(6).toFixed() : '0',
         dayChange: chg ? s2(chg) : null, weight: '0',
+        avgPrice: avgPrice.has(r.symbol) ? sp(avgPrice.get(r.symbol)!) : null,
+        takeProfit: r.take_profit ?? null, stopLoss: r.stop_loss ?? null,
       } as HoldingView,
     };
   });
@@ -86,8 +94,10 @@ export async function valuePortfolio(deps: TradingDeps, userId: string) {
   };
 }
 
-export function history(db: DB, userId: string) {
-  const orders = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 200').all(userId) as OrderRow[];
+export function history(db: DB, userId: string, symbol?: string) {
+  const orders = (symbol
+    ? db.prepare('SELECT * FROM orders WHERE user_id = ? AND symbol = ? ORDER BY filled_at, created_at').all(userId, symbol)
+    : db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 200').all(userId)) as OrderRow[];
   const snaps = db.prepare('SELECT day, total, cash FROM portfolio_snapshots WHERE user_id = ? ORDER BY day').all(userId) as { day: number; total: string; cash: string }[];
   return { orders: orders.map(orderView), snapshots: snaps.map((s) => ({ t: s.day * 864e5, total: s.total, cash: s.cash })) };
 }

@@ -431,6 +431,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN auth_user_id TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS users_auth_user_id ON users(auth_user_id) WHERE auth_user_id IS NOT NULL;
   `,
+  // 8: Optional chart levels on an open position. They never create or fill an order.
+  `
+  ALTER TABLE positions ADD COLUMN take_profit TEXT;
+  ALTER TABLE positions ADD COLUMN stop_loss TEXT;
+  `,
 ];
 
 export function openDb(path: string, options?: { readOnly?: boolean }): DB {

@@ -17,7 +17,7 @@ import { catalogByKey, catalogCard, searchCatalog, seedCatalog } from './market/
 import { curated, UNIVERSE } from './market/universe';
 import { ASSET_ID } from './knowledge/policy';
 import { readKnowledge } from './knowledge/service';
-import { cancelOrder, openAccount, OrderError, placeOrder, processPendingOrders, type TradingDeps } from './trading/engine';
+import { cancelOrder, openAccount, OrderError, placeOrder, processPendingOrders, setExitLevels, type TradingDeps } from './trading/engine';
 import { history, valuePortfolio, verifyLedger } from './trading/portfolio';
 import { browseUniverse, classCounts, universeItem, universeStatus, type UniverseItem } from './universe/browse';
 import { typeLabel } from './universe/classify';
@@ -691,7 +691,13 @@ export function createApp(deps: AppDeps) {
   app.get('/api/portfolio/verify', (c) => c.json(verifyLedger(db, c.get('userId'))));
   app.get('/api/orders', async (c) => {
     await processPendingOrders(trading, c.get('userId'));
-    return c.json(history(db, c.get('userId')));
+    const key = (c.req.query('key') ?? '').trim();
+    if (key && !KEY.test(key)) throw new OrderError(422, 'invalid_key', 'Ungültiges Wertpapier-Kürzel.');
+    return c.json(history(db, c.get('userId'), key || undefined));
+  });
+  app.patch('/api/positions/:key', async (c) => {
+    const b = await body(c, z.object({ takeProfit: z.string().max(30).nullable(), stopLoss: z.string().max(30).nullable() }));
+    return c.json(setExitLevels(trading, c.get('userId'), keyParam(c), b));
   });
   const orderSchema = z.object({
     clientOrderId: z.string().min(8).max(64).regex(/^[A-Za-z0-9-]+$/),

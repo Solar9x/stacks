@@ -36,6 +36,34 @@ export class SettlementError extends Error {
 export type ReplayOrder = { symbol: string; side: 'buy' | 'sell'; filled_quantity: string; fill_price: string; fx_rate: string; fee: string };
 
 // Rebuilds cash and positions purely from the starting balance and filled orders (in fill order).
+export type FillOrder = { symbol: string; side: 'buy' | 'sell'; filled_quantity: string; fill_price: string };
+
+// Weighted average fill price of the shares still held, in the instrument currency.
+// Sells reduce that average proportionally, the same way the EUR cost basis is reduced.
+// Fees stay out of this price: the chart axis is the traded price, not the euro cost.
+export function averageFillPrices(orders: FillOrder[]) {
+  const pos = new Map<string, { quantity: Dec; cost: Dec }>();
+  for (const o of orders) {
+    const q = new D(o.filled_quantity);
+    const px = new D(o.fill_price);
+    if (!q.gt(0) || !px.gt(0)) continue;
+    const cur = pos.get(o.symbol) ?? { quantity: ZERO, cost: ZERO };
+    if (o.side === 'buy') {
+      pos.set(o.symbol, { quantity: cur.quantity.add(q), cost: cur.cost.add(q.mul(px)) });
+      continue;
+    }
+    if (!cur.quantity.gt(0)) continue;
+    const take = q.gt(cur.quantity) ? cur.quantity : q;
+    const part = cur.cost.mul(take).div(cur.quantity);
+    const left = cur.quantity.sub(take);
+    if (left.lte(0)) pos.delete(o.symbol);
+    else pos.set(o.symbol, { quantity: left, cost: cur.cost.sub(part) });
+  }
+  const out = new Map<string, Dec>();
+  for (const [symbol, p] of pos) if (p.quantity.gt(0)) out.set(symbol, p.cost.div(p.quantity));
+  return out;
+}
+
 export function replay(startingCash: string, orders: ReplayOrder[]) {
   let c = new D(startingCash);
   const pos = new Map<string, Pos>();

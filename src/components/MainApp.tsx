@@ -410,7 +410,7 @@ const seenTerm = (id: string) => { const t: string[] = P.terms || []; if (!t.inc
 
 let body;
 if (tab !== 'learn' && inst) {
-body = <InstrumentScreen key={inst} k={inst} cfg={cfg} portfolio={pf.p} onBack={() => setInst(null)} onTraded={onTraded} onLearn={learnLesson} onEvents={act.apply} />;
+body = <InstrumentScreen key={inst} k={inst} cfg={cfg} portfolio={pf.p} onBack={() => setInst(null)} onTraded={onTraded} onLearn={learnLesson} onEvents={act.apply} onReload={() => { pf.reload(); }} />;
 } else if (tab === 'markets') {
 body = <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
 } else if (tab === 'depot' && scen) {

@@ -22682,6 +22682,11 @@ var MIGRATIONS = [
   `
   ALTER TABLE users ADD COLUMN auth_user_id TEXT;
   CREATE UNIQUE INDEX IF NOT EXISTS users_auth_user_id ON users(auth_user_id) WHERE auth_user_id IS NOT NULL;
+  `,
+  // 8: Optional chart levels on an open position. They never create or fill an order.
+  `
+  ALTER TABLE positions ADD COLUMN take_profit TEXT;
+  ALTER TABLE positions ADD COLUMN stop_loss TEXT;
   `
 ];
 function openDb(path, options) {
@@ -27092,6 +27097,16 @@ var qtyDown = (v) => v.toDecimalPlaces(QTY_DP, decimal_default.ROUND_DOWN);
 var s2 = (v) => cash(v).toFixed(CASH_DP);
 var sq = (v) => v.toDecimalPlaces(QTY_DP, decimal_default.ROUND_DOWN).toFixed();
 var sp = (v) => v.toDecimalPlaces(8).toFixed();
+function parseDec(v) {
+  if (typeof v === "number") {
+    if (!Number.isFinite(v)) return null;
+    v = String(v);
+  }
+  if (typeof v !== "string") return null;
+  const t = v.trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$/.test(t)) return null;
+  return new D(t);
+}
 
 // server/src/knowledge/calculate.ts
 var METHOD_TEXT = {
@@ -27251,6 +27266,28 @@ var SettlementError = class extends Error {
     this.code = code;
   }
 };
+function averageFillPrices(orders) {
+  const pos = /* @__PURE__ */ new Map();
+  for (const o of orders) {
+    const q = new D(o.filled_quantity);
+    const px = new D(o.fill_price);
+    if (!q.gt(0) || !px.gt(0)) continue;
+    const cur = pos.get(o.symbol) ?? { quantity: ZERO, cost: ZERO };
+    if (o.side === "buy") {
+      pos.set(o.symbol, { quantity: cur.quantity.add(q), cost: cur.cost.add(q.mul(px)) });
+      continue;
+    }
+    if (!cur.quantity.gt(0)) continue;
+    const take = q.gt(cur.quantity) ? cur.quantity : q;
+    const part = cur.cost.mul(take).div(cur.quantity);
+    const left = cur.quantity.sub(take);
+    if (left.lte(0)) pos.delete(o.symbol);
+    else pos.set(o.symbol, { quantity: left, cost: cur.cost.sub(part) });
+  }
+  const out = /* @__PURE__ */ new Map();
+  for (const [symbol2, p] of pos) if (p.quantity.gt(0)) out.set(symbol2, p.cost.div(p.quantity));
+  return out;
+}
 function replay(startingCash, orders) {
   let c = new D(startingCash);
   const pos = /* @__PURE__ */ new Map();
@@ -27480,6 +27517,22 @@ function settle2(db, o, f, now) {
     `UPDATE orders SET status = 'filled', reserved_cash = '0.00', filled_at = ?, updated_at = ?, filled_quantity = ?, fill_price = ?, fx_rate = ?, gross_amount = ?, fee = ?, realized_pnl = ?, quantity = COALESCE(quantity, ?) WHERE id = ?`
   ).run(now, now, f.quantity.toFixed(), sp(f.price), f.fxRate.toDecimalPlaces(10).toFixed(), s2(g), s2(f.fee), realized, f.quantity.toFixed(), o.id);
 }
+function levelPrice(v) {
+  if (v === null || v.trim() === "") return null;
+  const raw2 = v.trim().replace(",", ".");
+  const x = parseDec(raw2);
+  const dp = raw2.includes(".") ? raw2.split(".")[1]?.length ?? 0 : 0;
+  if (!x || !x.gt(0) || dp > 8) throw new OrderError(422, "invalid_level", "Bitte einen g\xFCltigen Preis eingeben.");
+  return sp(x);
+}
+function setExitLevels(deps, userId, symbol2, levels) {
+  const row = position(deps.db, userId, symbol2);
+  if (!row || !new D(row.quantity).gt(0)) throw new OrderError(422, "no_position", "Diese Linien gibt es nur bei einer offenen Position.");
+  const takeProfit = levelPrice(levels.takeProfit);
+  const stopLoss = levelPrice(levels.stopLoss);
+  deps.db.prepare("UPDATE positions SET take_profit = ?, stop_loss = ?, updated_at = ? WHERE user_id = ? AND symbol = ?").run(takeProfit, stopLoss, deps.now(), userId, symbol2);
+  return { takeProfit, stopLoss };
+}
 function cancelOrder(deps, userId, orderId) {
   return tx(deps.db, () => {
     const o = deps.db.prepare("SELECT * FROM orders WHERE id = ? AND user_id = ?").get(orderId, userId);
@@ -27557,6 +27610,8 @@ async function valuePortfolio(deps, userId) {
   const { db } = deps;
   const acct = db.prepare("SELECT * FROM accounts WHERE user_id = ?").get(userId);
   const rows = db.prepare("SELECT * FROM positions WHERE user_id = ? ORDER BY symbol").all(userId);
+  const fills = db.prepare("SELECT symbol, side, filled_quantity, fill_price FROM orders WHERE user_id = ? AND status = 'filled' ORDER BY filled_at, rowid").all(userId);
+  const avgPrice = averageFillPrices(fills);
   const quotes = rows.length ? await deps.market.getQuotes(rows.map((r) => r.symbol), { priority: "normal" }) : {};
   const fxBy = /* @__PURE__ */ new Map();
   for (const cur of new Set(rows.map((r) => r.currency))) {
@@ -27599,7 +27654,10 @@ async function valuePortfolio(deps, userId) {
         unrealizedPnl: s2(pnl),
         unrealizedPct: cost.gt(0) ? pnl.div(cost).toDecimalPlaces(6).toFixed() : "0",
         dayChange: chg ? s2(chg) : null,
-        weight: "0"
+        weight: "0",
+        avgPrice: avgPrice.has(r.symbol) ? sp(avgPrice.get(r.symbol)) : null,
+        takeProfit: r.take_profit ?? null,
+        stopLoss: r.stop_loss ?? null
       }
     };
   });
@@ -27633,8 +27691,8 @@ async function valuePortfolio(deps, userId) {
     asOf: deps.now()
   };
 }
-function history(db, userId) {
-  const orders = db.prepare("SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 200").all(userId);
+function history(db, userId, symbol2) {
+  const orders = symbol2 ? db.prepare("SELECT * FROM orders WHERE user_id = ? AND symbol = ? ORDER BY filled_at, created_at").all(userId, symbol2) : db.prepare("SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 200").all(userId);
   const snaps = db.prepare("SELECT day, total, cash FROM portfolio_snapshots WHERE user_id = ? ORDER BY day").all(userId);
   return { orders: orders.map(orderView), snapshots: snaps.map((s) => ({ t: s.day * 864e5, total: s.total, cash: s.cash })) };
 }
@@ -29626,7 +29684,13 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
   app2.get("/api/portfolio/verify", (c) => c.json(verifyLedger(db, c.get("userId"))));
   app2.get("/api/orders", async (c) => {
     await processPendingOrders(trading, c.get("userId"));
-    return c.json(history(db, c.get("userId")));
+    const key = (c.req.query("key") ?? "").trim();
+    if (key && !KEY.test(key)) throw new OrderError(422, "invalid_key", "Ung\xFCltiges Wertpapier-K\xFCrzel.");
+    return c.json(history(db, c.get("userId"), key || void 0));
+  });
+  app2.patch("/api/positions/:key", async (c) => {
+    const b = await body(c, external_exports.object({ takeProfit: external_exports.string().max(30).nullable(), stopLoss: external_exports.string().max(30).nullable() }));
+    return c.json(setExitLevels(trading, c.get("userId"), keyParam(c), b));
   });
   const orderSchema = external_exports.object({
     clientOrderId: external_exports.string().min(8).max(64).regex(/^[A-Za-z0-9-]+$/),
