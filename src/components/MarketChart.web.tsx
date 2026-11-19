@@ -1,127 +1,133 @@
 'use no memo';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { C, themeBus } from '../lib/feedback';
 import { applyLive, INTERVAL_MS, toBars, type Bar, type MarketChartProps } from '../lib/chartSeries';
+import { PriceChart } from './PriceChart';
 
-type Series = { setData: (data: unknown[]) => void; update: (bar: unknown) => void; applyOptions: (options: object) => void };
-type Chart = {
-  addSeries: (kind: unknown, options?: object) => Series;
-  applyOptions: (options: object) => void;
-  priceScale: (id: string) => { applyOptions: (options: object) => void };
-  timeScale: () => { fitContent: () => void };
-  subscribeCrosshairMove: (handler: (param: any) => void) => void;
-  unsubscribeCrosshairMove: (handler: (param: any) => void) => void;
-  remove: () => void;
+const two = (n: number) => String(n).padStart(2, '0');
+const fmt = (interval: MarketChartProps['interval']) => (t: number) => {
+  const d = new Date(t);
+  if (interval === '1D' || interval === '1W') return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '.' + String(d.getFullYear()).slice(2);
+  return two(d.getDate()) + '.' + two(d.getMonth() + 1) + '. ' + two(d.getHours()) + ':' + two(d.getMinutes());
 };
 
-const candlePoint = (bar: Bar) => ({ time: bar.time, open: bar.open, high: bar.high, low: bar.low, close: bar.close });
-const linePoint = (bar: Bar) => ({ time: bar.time, value: bar.close });
-const volumePoint = (bar: Bar) => ({ time: bar.time, value: bar.volume, color: bar.close >= bar.open ? C.mint : C.coral });
-
-function chartOptions(width: number, height: number) {
+function options(width: number, height: number) {
   return {
     width, height, autoSize: false,
-    layout: { background: { type: 'solid', color: 'transparent' }, textColor: C.mute, fontFamily: 'Outfit, sans-serif' },
+    layout: { background: { type: ColorType.Solid, color: C.card }, textColor: C.mute, fontFamily: 'Outfit, sans-serif' },
     grid: { vertLines: { visible: false }, horzLines: { visible: false } },
-    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.08, bottom: 0.22 } },
+    rightPriceScale: { borderVisible: false },
     leftPriceScale: { visible: false },
-    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 4, fixLeftEdge: true },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
     crosshair: { vertLine: { color: C.line, labelBackgroundColor: C.ink }, horzLine: { color: C.line, labelBackgroundColor: C.ink } },
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
   };
 }
 
-function seriesColors() {
-  return {
-    candle: { upColor: C.mint, downColor: C.coral, borderVisible: false, wickUpColor: C.mint, wickDownColor: C.coral, priceLineVisible: false },
-    line: { color: C.ink, lineWidth: 2, priceLineVisible: false, crosshairMarkerVisible: true },
-  };
+function Fallback(props: MarketChartProps) {
+  const price = props.live ? Number(props.live.price) : NaN;
+  const merged = applyLive(toBars(props.candles), Number.isFinite(price) ? { price, asOf: props.live!.asOf } : null, INTERVAL_MS[props.interval]);
+  const shown = merged.bars.map((bar) => ({
+    t: bar.time * 1000, o: String(bar.open), h: String(bar.high), l: String(bar.low), c: String(bar.close), v: bar.volume === null ? null : String(bar.volume),
+  }));
+  return (
+    <PriceChart
+      candles={shown}
+      currency={props.currency}
+      height={props.height ?? 260}
+      mode={props.mode === 'candles' ? 'candles' : 'line'}
+      fmtTime={fmt(props.interval)}
+      onScrub={(point) => props.onCrosshair(point ? { t: point.t, c: point.c } : null)}
+    />
+  );
 }
 
-// Browser-only. The library touches the canvas, so it is imported after mount.
-export function MarketChart({ candles, mode, interval, live, onCrosshair, height = 260 }: MarketChartProps) {
-  const host = useRef<any>(null);
-  const chartRef = useRef<Chart | null>(null);
-  const candleRef = useRef<Series | null>(null);
-  const lineRef = useRef<Series | null>(null);
-  const volumeRef = useRef<Series | null>(null);
+// The chart library owns a plain div. React never renders into that node.
+export function MarketChart(props: MarketChartProps) {
+  const { candles, mode, interval, live, onCrosshair, height = 260 } = props;
+  const host = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const candleRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const lineRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const barsRef = useRef<Bar[]>([]);
   const modeRef = useRef(mode);
   const crossRef = useRef(onCrosshair);
+  const [failed, setFailed] = useState(false);
   modeRef.current = mode;
   crossRef.current = onCrosshair;
 
   const paint = (bars: Bar[], fit: boolean) => {
-    candleRef.current?.setData(bars.map(candlePoint));
-    lineRef.current?.setData(bars.map(linePoint));
-    volumeRef.current?.setData(bars.filter((bar) => bar.volume !== null).map(volumePoint));
-    if (fit) chartRef.current?.timeScale().fitContent();
-  };
-
-  const showMode = (next: 'candles' | 'line') => {
-    candleRef.current?.applyOptions({ visible: next === 'candles' });
-    lineRef.current?.applyOptions({ visible: next === 'line' });
+    try {
+      candleRef.current?.setData(bars.map((bar) => ({ time: bar.time as never, open: bar.open, high: bar.high, low: bar.low, close: bar.close })));
+      lineRef.current?.setData(bars.map((bar) => ({ time: bar.time as never, value: bar.close })));
+      volumeRef.current?.setData(bars.filter((bar) => bar.volume !== null).map((bar) => ({ time: bar.time as never, value: bar.volume as number, color: bar.close >= bar.open ? C.mint : C.coral })));
+      if (fit) chartRef.current?.timeScale().fitContent();
+    } catch {
+      setFailed(true);
+    }
   };
 
   useEffect(() => {
-    const node = host.current as HTMLElement | null;
-    if (!node || typeof document === 'undefined') return;
-    let dead = false;
-    let chart: Chart | null = null;
-    let observer: ResizeObserver | null = null;
-    let onMove: ((param: any) => void) | null = null;
+    const parent = host.current;
+    if (!parent) return;
+    const node = document.createElement('div');
+    node.style.width = '100%';
+    node.style.height = '100%';
+    parent.appendChild(node);
+    let chart: IChartApi | null = null;
+    let onMove: ((param: unknown) => void) | null = null;
     const onTheme = () => {
       const box = node.getBoundingClientRect();
-      chart?.applyOptions(chartOptions(box.width, height));
-      const colors = seriesColors();
-      candleRef.current?.applyOptions(colors.candle);
-      lineRef.current?.applyOptions(colors.line);
-      paint(barsRef.current, false);
+      chart?.applyOptions(options(box.width, height));
+      candleRef.current?.applyOptions({ upColor: C.mint, downColor: C.coral, wickUpColor: C.mint, wickDownColor: C.coral });
+      lineRef.current?.applyOptions({ color: C.ink });
     };
-    import('lightweight-charts').then((lib) => {
-      if (dead) return;
+    try {
       const box = node.getBoundingClientRect();
-      chart = lib.createChart(node, chartOptions(box.width, height)) as Chart;
-      const colors = seriesColors();
-      candleRef.current = chart.addSeries(lib.CandlestickSeries, colors.candle);
-      lineRef.current = chart.addSeries(lib.LineSeries, colors.line);
-      volumeRef.current = chart.addSeries(lib.HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'volume', priceLineVisible: false });
-      chart.priceScale('right').applyOptions({ borderVisible: false, scaleMargins: { top: 0.08, bottom: 0.22 } });
-      chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 }, visible: false });
+      chart = createChart(node, options(Math.max(box.width, 10), height));
+      candleRef.current = chart.addSeries(CandlestickSeries, { upColor: C.mint, downColor: C.coral, borderVisible: false, wickUpColor: C.mint, wickDownColor: C.coral, priceLineVisible: false });
+      lineRef.current = chart.addSeries(LineSeries, { color: C.ink, lineWidth: 2, priceLineVisible: false });
+      volumeRef.current = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'volume', priceLineVisible: false });
+      chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
+      chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      candleRef.current.applyOptions({ visible: modeRef.current === 'candles' });
+      lineRef.current.applyOptions({ visible: modeRef.current === 'line' });
       chartRef.current = chart;
-      showMode(modeRef.current);
       paint(barsRef.current, true);
-      onMove = (param) => {
+      onMove = (param: any) => {
         const active = modeRef.current === 'candles' ? candleRef.current : lineRef.current;
         const row = active ? param?.seriesData?.get(active) : null;
         const price = typeof row?.close === 'number' ? row.close : typeof row?.value === 'number' ? row.value : null;
-        if (!param?.point || typeof param.time !== 'number' || price === null) {
-          crossRef.current(null);
-          return;
-        }
-        crossRef.current({ t: param.time * 1000, c: price });
+        if (!param?.point || typeof param.time !== 'number' || price === null) crossRef.current(null);
+        else crossRef.current({ t: param.time * 1000, c: price });
       };
       chart.subscribeCrosshairMove(onMove);
-      observer = new ResizeObserver(() => {
+      const observer = new ResizeObserver(() => {
         const next = node.getBoundingClientRect();
         if (next.width > 0) chart?.applyOptions({ width: next.width, height });
       });
       observer.observe(node);
       themeBus.add(onTheme);
-    }).catch(() => {});
-    return () => {
-      dead = true;
-      observer?.disconnect();
-      themeBus.delete(onTheme);
-      if (chart && onMove) chart.unsubscribeCrosshairMove(onMove);
+      return () => {
+        observer.disconnect();
+        themeBus.delete(onTheme);
+        if (onMove) chart?.unsubscribeCrosshairMove(onMove);
+        chart?.remove();
+        chartRef.current = null;
+        candleRef.current = null;
+        lineRef.current = null;
+        volumeRef.current = null;
+        node.remove();
+      };
+    } catch {
       chart?.remove();
-      chartRef.current = null;
-      candleRef.current = null;
-      lineRef.current = null;
-      volumeRef.current = null;
-    };
+      node.remove();
+      setFailed(true);
+    }
   }, [height]);
 
   useEffect(() => {
@@ -129,18 +135,26 @@ export function MarketChart({ candles, mode, interval, live, onCrosshair, height
     if (chartRef.current) paint(barsRef.current, true);
   }, [candles]);
 
-  useEffect(() => { showMode(mode); }, [mode]);
+  useEffect(() => {
+    candleRef.current?.applyOptions({ visible: mode === 'candles' });
+    lineRef.current?.applyOptions({ visible: mode === 'line' });
+  }, [mode]);
 
   useEffect(() => {
     const price = live ? Number(live.price) : NaN;
     const next = applyLive(barsRef.current, Number.isFinite(price) ? { price, asOf: live!.asOf } : null, INTERVAL_MS[interval]);
-    if (next.changed === 'none') return;
+    if (next.changed === 'none' || !candleRef.current) return;
     barsRef.current = next.bars;
     const last = next.bars[next.bars.length - 1];
-    candleRef.current?.update(candlePoint(last));
-    lineRef.current?.update(linePoint(last));
-    if (last.volume !== null) volumeRef.current?.update(volumePoint(last));
+    try {
+      candleRef.current.update({ time: last.time as never, open: last.open, high: last.high, low: last.low, close: last.close });
+      lineRef.current?.update({ time: last.time as never, value: last.close });
+      if (last.volume !== null) volumeRef.current?.update({ time: last.time as never, value: last.volume, color: last.close >= last.open ? C.mint : C.coral });
+    } catch {
+      setFailed(true);
+    }
   }, [live, interval]);
 
-  return <View ref={host} style={{ height, width: '100%' }} />;
+  if (failed) return <Fallback {...props} />;
+  return <View ref={host as never} style={{ height, width: '100%', position: 'relative', overflow: 'hidden', backgroundColor: C.card }} />;
 }
