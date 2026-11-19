@@ -1,10 +1,16 @@
 {
   "framework": null,
   "installCommand": "npm install && npm --prefix server install",
-  "buildCommand": "npm run build:web && npx --yes esbuild@0.25.12 server/vercel-entry.ts --bundle --platform=node --format=cjs --external:node:sqlite --outfile=api/index.js",
+  "buildCommand": "npm run build:web",
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
-  ]
+  ],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "memory": 1024
+    }
+  }
 }
