@@ -181,7 +181,7 @@ const mkG = () => StyleSheet.create({
   title: { fontSize: 32, fontWeight: '900', letterSpacing: -1, color: C.ink },
   sub: { fontSize: 14, color: C.mute, fontWeight: '500', marginTop: 2 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
-  input: { flex: 1, fontSize: 17, color: C.ink, paddingVertical: 12, fontFamily: 'Outfit_500Medium' },
+  input: { flex: 1, fontSize: 17, color: C.ink, paddingVertical: 12, fontFamily: 'Nunito_600SemiBold' },
   fchip: { backgroundColor: C.tile, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14 },
   fchipOn: { backgroundColor: C.accent },
   fchipT: { color: C.ink, fontWeight: '800', fontSize: 14 },

@@ -20,7 +20,7 @@ const ICON_BADGES: Record<string, [string, string]> = { bolt: ['flash', '#F2B01E
 // Runde Schrift (Nunito) für die ganze App
 export function Text({ style, ...p }: any) {
 const w = String(StyleSheet.flatten(style)?.fontWeight ?? '600');
-const f = w === '900' ? 'Outfit_700Bold' : w === '800' || w === '700' ? 'Outfit_600SemiBold' : Number(w) >= 600 ? 'Outfit_500Medium' : 'Outfit_400Regular';
+const f = w === '900' ? 'Nunito_900Black' : w === '800' || w === '700' ? 'Nunito_800ExtraBold' : 'Nunito_600SemiBold';
 return <RNText {...p} style={[{ fontFamily: f }, style, { fontWeight: 'normal' }]} />;
 }
 
@@ -31,8 +31,8 @@ useEffect(() => { s.value = withRepeat(withSequence(withTiming(1.06, { duration:
 const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 return (
 <View style={{ flexDirection: 'row', gap: 8 }}>
-<View style={x.chip}><Animated.View style={a}><Ionicons name="flame" size={20} color="#FF7A1A" /></Animated.View><Text style={x.chipT}>{n}</Text></View>
-<View style={x.chip}><Ionicons name="cash" size={18} color="#1F9D6B" /><Text style={x.chipT}>{coins}</Text></View>
+<View style={x.chip}><Animated.View style={a}><Ionicons name="flame" size={20} color={C.flame} /></Animated.View><Text style={x.chipT}>{n}</Text></View>
+<View style={x.chip}><Ionicons name="cash" size={18} color={C.mint} /><Text style={x.chipT}>{coins}</Text></View>
 </View>
 );
 }
@@ -202,7 +202,7 @@ return (
 );
 }
 
-export const QC: [string, string][] = [['#2F80ED', '#1F5FBF'], ['#EF5A45', '#C23F2E'], ['#E8A100', '#B87F00'], ['#6F7A72', '#4F5A54']];
+export { quizColor as QC } from '../lib/feedback';
 
 export function XPBar({ value, max = 100, dark }: { value: number; max?: number; dark?: boolean }) {
 const p = useSharedValue(0);
@@ -219,8 +219,8 @@ return (
 export function Choice({ letter, text, color, edge, state, onPress, disabled }: any) {
 const p = useSharedValue(0);
 const a = useAnimatedStyle(() => ({ transform: [{ translateY: p.value * 2 }], borderBottomWidth: 3 - p.value * 2 }));
-const bg = state === 'ok' ? '#1F9D6B' : state === 'bad' ? '#B3261E' : color;
-const ed = state === 'ok' ? '#157A52' : state === 'bad' ? '#7A1913' : edge;
+const bg = state === 'ok' ? C.mint : state === 'bad' ? C.coral : color;
+const ed = state === 'ok' ? C.greenEdge : state === 'bad' ? C.dangerEdge : edge;
 return (
 <Pressable disabled={disabled} onPressIn={() => { p.value = withTiming(1, { duration: 90, easing: Easing.out(Easing.cubic) }); }} onPressOut={() => { p.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) }); }} onPress={onPress}>
 <Animated.View style={[x.choice, { backgroundColor: bg, borderBottomColor: ed, opacity: state === 'dim' ? 0.4 : 1 }, a]}>
@@ -409,7 +409,7 @@ return (
 <Text style={x.chipS}>MINI-FRAGE</Text>
 <Text style={[x.sh, { fontSize: 26, marginBottom: 6, marginTop: 16 }]}>{q.q}</Text>
 {q.o.map((o, k) => (
-<Choice key={o} letter={'ABC'[k]} text={o} color={QC[k][0]} edge={QC[k][1]} disabled={pick === q.a} state={k === q.a && pick === q.a ? 'ok' : pick === k ? 'bad' : pick === q.a ? 'dim' : ''} onPress={() => ans(k)} />
+<Choice key={o} letter={'ABC'[k]} text={o} color={QC(k)[0]} edge={QC(k)[1]} disabled={pick === q.a} state={k === q.a && pick === q.a ? 'ok' : pick === k ? 'bad' : pick === q.a ? 'dim' : ''} onPress={() => ans(k)} />
 ))}
 {pick === q.a && (
 <Animated.View entering={FadeInDown.duration(300)}>
@@ -689,7 +689,7 @@ goalChip: { flex: 1, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, 
 goalOn: { backgroundColor: C.accent, borderColor: C.accent },
 goalN: { color: C.ink, fontWeight: '900', fontSize: 20 },
 goalL: { color: C.mute, fontWeight: '700', fontSize: 11.5 },
-pw: { backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 10, marginTop: 8, color: C.ink, fontSize: 16, fontFamily: 'Outfit_500Medium' },
+pw: { backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 10, marginTop: 8, color: C.ink, fontSize: 16, fontFamily: 'Nunito_600SemiBold' },
 delBtn: { backgroundColor: C.coral, borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 10 },
 });
 

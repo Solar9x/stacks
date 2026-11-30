@@ -242,7 +242,7 @@ export default function BossFight({ show, bossId, lives, onClose, getQs, P, onRe
           <View>
             {(q as MC).o.map((o, i) => (
               <Choice
-                key={f.asked + o} letter={'ABCD'[i]} text={o} color={QC[i][0]} edge={QC[i][1]} disabled={!!f.res}
+                key={f.asked + o} letter={'ABCD'[i]} text={o} color={QC(i)[0]} edge={QC(i)[1]} disabled={!!f.res}
                 state={f.res ? (i === (q as MC).a ? 'ok' : f.pick === i ? 'bad' : 'dim') : ''}
                 onPress={() => { f.pick = i; resolve(i === (q as MC).a); }}
               />

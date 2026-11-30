@@ -162,7 +162,7 @@ export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, onScenarios
           <View style={p.tile}><Text style={p.tileL}>INVESTIERT</Text><Text style={p.tileN}>{money(pf.invested)}</Text></View>
         </View>
         {+pf.reservedCash > 0 && <Text style={p.res}>{money(pf.reservedCash)} für offene Orders reserviert</Text>}
-        <Text style={p.res}>Startguthaben {money(pf.startingCash)} · virtuelles Geld</Text>
+        <Text style={p.res}>Startguthaben {money(pf.startingCash)} · Spielgeld. Lernspiel, keine Anlageberatung.</Text>
       </View>
 
       {pf.incomplete && <Notice tone="warn" icon="pulse" title="Nicht alle Kurse aktuell">Für einige Positionen gibt es gerade keinen Live-Kurs. Sie werden mit dem letzten Handelspreis bewertet.</Notice>}

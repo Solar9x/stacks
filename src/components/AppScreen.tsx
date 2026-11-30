@@ -1,5 +1,5 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
-import { Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, useFonts } from '@expo-google-fonts/outfit';
+import { Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black, useFonts } from '@expo-google-fonts/nunito';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StatusBar, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,7 +35,7 @@ function Offline({ msg, retry }: { msg: string; retry: () => void }) {
 }
 
 export default function AppScreen() {
-const [fontsOk] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold });
+const [fontsOk] = useFonts({ Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
 const [authed, setAuthed] = useState<boolean | null>(null);
 const [cfg, setCfg] = useState<ServerConfig | null>(null);
 const [cfgErr, setCfgErr] = useState<string | null>(null);

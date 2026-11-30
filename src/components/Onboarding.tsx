@@ -65,7 +65,7 @@ return (
 const right = pick !== null && k === q.a;
 const wrong = pick === k && k !== q.a;
 return (
-<Choice key={o} letter={'ABCD'[k]} text={o} color={QC[k][0]} edge={QC[k][1]} disabled={pick !== null} state={right ? 'ok' : wrong ? 'bad' : pick !== null ? 'dim' : ''} onPress={() => choose(k)} />
+<Choice key={o} letter={'ABCD'[k]} text={o} color={QC(k)[0]} edge={QC(k)[1]} disabled={pick !== null} state={right ? 'ok' : wrong ? 'bad' : pick !== null ? 'dim' : ''} onPress={() => choose(k)} />
 );
 })}
 {pick !== null && (

@@ -208,7 +208,7 @@ const mkM = () => StyleSheet.create({
   hi: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
   sub: { fontSize: 14.5, color: C.mute, fontWeight: '600', marginTop: 2, lineHeight: 20 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, marginTop: 16 },
-  searchIn: { flex: 1, fontSize: 16, color: C.ink, paddingVertical: 14, fontFamily: 'Outfit_500Medium' },
+  searchIn: { flex: 1, fontSize: 16, color: C.ink, paddingVertical: 14, fontFamily: 'Nunito_600SemiBold' },
   venues: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   venue: { flexGrow: 1, flexBasis: '46%', minWidth: 240, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 12 },
   vdot: { width: 9, height: 9, borderRadius: 5 },

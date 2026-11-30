@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Avatar, Badge, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { C, feedback, onStyles, sound } from '../lib/feedback';
+import { C, cardPal, feedback, onStyles, sound } from '../lib/feedback';
 import { HEART_PRICE, HEART_REGEN_MS, HEARTS_MAX, HINT_PRICE } from '../lib/gameConfig';
 import { btnLift, floatLift, lift } from '../lib/surface';
 import { SpringPressable as Tap } from './Spring';
@@ -16,6 +16,7 @@ import { AchievementsScreen, AchPopup } from './Achievements';
 import { QuestionBody, Q_LABEL, qType } from './Questions';
 import { ReminderRow } from './Reminder';
 import { syncReminders } from '../lib/reminders';
+import { money, sign } from '../lib/format';
 import { ACH } from '../lib/achievements';
 import { GLOSSARY } from '../lib/glossary';
 import BossFight from './Boss';
@@ -152,7 +153,7 @@ return (
 );
 }
 
-const PAL = [['#2F80ED', '#1F5FBF'], ['#EF5A45', '#C23F2E'], ['#E8A100', '#B87F00'], ['#1F9D6B', '#137552'], ['#8B5CF6', '#6D3FD6']];
+const PAL = () => cardPal();
 
 // Bunte Kopf-Fläche der Lernkarten: Symbol springt rein und schwebt leicht
 function Hero({ icon, color }: any) {
@@ -480,7 +481,17 @@ body = [
 </View>
 </View>
 </Appear>,
-<Appear key="next" i={3}>
+<Appear key="geld" i={3}>
+<Tap onPress={() => setTab('depot')} style={s.card}>
+<View style={{ flex: 1 }}>
+<Text style={s.quickT}>Spielgeld</Text>
+<Text style={s.sub}>Lernspiel, keine Anlageberatung.</Text>
+{pf.p ? <Text style={s.cardT}>{money(pf.p.total)} · <Text style={{ color: sign(pf.p.totalPnl) >= 0 ? C.mint : C.coral }}>{money(pf.p.totalPnl, 'EUR', { sign: true })}</Text></Text> : <Text style={s.sub}>Wert wird geladen.</Text>}
+</View>
+<Text style={s.quickT}>Zum Depot</Text>
+</Tap>
+</Appear>,
+<Appear key="next" i={4}>
 <NextBanner icon={nextK >= 0 ? LESSONS[nextK].icon : 'pie-chart'} label={nextK >= 0 ? (hasSaved(nextK) ? 'WEITER LERNEN' : 'JETZT LERNEN') : 'ALLES GESCHAFFT'} title={nextK >= 0 ? LESSONS[nextK].title : 'An echten Märkten üben'} sub={nextK >= 0 ? (savedInfo(nextK)?.text || LESSONS[nextK].min + ' Min · +' + LESSONS[nextK].xp + ' XP') : 'Wende dein Wissen mit echten Kursen an'} onPress={() => (nextK >= 0 ? start(nextK) : setTab('markets'))} />
 </Appear>,
 <Appear key="qk" i={4}>
@@ -500,7 +511,7 @@ body = [
 </View>
 </Appear>,
 <View key="anchor" onLayout={(e) => { chipsY.current = e.nativeEvent.layout.y; if (dest === 'path') scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: true }); }} />,
-// Index 7 in dieser Liste = die Kapitel-Tabs. Sie bleiben beim Scrollen oben kleben (siehe stickyHeaderIndices am ScrollView).
+// Index 8 in dieser Liste = die Kapitel-Tabs. Sie bleiben beim Scrollen oben kleben (siehe stickyHeaderIndices am ScrollView).
 <ChapterTabs key="tabs" chapters={chapters} stats={chStats} activeId={actCh.id} onSelect={pickChapter} />,
 <Appear key={'path-' + actCh.id} i={4}>
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
@@ -510,13 +521,13 @@ body = [
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
-const l = cur.cards[step], pal = PAL[step % PAL.length], last = step >= cur.cards.length - 1;
+const palettes = PAL(), l = cur.cards[step], pal = palettes[step % palettes.length], last = step >= cur.cards.length - 1;
 body = (
 <View key={step}>
 <View style={s.topRow}><BackBtn onPress={() => setScr('home')} /><View style={{ flex: 1 }}><Bar p={((step + 1) / steps) * 100} /></View></View>
 <Hero icon={l.e} color={pal[0]} edge={pal[1]} />
 <Appear i={1}>
-<View style={[s.chip, { alignSelf: 'flex-start', marginTop: 18, backgroundColor: pal[0], borderColor: pal[1] }]}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, letterSpacing: 1.2 }}>KARTE {step + 1} VON {cur.cards.length}</Text></View>
+<View style={[s.chip, { alignSelf: 'flex-start', marginTop: 18, backgroundColor: pal[0], borderColor: pal[1] }]}><Text style={{ color: C.onDark, fontWeight: '800', fontSize: 12, letterSpacing: 1.2 }}>KARTE {step + 1} VON {cur.cards.length}</Text></View>
 <Text style={[s.h2, { marginTop: 10 }]}>{l.t}</Text>
 </Appear>
 <Appear i={2} style={{ backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 16, marginTop: 14 }}>
@@ -544,11 +555,11 @@ body = (
 </View>
 <View style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
 <Text style={{ color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.4 }}>{Q_LABEL[kind]}</Text>
-<Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', lineHeight: 30, letterSpacing: -0.4, marginTop: 6 }}>{qq.q}</Text>
+<Text style={{ color: C.onDark, fontSize: 24, fontWeight: '900', lineHeight: 30, letterSpacing: -0.4, marginTop: 6 }}>{qq.q}</Text>
 </View>
 <Animated.View style={{ transform: [{ translateX: shake }], marginTop: 8 }}>
 {kind === 'mc' ? (qq as MC).o.map((o, i) => (
-<Choice key={o} letter={'ABCD'[i]} text={o} color={QC[i][0]} edge={QC[i][1]}
+<Choice key={o} letter={'ABCD'[i]} text={o} color={QC(i)[0]} edge={QC(i)[1]}
 state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} disabled={ok || heartLock} onPress={() => answer(i)} />
 )) : <QuestionBody q={qq} onWrong={heartLock ? () => {} : wrong} onSolved={right} />}
 </Animated.View>
@@ -598,7 +609,7 @@ return (
 <View style={{ flex: 1 }}>
 {!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'Divito'} onOpen={() => setDrawer(true)} />}
 <ScreenFade k={fadeKey}>
-<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
+<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [8] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
 </ScreenFade>
 {!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}
 <LevelSheet show={lvOpen} onClose={() => setLvOpen(false)} xp={xp} lvl={lvl} />
@@ -633,7 +644,7 @@ quickS: { fontSize: 12.5, color: C.mute, fontWeight: '600', marginTop: 1 },
 topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 pathToast: { position: 'absolute', bottom: 24, left: 24, right: 24, alignItems: 'center' },
 heartBox: { position: 'absolute', left: 16, right: 16, bottom: 16, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 16 },
-pathToastT: { backgroundColor: C.pill, color: '#fff', fontSize: 14.5, fontWeight: '800', borderRadius: 99, paddingVertical: 10, paddingHorizontal: 18, overflow: 'hidden', textAlign: 'center' },
+pathToastT: { backgroundColor: C.pill, color: C.onDark, fontSize: 14.5, fontWeight: '800', borderRadius: 99, paddingVertical: 10, paddingHorizontal: 18, overflow: 'hidden', textAlign: 'center' },
 back: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', ...lift },
 top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
 word: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, color: C.ink },
@@ -643,13 +654,13 @@ hi: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
 sub: { fontSize: 14.5, color: C.mute, fontWeight: '600', marginTop: 2, lineHeight: 20 },
 hero: { backgroundColor: C.deep, borderRadius: 16, padding: 18, marginTop: 18, marginBottom: 6, borderWidth: 1, borderColor: C.line },
 heroL: { color: C.lime, fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
-heroT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: 2 },
-heroH: { color: '#fff', fontSize: 20, fontWeight: '800' },
+heroT: { color: C.onDark, fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: 2 },
+heroH: { color: C.onDark, fontSize: 20, fontWeight: '800' },
 card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12, ...lift },
 cardT: { fontSize: 17, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },
 ic: { width: 50, height: 50, borderRadius: 16, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
 logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-logoT: { color: '#fff', fontWeight: '900', fontSize: 19 },
+logoT: { color: C.onDark, fontWeight: '900', fontSize: 19 },
 buy: { backgroundColor: C.pill, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12 },
 buyT: { color: C.lime, fontWeight: '800' },
 btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 16, ...btnLift },
@@ -669,9 +680,9 @@ fb: { fontWeight: '800', marginTop: 16, fontSize: 16 },
 xp: { textAlign: 'center', fontSize: 30, fontWeight: '900', color: C.green, marginTop: 6 },
 total: { backgroundColor: C.deep, borderRadius: 24, padding: 18, marginTop: 16, ...lift },
 totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
-totalN: { color: '#fff', fontSize: 42, fontWeight: '900', letterSpacing: -1.5, marginVertical: 2 },
+totalN: { color: C.onDark, fontSize: 42, fontWeight: '900', letterSpacing: -1.5, marginVertical: 2 },
 toast: { position: 'absolute', top: 56, left: 16, right: 16, backgroundColor: C.pill, borderRadius: 16, padding: 16, ...floatLift },
-toastT: { color: '#fff', fontWeight: '700', fontSize: 15.5, lineHeight: 21 },
+toastT: { color: C.onDark, fontWeight: '700', fontSize: 15.5, lineHeight: 21 },
 sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, alignItems: 'center' },
 });
 

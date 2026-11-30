@@ -9,14 +9,20 @@ const LIGHT: any = {
   tile: '#EEF2F0', tile2: '#E4EAE7', tile3: '#D5DDD9', okBg: '#E5F6EE', badBg: '#FDECEA',
   pill: '#121816', green: '#0E5A42', deep: '#14382E', dark: '#0C2A22', lime: '#D6F25A',
   coral: '#E15A48', mint: '#178A5C', sun: '#C4922A', dk: '#101612', accent: '#14382E', onAccent: '#FFFFFF',
+  onDark: '#FFFFFF', info: '#2F80ED', infoEdge: '#1F5FBF', dangerEdge: '#C23F2E', goldEdge: '#B87F00',
+  violet: '#6A4CC4', violetEdge: '#5336A8', greenEdge: '#137552', flame: '#E07A2F', shadow: '#06281C',
 };
 const DARK: any = {
   bg: '#090C0B', stage: '#050706', card: '#121816', ink: '#F4F6F5', mute: '#8E9B95', line: '#24302B',
   tile: '#1C2622', tile2: '#24302B', tile3: '#141C19', okBg: '#13261E', badBg: '#2A1715',
   pill: '#0C100F', green: '#9BE38A', deep: '#17211D', dark: '#0C1210', lime: '#D6F25A',
   coral: '#FF7A6E', mint: '#5DDE9A', sun: '#E4C15A', dk: '#101612', accent: '#D6F25A', onAccent: '#101612',
+  onDark: '#FFFFFF', info: '#2F80ED', infoEdge: '#1F5FBF', dangerEdge: '#C23F2E', goldEdge: '#B87F00',
+  violet: '#6A4CC4', violetEdge: '#5336A8', greenEdge: '#137552', flame: '#FF9A4A', shadow: '#000000',
 };
 export const C: any = { ...DARK };
+export const cardPal = (): [string, string][] => [[C.info, C.infoEdge], [C.coral, C.dangerEdge], [C.sun, C.goldEdge], [C.mint, C.greenEdge], [C.violet, C.violetEdge]];
+export const quizColor = (i: number): [string, string] => cardPal()[i % 4];
 const styleFns: Array<() => void> = [];
 export const themeBus = new Set<() => void>();
 export const onStyles = (f: () => void) => { styleFns.push(f); f(); };
