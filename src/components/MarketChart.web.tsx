@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, HistogramSeries, LineSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker } from 'lightweight-charts';
 import { C, themeBus } from '../lib/feedback';
-import { applyLive, INTERVAL_MS, toBars, type Bar, type ChartLevels, type MarketChartProps } from '../lib/chartSeries';
+import { applyLive, INTERVAL_MS, livePoint, toBars, type Bar, type ChartLevels, type MarketChartProps } from '../lib/chartSeries';
 import { placedTrades } from '../lib/chartTrades';
 import { ChartPnl } from './ChartPnl';
 import { PriceChart } from './PriceChart';
@@ -58,7 +58,7 @@ function tradeMarkers(bars: Bar[], props: MarketChartProps): SeriesMarker<number
 
 function Fallback(props: MarketChartProps) {
   const price = props.live ? Number(props.live.price) : NaN;
-  const merged = applyLive(toBars(props.candles), Number.isFinite(price) ? { price, asOf: props.live!.asOf } : null, INTERVAL_MS[props.interval]);
+  const merged = applyLive(toBars(props.candles), livePoint(props.live), INTERVAL_MS[props.interval]);
   const shown = merged.bars.map((bar) => ({
     t: bar.time * 1000, o: String(bar.open), h: String(bar.high), l: String(bar.low), c: String(bar.close), v: bar.volume === null ? null : String(bar.volume),
   }));
@@ -218,8 +218,7 @@ export function MarketChart(props: MarketChartProps) {
   }, [candles, props.trades, props.levels, interval, mode, height, themeTick]);
 
   useEffect(() => {
-    const price = live ? Number(live.price) : NaN;
-    const next = applyLive(barsRef.current, Number.isFinite(price) ? { price, asOf: live!.asOf } : null, INTERVAL_MS[interval]);
+    const next = applyLive(barsRef.current, livePoint(live), INTERVAL_MS[interval]);
     if (next.changed === 'none' || !candleRef.current) return;
     barsRef.current = next.bars;
     const last = next.bars[next.bars.length - 1];

@@ -32,9 +32,9 @@ const dec = (c: string | undefined): any => {
 const SELECT = `SELECT i.id, i.app_key, i.name, i.name_lc, i.massive_ticker, i.market, i.class, i.type, i.exchange, i.currency, i.base_currency, i.quote_currency, i.active,
   i.asset_id, a.name AS asset_name FROM market_instruments i JOIN market_assets a ON a.id = i.asset_id`;
 
-// First screen of each market tab. For crypto this list is the whole tab: lesser-known coins stay in the database and out of browse, search and counts. Dogecoin stays out.
+// First screen of each market tab. For crypto this list is the whole tab: lesser-known coins stay in the database and out of browse, search and counts.
 export const BROWSE_LISTS: Record<string, { column: string; symbols: readonly string[] }> = {
-  crypto: { column: 'upper(i.base_currency)', symbols: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'TRX', 'AVAX', 'LINK', 'TON', 'DOT', 'SHIB', 'LTC', 'BCH', 'UNI', 'ATOM', 'NEAR', 'APT', 'SUI', 'ICP', 'FIL', 'ARB', 'OP', 'PEPE', 'MATIC', 'POL', 'ETC', 'XLM', 'HBAR', 'AAVE', 'CRO'] },
+  crypto: { column: 'upper(i.base_currency)', symbols: ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'TRX', 'AVAX', 'LINK', 'TON', 'DOT', 'SHIB', 'LTC', 'BCH', 'UNI', 'ATOM', 'NEAR', 'APT', 'SUI', 'ICP', 'FIL', 'ARB', 'OP', 'PEPE', 'MATIC', 'POL', 'ETC', 'XLM', 'HBAR', 'AAVE', 'CRO'] },
   equity: { column: 'i.massive_ticker', symbols: ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'GOOG', 'META', 'TSLA', 'AVGO', 'BRK.B', 'BRK.A', 'JPM', 'V', 'UNH', 'XOM', 'LLY', 'MA', 'JNJ', 'WMT', 'PG', 'HD', 'COST', 'BAC', 'NFLX', 'AMD', 'CRM', 'ORCL', 'KO', 'PEP', 'DIS', 'CSCO', 'ADBE', 'INTC', 'QCOM', 'IBM', 'GE', 'CAT', 'BA', 'NKE', 'MCD', 'GS', 'MS', 'AXP', 'CVX', 'ABBV', 'MRK', 'TMO', 'PFE', 'SAP', 'NVO', 'COIN', 'PLTR', 'UBER', 'SHOP'] },
   fund: { column: 'i.massive_ticker', symbols: ['SPY', 'VOO', 'IVV', 'QQQ', 'VTI', 'IWM', 'DIA', 'VUG', 'VTV', 'SCHD', 'VWO', 'EEM', 'EFA', 'GLD', 'TLT', 'BND', 'AGG', 'XLK', 'XLF', 'SMH', 'ARKK'] },
   index: { column: "replace(i.massive_ticker, 'I:', '')", symbols: ['SPX', 'NDX', 'DJI', 'RUT', 'VIX', 'COMP', 'NYA', 'SOX'] },

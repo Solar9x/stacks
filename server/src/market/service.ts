@@ -86,7 +86,12 @@ export class MarketService {
   }
 
   private ttlFor(q: Quote) {
+    if (q.source === 'Binance') return 5_000;
     return (q.isMarketOpen === false ? this.opts.quoteTtlClosedSec : this.opts.quoteTtlOpenSec) * 1000;
+  }
+
+  private billed(key: InstrumentKey) {
+    return this.provider?.billable?.(key) !== false;
   }
 
   private result(e: Entry<Quote>, fromCache: boolean, fallback: boolean): QuoteOk {
@@ -115,15 +120,17 @@ export class MarketService {
       else missing.push(k);
     }
     const errors: Record<InstrumentKey, QuoteErr> = {};
-    if (missing.length) {
+    const free = missing.filter((k) => !this.billed(k));
+    let paid = missing.filter((k) => this.billed(k));
+    if (paid.length) {
       const afford = this.limiter.available(priority);
-      const n = Math.min(missing.length, Math.floor(afford / this.provider.cost('quote', 1)));
-      for (const k of missing.slice(n)) errors[k] = { ok: false, code: 'rate_limited', message: 'Abruflimit des Datenanbieters erreicht. Neue Kurse gibt es in wenigen Sekunden.' };
-      missing = missing.slice(0, n);
+      const n = Math.min(paid.length, Math.floor(afford / this.provider.cost('quote', 1)));
+      for (const k of paid.slice(n)) errors[k] = { ok: false, code: 'rate_limited', message: 'Abruflimit des Datenanbieters erreicht. Neue Kurse gibt es in wenigen Sekunden.' };
+      paid = paid.slice(0, n);
     }
-    if (missing.length) {
-      const batch = missing;
-      this.limiter.take(this.provider.cost('quote', batch.length));
+    const batch = [...free, ...paid];
+    if (batch.length) {
+      if (paid.length) this.limiter.take(this.provider.cost('quote', paid.length));
       const p = this.provider
         .quotes(batch)
         .then((res) => {
@@ -198,14 +205,14 @@ export class MarketService {
   async history(key: InstrumentKey, range: HistoryRange) {
     if (!this.provider) throw new MarketDataError('not_configured', this.notConfigured().message);
     const ttl = (range === '1D' ? 120 : range === '1W' ? 600 : this.opts.historyTtlSec) * 1000;
-    return this.cached<History>('h:' + key + ':' + range, ttl, 'history', () => this.provider!.history(key, range));
+    return this.cached<History>('h:' + key + ':' + range, ttl, this.billed(key) ? 'history' : null, () => this.provider!.history(key, range));
   }
 
   async candles(key: InstrumentKey, interval: CandleInterval) {
     if (!this.provider) throw new MarketDataError('not_configured', this.notConfigured().message);
     const intraday = interval === '1m' || interval === '5m' || interval === '15m' || interval === '1h' || interval === '4h';
     const ttl = (intraday ? 60 : this.opts.historyTtlSec) * 1000;
-    return this.cached<History>('c:' + key + ':' + interval, ttl, 'history', () => this.provider!.candles(key, interval));
+    return this.cached<History>('c:' + key + ':' + interval, ttl, this.billed(key) ? 'history' : null, () => this.provider!.candles(key, interval));
   }
 
   async search(query: string): Promise<SearchResult[]> {

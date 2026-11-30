@@ -12,6 +12,7 @@ import type { Config } from './config';
 import { tx, type DB } from './db';
 import * as L from './learning/service';
 import type { MarketService, QuoteResult } from './market/service';
+import { binanceSymbol, streamUrl } from './market/binance';
 import { CANDLE_INTERVALS, HISTORY_RANGES, MarketDataError, type CandleInterval, type HistoryRange } from './market/types';
 import { catalogByKey, catalogCard, searchCatalog, seedCatalog } from './market/catalog';
 import { curated, UNIVERSE } from './market/universe';
@@ -656,6 +657,13 @@ export function createApp(deps: AppDeps) {
     const key = decodeURIComponent(c.req.param('key') ?? '');
     if (!ASSET_ID.test(key)) throw new OrderError(422, 'invalid_key', 'Ungültiges Wertpapier-Kürzel.');
     return c.json(readKnowledge(db, key, now()));
+  });
+  app.get('/api/market/stream/:key', (c) => {
+    const key = keyParam(c);
+    const pair = binanceSymbol(key);
+    const interval = (c.req.query('interval') ?? '1D') as CandleInterval;
+    if (!pair || !CANDLE_INTERVALS.includes(interval)) return c.json({ live: false });
+    return c.json({ live: true, url: streamUrl(pair.symbol, interval) });
   });
   app.get('/api/market/history/:key', async (c) => {
     const key = keyParam(c);

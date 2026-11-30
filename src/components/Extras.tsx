@@ -565,7 +565,7 @@ return (
 <Text onPress={() => setSecretTaps((n) => n + 1)} style={x.setHead}>ÜBER STACKS</Text>
 <View style={x.row}>
 <Ionicons name="shield-checkmark" size={24} color={C.green} />
-<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</Text>
+<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>Das Depot nutzt echte Börsenkurse ({(cfg?.marketData?.providers?.quotes ?? '').includes('massive') ? 'Massive' : (cfg?.marketData?.providers?.quotes ?? '').includes('twelvedata') ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{(cfg?.marketData?.providers?.quotes ?? '').includes('binance') ? ', Krypto von Binance' : ''}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</Text>
 </View>
 {exposed && <Text style={x.setHead}>ENTWICKLER</Text>}
 {exposed && !devOn ? (

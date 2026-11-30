@@ -12,6 +12,8 @@ import { C, feedback, onStyles } from '../lib/feedback';
 import { lift } from '../lib/surface';
 import { api, ApiError, enc, type History, type Instrument as Inst, type KnowledgeView, type LearnResult, type NewsItem, type Order, type OrderHistory, type Portfolio, type QuoteResult, type ServerConfig } from '../lib/api';
 import { ago, compact, date, FRESH, money, pct, qty as fq, TYPE_DE } from '../lib/format';
+import { openMarketStream, type StreamStatus } from '../lib/marketStream';
+import type { LiveQuote } from '../lib/chartSeries';
 
 type Interval = '1m' | '5m' | '15m' | '1h' | '4h' | '1D' | '1W';
 const INTERVALS: [Interval, string][] = [['1m', '1m'], ['5m', '5m'], ['15m', '15m'], ['1h', '1h'], ['4h', '4h'], ['1D', '1D'], ['1W', '1W']];
@@ -36,7 +38,8 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
   const [interval, setCandleInterval] = useState<Interval>('1D');
   const [mode, setMode] = useState<'line' | 'candles'>('candles');
   const [hist, setHist] = useState<{ r: Interval; h: History | null; err: string | null } | null>(null);
-  const [tick, setTick] = useState<{ price: string; asOf: number } | null>(null);
+  const [tick, setTick] = useState<LiveQuote | null>(null);
+  const [stream, setStream] = useState<StreamStatus>('off');
   const [retry, setRetry] = useState(0);
   const [scrub, setScrub] = useState<{ t: number; c: number } | null>(null);
   const [news, setNews] = useState<{ available: boolean; items: NewsItem[] } | null>(null);
@@ -78,13 +81,26 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
       api<{ quotes: Record<string, QuoteResult> }>('GET', '/api/market/quotes?keys=' + enc(k))
         .then((r) => {
           const next = r.quotes?.[k];
-          if (live && next?.ok) setTick({ price: next.quote.price, asOf: next.quote.asOf });
+          if (!live || !next?.ok) return;
+          setTick((prev) => (prev && prev.asOf > next.quote.asOf ? prev : { price: next.quote.price, asOf: next.quote.asOf, bucket: prev?.bucket, open: prev?.open, high: prev?.high, low: prev?.low, volume: prev?.volume }));
         })
         .catch(() => {});
     };
     const id = setInterval(pull, 20_000);
     return () => { live = false; clearInterval(id); };
   }, [k]);
+  useEffect(() => openMarketStream(k, interval, (next) => {
+    setTick((prev) => {
+      if (next.bucket) return next;
+      if (!prev) return next;
+      const price = Number(next.price);
+      const prevHigh = Number(prev.high);
+      const prevLow = Number(prev.low);
+      const high = Math.max(Number.isFinite(prevHigh) ? prevHigh : price, price);
+      const low = Math.min(Number.isFinite(prevLow) ? prevLow : price, price);
+      return { ...prev, price: next.price, asOf: next.asOf, high: String(high), low: String(low) };
+    });
+  }, setStream), [k, interval]);
   useEffect(() => {
     api<{ available: boolean; items: NewsItem[] }>('GET', '/api/market/news/' + enc(k)).then(setNews).catch(() => setNews({ available: false, items: [] }));
   }, [k]);
@@ -181,6 +197,7 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
             </Pressable>
           </View>
           {hist?.h?.fallback ? <Text style={[i.fine, { color: C.coral }]}>Anbieter gerade nicht erreichbar: zuletzt geladene Daten.</Text> : null}
+          {stream === 'reconnecting' || stream === 'offline' ? <Text style={i.fine}>{stream === 'offline' ? 'Die Live-Verbindung ist unterbrochen. Der Kurs kommt weiter über die regelmäßige Abfrage.' : 'Die Live-Verbindung wird wiederhergestellt.'}</Text> : null}
           <Text style={i.fine}>Tippe und ziehe über den Chart, um Kurse zu jedem Zeitpunkt zu sehen. {mode === 'candles' ? 'Grüne Kerze: Kurs gestiegen, rote: gefallen.' : ''}{trades.length ? ' Grüne Pfeile sind Käufe, rote Pfeile Verkäufe aus deinem Depot.' : ''}</Text>
         </View>
       )}

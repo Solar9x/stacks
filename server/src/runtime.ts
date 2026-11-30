@@ -2,6 +2,7 @@ import { supabaseAccounts } from './accounts/supabase';
 import { createApp } from './app';
 import { loadConfig } from './config';
 import { openDb } from './db';
+import { BinanceProvider } from './market/binance';
 import { FinnhubProvider } from './market/finnhub';
 import { MarketService } from './market/service';
 import { MassiveProvider } from './market/massive';
@@ -20,7 +21,8 @@ export function createRuntime(options?: { background?: boolean }) {
       ? new TwelveDataProvider(cfg.market.twelveDataKey)
       : null;
   const finnhub = cfg.market.finnhubKey ? new FinnhubProvider(cfg.market.finnhubKey) : null;
-  const quotes = base && finnhub ? new SplitQuotes(base, finnhub) : base;
+  const binance = new BinanceProvider();
+  const quotes = base ? new SplitQuotes(base, finnhub, binance) : null;
   const market = new MarketService(quotes, finnhub, cfg.market);
   const universe = cfg.market.massiveKey
     ? new UniverseRunner({
@@ -33,7 +35,7 @@ export function createRuntime(options?: { background?: boolean }) {
   else if (accounts) console.log('[stacks] accounts: Supabase');
   const app = createApp({ db, market, cfg, universe, accounts });
   if (!market.configured) console.warn('[stacks] MASSIVE_API_KEY or TWELVE_DATA_API_KEY is not set: market data and trading are disabled until one is configured.');
-  else if (cfg.market.massiveKey) console.log('[stacks] market data: Massive' + (finnhub ? ', US stock prices: Finnhub' : ''));
+  else if (cfg.market.massiveKey) console.log('[stacks] market data: Massive' + (finnhub ? ', US stock prices: Finnhub' : '') + ', crypto: Binance');
   if (!finnhub) console.warn('[stacks] FINNHUB_API_KEY is not set: US stock prices, company profiles, market cap and news are unavailable.');
 
   let timer: ReturnType<typeof setInterval> | undefined;

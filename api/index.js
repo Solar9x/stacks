@@ -24713,203 +24713,6 @@ function rememberStart(db, userId, level, now) {
   save(db, userId, { ...p, onboarded: true, level }, now);
 }
 
-// server/src/market/types.ts
-var HISTORY_RANGES = ["1D", "1W", "1M", "6M", "1Y", "5Y"];
-var CANDLE_INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1D", "1W"];
-var MarketDataError = class extends Error {
-  constructor(code, message) {
-    super(message);
-    this.code = code;
-  }
-};
-var splitKey = (key) => {
-  const [symbol2, mic] = key.split(":");
-  return { symbol: symbol2, mic: mic || null };
-};
-var isFx = (key) => key.includes("/");
-
-// server/src/market/catalog.ts
-var CATALOG = [
-  { key: "AAPL:NASDAQ", name: "Apple", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "MSFT:NASDAQ", name: "Microsoft", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "NVDA:NASDAQ", name: "NVIDIA", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "AMZN:NASDAQ", name: "Amazon", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "GOOGL:NASDAQ", name: "Alphabet (Class A)", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: "Class A", instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "META:NASDAQ", name: "Meta Platforms", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "TSLA:NASDAQ", name: "Tesla", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "AMD:NASDAQ", name: "AMD", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "INTC:NASDAQ", name: "Intel", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "NFLX:NASDAQ", name: "Netflix", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "KO:NYSE", name: "Coca-Cola", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "MCD:NYSE", name: "McDonald's", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "DIS:NYSE", name: "Walt Disney", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "JPM:NYSE", name: "JPMorgan Chase", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "BRK.B:NYSE", name: "Berkshire Hathaway (Class B)", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: "Class B", instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "005930:KRX", name: "Samsung Electronics", kind: "stock", group: "popular", currency: "KRW", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "SAP:NYSE", name: "SAP (ADR)", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: "ADR", instrumentType: "American Depositary Receipt", sourceUrl: null, identity: [] },
-  { key: "SIE:XETR", name: "Siemens", kind: "stock", group: "popular", currency: "EUR", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
-  { key: "VOW3:XETR", name: "Volkswagen Vorzugsaktie", kind: "stock", group: "popular", currency: "EUR", isin: null, network: null, shareClass: "Vorzugsaktie", instrumentType: "Preferred Stock", sourceUrl: null, identity: [] },
-  { key: "NVO:NYSE", name: "Novo Nordisk (ADR)", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: "ADR", instrumentType: "American Depositary Receipt", sourceUrl: null, identity: [] },
-  { key: "VOO:NYSE ARCA", name: "Vanguard S&P 500 ETF", kind: "etf", group: "etf", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "ETF", sourceUrl: null, identity: [{ label: "B\xF6rse", value: "NYSE Arca" }, { label: "Ticker", value: "VOO" }] },
-  { key: "EUNL:XETR", name: "iShares Core MSCI World UCITS ETF USD (Acc)", kind: "etf", group: "etf", currency: "EUR", isin: "IE00B4L5Y983", network: null, shareClass: "USD Acc", instrumentType: "ETF", sourceUrl: "https://www.ishares.com/de/privatanleger/de/produkte/251882", identity: [{ label: "Xetra-Ticker", value: "EUNL" }, { label: "Handelsw\xE4hrung", value: "EUR" }, { label: "W\xE4hrung der Anteilsklasse", value: "USD" }, { label: "Ertragsverwendung", value: "thesaurierend" }, { label: "Vergleichsindex", value: "MSCI World Index (Net)" }, { label: "Domizil", value: "Irland" }] },
-  { key: "VWCE:XETR", name: "Vanguard FTSE All-World UCITS ETF USD Accumulating", kind: "etf", group: "etf", currency: "EUR", isin: "IE00BK5BQT80", network: null, shareClass: "USD Accumulating", instrumentType: "ETF", sourceUrl: "https://www.de.vanguard/private-anleger/anlageprodukte/etf/aktien/9679/ftse-all-world-ucits-etf-usd-accumulating", identity: [{ label: "Xetra-Ticker", value: "VWCE" }, { label: "Ertragsverwendung", value: "thesaurierend" }] },
-  { key: "QQQ:NASDAQ", name: "Invesco QQQ Trust", kind: "etf", group: "etf", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "ETF", sourceUrl: null, identity: [{ label: "B\xF6rse", value: "NASDAQ" }, { label: "Ticker", value: "QQQ" }] },
-  { key: "SXR8:XETR", name: "iShares Core S&P 500 UCITS ETF USD (Acc)", kind: "etf", group: "etf", currency: "EUR", isin: "IE00B5BMR087", network: null, shareClass: "USD Acc", instrumentType: "ETF", sourceUrl: "https://www.ishares.com/de/privatanleger/de/produkte/253743", identity: [{ label: "Xetra-Ticker", value: "SXR8" }, { label: "Handelsw\xE4hrung", value: "EUR" }, { label: "W\xE4hrung der Anteilsklasse", value: "USD" }, { label: "Ertragsverwendung", value: "thesaurierend" }, { label: "Vergleichsindex", value: "S&P 500 Index" }, { label: "Domizil", value: "Irland" }] },
-  { key: "VWO:NYSE ARCA", name: "Vanguard FTSE Emerging Markets ETF", kind: "etf", group: "etf", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "ETF", sourceUrl: "https://investor.vanguard.com/investment-products/etfs/profile/vwo", identity: [{ label: "B\xF6rse", value: "NYSE Arca" }, { label: "Ticker", value: "VWO" }, { label: "Vergleichsindex", value: "FTSE Emerging Markets All Cap China A Inclusion Index" }, { label: "Auflegung", value: "4. M\xE4rz 2005" }] },
-  { key: "SXRV:XETR", name: "iShares NASDAQ 100 UCITS ETF USD (Acc)", kind: "etf", group: "etf", currency: "EUR", isin: "IE00B53SZB19", network: null, shareClass: "USD Acc", instrumentType: "ETF", sourceUrl: "https://www.ishares.com/uk/individual/en/products/253741/ishares-nasdaq-100-ucits-etf", identity: [{ label: "Xetra-Ticker", value: "SXRV" }, { label: "Ertragsverwendung", value: "thesaurierend" }] },
-  { key: "SPY:NYSE", name: "SPDR S&P 500 ETF Trust", kind: "etf", group: "etf", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "ETF", sourceUrl: null, identity: [{ label: "B\xF6rse", value: "NYSE" }, { label: "Ticker", value: "SPY" }] },
-  { key: "EUNK:XETR", name: "iShares Core MSCI Europe UCITS ETF EUR (Acc)", kind: "etf", group: "etf", currency: "EUR", isin: "IE00B4K48X80", network: null, shareClass: "EUR Acc", instrumentType: "ETF", sourceUrl: "https://www.ishares.com/de/privatanleger/de/produkte/251861/ishares-msci-europe-ucits-etf-acc-fun_9", identity: [{ label: "Xetra-Ticker", value: "EUNK" }, { label: "Handelsw\xE4hrung", value: "EUR" }, { label: "Ertragsverwendung", value: "thesaurierend" }, { label: "Vergleichsindex", value: "MSCI Europe Index" }, { label: "Domizil", value: "Irland" }] },
-  { key: "VGVF:XETR", name: "Vanguard FTSE Developed World UCITS ETF USD Accumulating", kind: "etf", group: "etf", currency: "EUR", isin: "IE00BK5BQV03", network: null, shareClass: "USD Accumulating", instrumentType: "ETF", sourceUrl: "https://global.vanguard.com/de-de/investment-products/etf/equities/9675/ftse-developed-world-ucits-etf-usd-accumulating", identity: [{ label: "Xetra-Ticker", value: "VGVF" }, { label: "Ertragsverwendung", value: "thesaurierend" }] },
-  { key: "BTC:CRYPTO", name: "Bitcoin", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Bitcoin", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
-  { key: "ETH:CRYPTO", name: "Ethereum", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Ethereum", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
-  { key: "SOL:CRYPTO", name: "Solana", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Solana", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
-  { key: "XRP:CRYPTO", name: "XRP", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "XRP Ledger", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
-  { key: "BNB:CRYPTO", name: "BNB", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "BNB Chain", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
-  { key: "ADA:CRYPTO", name: "Cardano", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Cardano", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
-  { key: "LINK:CRYPTO", name: "Chainlink", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Ethereum", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
-  { key: "AVAX:CRYPTO", name: "Avalanche", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Avalanche", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
-  { key: "DOT:CRYPTO", name: "Polkadot", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Polkadot", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] }
-];
-var TOPICS = {
-  stock: [
-    { id: "overview", label: "Was die Firma macht" },
-    { id: "revenue", label: "Wie sie Geld verdient" },
-    { id: "products", label: "Produkte und Kunden" },
-    { id: "competitors", label: "Wettbewerber" },
-    { id: "financials", label: "Gesch\xE4ftszahlen" },
-    { id: "risks", label: "Risiken aus dem Bericht" }
-  ],
-  etf: [
-    { id: "objective", label: "Anlageziel" },
-    { id: "index", label: "Index" },
-    { id: "holdings", label: "Gr\xF6\xDFte Positionen" },
-    { id: "allocation", label: "L\xE4nder und Branchen" },
-    { id: "costs", label: "Laufende Kosten" },
-    { id: "replication", label: "Art der Abbildung" },
-    { id: "domicile", label: "Fondsdomizil" },
-    { id: "risks", label: "Risiken des Fonds" }
-  ],
-  crypto: [
-    { id: "overview", label: "Wozu das Netzwerk da ist" },
-    { id: "technology", label: "Technik" },
-    { id: "utility", label: "Wof\xFCr der Token genutzt wird" },
-    { id: "supply", label: "Menge und Tokenomics" },
-    { id: "ecosystem", label: "Anwendungen" },
-    { id: "risks", label: "Spezielle Risiken" }
-  ]
-};
-var catalogByKey = (key) => CATALOG.find((a) => a.key === key) ?? null;
-function catalogCard(key) {
-  const item = catalogByKey(key);
-  if (!item) return null;
-  return {
-    key: item.key,
-    name: item.name,
-    kind: item.kind,
-    currency: item.currency,
-    isin: item.isin,
-    network: item.network,
-    shareClass: item.shareClass,
-    instrumentType: item.instrumentType,
-    sourceUrl: item.sourceUrl,
-    identity: item.identity,
-    topics: catalogTopics(item.kind)
-  };
-}
-function catalogTopics(kind) {
-  return TOPICS[kind].map((topic) => ({ ...topic, state: "unavailable" }));
-}
-function searchCatalog(query) {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  return CATALOG.filter((a) => {
-    const symbol2 = a.key.split(":")[0].toLowerCase();
-    return a.name.toLowerCase().includes(q) || symbol2.includes(q) || a.key.toLowerCase().includes(q) || a.isin?.toLowerCase() === q;
-  }).slice(0, 20).map((a) => ({
-    key: a.key,
-    symbol: a.key.split(":")[0],
-    name: a.name,
-    exchange: a.key.split(":").slice(1).join(":"),
-    mic: null,
-    currency: a.currency,
-    type: a.instrumentType,
-    country: null
-  }));
-}
-function seedCatalog(db, now) {
-  const write = db.prepare("INSERT INTO knowledge_assets (id, kind, name, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, name = excluded.name");
-  for (const asset of CATALOG) write.run(asset.key, asset.kind, asset.name, now);
-}
-
-// server/src/market/universe.ts
-var UNIVERSE = CATALOG.map((asset) => ({ key: asset.key, name: asset.name, group: asset.group, about: "" }));
-var curated = (key) => UNIVERSE.find((item) => item.key === key) ?? null;
-var curatedType = (key) => catalogByKey(key)?.instrumentType ?? null;
-
-// server/src/knowledge/policy.ts
-var FIELD_LABEL = {
-  legal_name: "Name",
-  revenue: "Umsatz",
-  net_income: "Gewinn",
-  eps: "Ergebnis je Aktie",
-  shares_outstanding: "Anzahl der Aktien",
-  price: "Kurs in der Quelle",
-  expense_ratio: "Laufende Kosten",
-  holdings: "Zusammensetzung",
-  holding_name: "Position",
-  holding_weight: "Gewicht einer Position",
-  holding_value: "Wert einer Position",
-  total_net_assets: "Fondsverm\xF6gen",
-  benchmark: "Vergleichsindex",
-  circulating_supply: "Umlaufende Menge",
-  max_supply: "Maximale Menge",
-  period_start_value: "Anfangswert",
-  period_end_value: "Endwert",
-  market_cap: "B\xF6rsenwert",
-  revenue_growth: "Umsatzver\xE4nderung",
-  pe_ratio: "Kurs-Gewinn-Verh\xE4ltnis",
-  weight: "Berechneter Anteil",
-  crypto_market_cap: "Marktwert",
-  performance: "Ver\xE4nderung"
-};
-var SOURCE_LABEL = {
-  ir: "Investor-Relations-Seite",
-  filing: "Aufsichtsrechtliche Meldung",
-  annual_report: "Gesch\xE4ftsbericht",
-  quarterly_report: "Quartalsbericht",
-  factsheet: "Offizielle Fondsfaktseite",
-  prospectus: "Prospekt",
-  holdings: "Offizielle Bestandsdaten",
-  index_doc: "Indexdokument",
-  whitepaper: "Whitepaper",
-  technical_doc: "Technische Dokumentation",
-  chain: "Blockchain-Daten",
-  independent: "Unabh\xE4ngige Datenquelle"
-};
-var DAY = 24 * 60 * 60 * 1e3;
-var FRESHNESS_MS = {
-  legal_name: 365 * DAY,
-  revenue: 120 * DAY,
-  net_income: 120 * DAY,
-  eps: 120 * DAY,
-  shares_outstanding: 120 * DAY,
-  price: 7 * DAY,
-  expense_ratio: 120 * DAY,
-  holding_name: 45 * DAY,
-  holding_weight: 45 * DAY,
-  holding_value: 45 * DAY,
-  total_net_assets: 45 * DAY,
-  benchmark: 120 * DAY,
-  circulating_supply: 7 * DAY,
-  max_supply: 30 * DAY,
-  period_start_value: 45 * DAY,
-  period_end_value: 45 * DAY
-};
-function fieldLabel(field) {
-  return FIELD_LABEL[field] ?? "Angabe";
-}
-var ASSET_ID = /^[A-Z0-9][A-Za-z0-9.\-]{0,23}(?::[A-Za-z0-9 .\-]{2,24})?$/;
-
 // server/node_modules/decimal.js/decimal.mjs
 var EXP_LIMIT = 9e15;
 var MAX_DIGITS = 1e9;
@@ -25324,7 +25127,7 @@ P.lessThanOrEqualTo = P.lte = function(y) {
   return this.cmp(y) < 1;
 };
 P.logarithm = P.log = function(base) {
-  var isBase10, d, denominator, k, inf, num3, sd, r, arg = this, Ctor = arg.constructor, pr = Ctor.precision, rm = Ctor.rounding, guard = 5;
+  var isBase10, d, denominator, k, inf, num4, sd, r, arg = this, Ctor = arg.constructor, pr = Ctor.precision, rm = Ctor.rounding, guard = 5;
   if (base == null) {
     base = new Ctor(10);
     isBase10 = true;
@@ -25348,15 +25151,15 @@ P.logarithm = P.log = function(base) {
   }
   external = false;
   sd = pr + guard;
-  num3 = naturalLogarithm(arg, sd);
+  num4 = naturalLogarithm(arg, sd);
   denominator = isBase10 ? getLn10(Ctor, sd + 10) : naturalLogarithm(base, sd);
-  r = divide(num3, denominator, sd, 1);
+  r = divide(num4, denominator, sd, 1);
   if (checkRoundingDigits(r.d, k = pr, rm)) {
     do {
       sd += 10;
-      num3 = naturalLogarithm(arg, sd);
+      num4 = naturalLogarithm(arg, sd);
       denominator = isBase10 ? getLn10(Ctor, sd + 10) : naturalLogarithm(base, sd);
-      r = divide(num3, denominator, sd, 1);
+      r = divide(num4, denominator, sd, 1);
       if (!inf) {
         if (+digitsToString(r.d).slice(k + 1, k + 15) + 1 == 1e14) {
           r = finalise(r, pr + 1, 0);
@@ -27108,6 +26911,408 @@ function parseDec(v) {
   return new D(t);
 }
 
+// server/src/market/catalog.ts
+var CATALOG = [
+  { key: "AAPL:NASDAQ", name: "Apple", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "MSFT:NASDAQ", name: "Microsoft", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "NVDA:NASDAQ", name: "NVIDIA", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "AMZN:NASDAQ", name: "Amazon", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "GOOGL:NASDAQ", name: "Alphabet (Class A)", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: "Class A", instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "META:NASDAQ", name: "Meta Platforms", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "TSLA:NASDAQ", name: "Tesla", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "AMD:NASDAQ", name: "AMD", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "INTC:NASDAQ", name: "Intel", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "NFLX:NASDAQ", name: "Netflix", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "KO:NYSE", name: "Coca-Cola", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "MCD:NYSE", name: "McDonald's", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "DIS:NYSE", name: "Walt Disney", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "JPM:NYSE", name: "JPMorgan Chase", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "BRK.B:NYSE", name: "Berkshire Hathaway (Class B)", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: "Class B", instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "005930:KRX", name: "Samsung Electronics", kind: "stock", group: "popular", currency: "KRW", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "SAP:NYSE", name: "SAP (ADR)", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: "ADR", instrumentType: "American Depositary Receipt", sourceUrl: null, identity: [] },
+  { key: "SIE:XETR", name: "Siemens", kind: "stock", group: "popular", currency: "EUR", isin: null, network: null, shareClass: null, instrumentType: "Common Stock", sourceUrl: null, identity: [] },
+  { key: "VOW3:XETR", name: "Volkswagen Vorzugsaktie", kind: "stock", group: "popular", currency: "EUR", isin: null, network: null, shareClass: "Vorzugsaktie", instrumentType: "Preferred Stock", sourceUrl: null, identity: [] },
+  { key: "NVO:NYSE", name: "Novo Nordisk (ADR)", kind: "stock", group: "popular", currency: "USD", isin: null, network: null, shareClass: "ADR", instrumentType: "American Depositary Receipt", sourceUrl: null, identity: [] },
+  { key: "VOO:NYSE ARCA", name: "Vanguard S&P 500 ETF", kind: "etf", group: "etf", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "ETF", sourceUrl: null, identity: [{ label: "B\xF6rse", value: "NYSE Arca" }, { label: "Ticker", value: "VOO" }] },
+  { key: "EUNL:XETR", name: "iShares Core MSCI World UCITS ETF USD (Acc)", kind: "etf", group: "etf", currency: "EUR", isin: "IE00B4L5Y983", network: null, shareClass: "USD Acc", instrumentType: "ETF", sourceUrl: "https://www.ishares.com/de/privatanleger/de/produkte/251882", identity: [{ label: "Xetra-Ticker", value: "EUNL" }, { label: "Handelsw\xE4hrung", value: "EUR" }, { label: "W\xE4hrung der Anteilsklasse", value: "USD" }, { label: "Ertragsverwendung", value: "thesaurierend" }, { label: "Vergleichsindex", value: "MSCI World Index (Net)" }, { label: "Domizil", value: "Irland" }] },
+  { key: "VWCE:XETR", name: "Vanguard FTSE All-World UCITS ETF USD Accumulating", kind: "etf", group: "etf", currency: "EUR", isin: "IE00BK5BQT80", network: null, shareClass: "USD Accumulating", instrumentType: "ETF", sourceUrl: "https://www.de.vanguard/private-anleger/anlageprodukte/etf/aktien/9679/ftse-all-world-ucits-etf-usd-accumulating", identity: [{ label: "Xetra-Ticker", value: "VWCE" }, { label: "Ertragsverwendung", value: "thesaurierend" }] },
+  { key: "QQQ:NASDAQ", name: "Invesco QQQ Trust", kind: "etf", group: "etf", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "ETF", sourceUrl: null, identity: [{ label: "B\xF6rse", value: "NASDAQ" }, { label: "Ticker", value: "QQQ" }] },
+  { key: "SXR8:XETR", name: "iShares Core S&P 500 UCITS ETF USD (Acc)", kind: "etf", group: "etf", currency: "EUR", isin: "IE00B5BMR087", network: null, shareClass: "USD Acc", instrumentType: "ETF", sourceUrl: "https://www.ishares.com/de/privatanleger/de/produkte/253743", identity: [{ label: "Xetra-Ticker", value: "SXR8" }, { label: "Handelsw\xE4hrung", value: "EUR" }, { label: "W\xE4hrung der Anteilsklasse", value: "USD" }, { label: "Ertragsverwendung", value: "thesaurierend" }, { label: "Vergleichsindex", value: "S&P 500 Index" }, { label: "Domizil", value: "Irland" }] },
+  { key: "VWO:NYSE ARCA", name: "Vanguard FTSE Emerging Markets ETF", kind: "etf", group: "etf", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "ETF", sourceUrl: "https://investor.vanguard.com/investment-products/etfs/profile/vwo", identity: [{ label: "B\xF6rse", value: "NYSE Arca" }, { label: "Ticker", value: "VWO" }, { label: "Vergleichsindex", value: "FTSE Emerging Markets All Cap China A Inclusion Index" }, { label: "Auflegung", value: "4. M\xE4rz 2005" }] },
+  { key: "SXRV:XETR", name: "iShares NASDAQ 100 UCITS ETF USD (Acc)", kind: "etf", group: "etf", currency: "EUR", isin: "IE00B53SZB19", network: null, shareClass: "USD Acc", instrumentType: "ETF", sourceUrl: "https://www.ishares.com/uk/individual/en/products/253741/ishares-nasdaq-100-ucits-etf", identity: [{ label: "Xetra-Ticker", value: "SXRV" }, { label: "Ertragsverwendung", value: "thesaurierend" }] },
+  { key: "SPY:NYSE", name: "SPDR S&P 500 ETF Trust", kind: "etf", group: "etf", currency: "USD", isin: null, network: null, shareClass: null, instrumentType: "ETF", sourceUrl: null, identity: [{ label: "B\xF6rse", value: "NYSE" }, { label: "Ticker", value: "SPY" }] },
+  { key: "EUNK:XETR", name: "iShares Core MSCI Europe UCITS ETF EUR (Acc)", kind: "etf", group: "etf", currency: "EUR", isin: "IE00B4K48X80", network: null, shareClass: "EUR Acc", instrumentType: "ETF", sourceUrl: "https://www.ishares.com/de/privatanleger/de/produkte/251861/ishares-msci-europe-ucits-etf-acc-fun_9", identity: [{ label: "Xetra-Ticker", value: "EUNK" }, { label: "Handelsw\xE4hrung", value: "EUR" }, { label: "Ertragsverwendung", value: "thesaurierend" }, { label: "Vergleichsindex", value: "MSCI Europe Index" }, { label: "Domizil", value: "Irland" }] },
+  { key: "VGVF:XETR", name: "Vanguard FTSE Developed World UCITS ETF USD Accumulating", kind: "etf", group: "etf", currency: "EUR", isin: "IE00BK5BQV03", network: null, shareClass: "USD Accumulating", instrumentType: "ETF", sourceUrl: "https://global.vanguard.com/de-de/investment-products/etf/equities/9675/ftse-developed-world-ucits-etf-usd-accumulating", identity: [{ label: "Xetra-Ticker", value: "VGVF" }, { label: "Ertragsverwendung", value: "thesaurierend" }] },
+  { key: "BTC:CRYPTO", name: "Bitcoin", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Bitcoin", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "ETH:CRYPTO", name: "Ethereum", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Ethereum", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "SOL:CRYPTO", name: "Solana", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Solana", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "XRP:CRYPTO", name: "XRP", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "XRP Ledger", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "DOGE:CRYPTO", name: "Dogecoin", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Dogecoin", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "BNB:CRYPTO", name: "BNB", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "BNB Chain", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "ADA:CRYPTO", name: "Cardano", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Cardano", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "LINK:CRYPTO", name: "Chainlink", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Ethereum", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "AVAX:CRYPTO", name: "Avalanche", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Avalanche", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] },
+  { key: "DOT:CRYPTO", name: "Polkadot", kind: "crypto", group: "crypto", currency: "USD", isin: null, network: "Polkadot", shareClass: null, instrumentType: "Crypto", sourceUrl: null, identity: [] }
+];
+var TOPICS = {
+  stock: [
+    { id: "overview", label: "Was die Firma macht" },
+    { id: "revenue", label: "Wie sie Geld verdient" },
+    { id: "products", label: "Produkte und Kunden" },
+    { id: "competitors", label: "Wettbewerber" },
+    { id: "financials", label: "Gesch\xE4ftszahlen" },
+    { id: "risks", label: "Risiken aus dem Bericht" }
+  ],
+  etf: [
+    { id: "objective", label: "Anlageziel" },
+    { id: "index", label: "Index" },
+    { id: "holdings", label: "Gr\xF6\xDFte Positionen" },
+    { id: "allocation", label: "L\xE4nder und Branchen" },
+    { id: "costs", label: "Laufende Kosten" },
+    { id: "replication", label: "Art der Abbildung" },
+    { id: "domicile", label: "Fondsdomizil" },
+    { id: "risks", label: "Risiken des Fonds" }
+  ],
+  crypto: [
+    { id: "overview", label: "Wozu das Netzwerk da ist" },
+    { id: "technology", label: "Technik" },
+    { id: "utility", label: "Wof\xFCr der Token genutzt wird" },
+    { id: "supply", label: "Menge und Tokenomics" },
+    { id: "ecosystem", label: "Anwendungen" },
+    { id: "risks", label: "Spezielle Risiken" }
+  ]
+};
+var catalogByKey = (key) => CATALOG.find((a) => a.key === key) ?? null;
+function catalogCard(key) {
+  const item = catalogByKey(key);
+  if (!item) return null;
+  return {
+    key: item.key,
+    name: item.name,
+    kind: item.kind,
+    currency: item.currency,
+    isin: item.isin,
+    network: item.network,
+    shareClass: item.shareClass,
+    instrumentType: item.instrumentType,
+    sourceUrl: item.sourceUrl,
+    identity: item.identity,
+    topics: catalogTopics(item.kind)
+  };
+}
+function catalogTopics(kind) {
+  return TOPICS[kind].map((topic) => ({ ...topic, state: "unavailable" }));
+}
+function searchCatalog(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return CATALOG.filter((a) => {
+    const symbol2 = a.key.split(":")[0].toLowerCase();
+    return a.name.toLowerCase().includes(q) || symbol2.includes(q) || a.key.toLowerCase().includes(q) || a.isin?.toLowerCase() === q;
+  }).slice(0, 20).map((a) => ({
+    key: a.key,
+    symbol: a.key.split(":")[0],
+    name: a.name,
+    exchange: a.key.split(":").slice(1).join(":"),
+    mic: null,
+    currency: a.currency,
+    type: a.instrumentType,
+    country: null
+  }));
+}
+function seedCatalog(db, now) {
+  const write = db.prepare("INSERT INTO knowledge_assets (id, kind, name, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, name = excluded.name");
+  for (const asset of CATALOG) write.run(asset.key, asset.kind, asset.name, now);
+}
+
+// server/src/market/universe.ts
+var UNIVERSE = CATALOG.map((asset) => ({ key: asset.key, name: asset.name, group: asset.group, about: "" }));
+var curated = (key) => UNIVERSE.find((item) => item.key === key) ?? null;
+var curatedType = (key) => catalogByKey(key)?.instrumentType ?? null;
+
+// server/src/market/types.ts
+var HISTORY_RANGES = ["1D", "1W", "1M", "6M", "1Y", "5Y"];
+var CANDLE_INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1D", "1W"];
+var MarketDataError = class extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+};
+var splitKey = (key) => {
+  const [symbol2, mic] = key.split(":");
+  return { symbol: symbol2, mic: mic || null };
+};
+var isFx = (key) => key.includes("/");
+
+// server/src/market/binance.ts
+var REST = "https://api.binance.com";
+var BINANCE_STREAM = "wss://stream.binance.com:9443/stream";
+var PAIR = /^([A-Z0-9]{2,12})-([A-Z0-9]{2,12}):CRYPTO$/;
+var LEGACY = /^([A-Z0-9]{2,12}):CRYPTO$/;
+var KLINE = {
+  "1m": "1m",
+  "5m": "5m",
+  "15m": "15m",
+  "1h": "1h",
+  "4h": "4h",
+  "1D": "1d",
+  "1W": "1w"
+};
+var WINDOWS = {
+  "1m": 864e5,
+  "5m": 5 * 864e5,
+  "15m": 10 * 864e5,
+  "1h": 60 * 864e5,
+  "4h": 120 * 864e5,
+  "1D": 370 * 864e5,
+  "1W": 5 * 366 * 864e5
+};
+var RANGES = {
+  "1D": { interval: "5m", back: 864e5, label: "5min" },
+  "1W": { interval: "15m", back: 7 * 864e5, label: "15min" },
+  "1M": { interval: "1h", back: 31 * 864e5, label: "1h" },
+  "6M": { interval: "1D", back: 200 * 864e5, label: "1day" },
+  "1Y": { interval: "1D", back: 370 * 864e5, label: "1day" },
+  "5Y": { interval: "1W", back: 5 * 366 * 864e5, label: "1week" }
+};
+function binanceSymbol(key) {
+  const pair = PAIR.exec(key);
+  const legacy = LEGACY.exec(key);
+  const base = pair?.[1] ?? legacy?.[1];
+  if (!base) return null;
+  const quote2 = pair?.[2] ?? "USD";
+  const marketQuote = quote2 === "USD" ? "USDT" : quote2;
+  const currency = quote2 === "USDT" ? "USD" : quote2;
+  return { symbol: base + marketQuote, currency, base };
+}
+function streamUrl(symbol2, interval) {
+  const s = symbol2.toLowerCase();
+  return BINANCE_STREAM + "?streams=" + s + "@miniTicker/" + s + "@kline_" + KLINE[interval];
+}
+var dec = (v) => {
+  if (v === null || v === void 0 || v === "") return null;
+  try {
+    const n = new D(String(v));
+    return n.isFinite() ? n : null;
+  } catch {
+    return null;
+  }
+};
+var num = (v) => {
+  const n = dec(v);
+  return n ? n.toFixed() : null;
+};
+var positive = (v) => {
+  const n = dec(v);
+  return n && n.gt(0) ? n.toFixed() : null;
+};
+function candleFrom(row) {
+  if (!Array.isArray(row) || row.length < 6) return null;
+  const t = Number(row[0]);
+  const o = positive(row[1]);
+  const h = positive(row[2]);
+  const l = positive(row[3]);
+  const c = positive(row[4]);
+  if (!Number.isFinite(t) || t <= 0 || !o || !h || !l || !c) return null;
+  return { t, o, h, l, c, v: num(row[5]) };
+}
+var BinanceProvider = class {
+  constructor(fetchImpl = fetch, now = Date.now) {
+    this.fetchImpl = fetchImpl;
+    this.now = now;
+  }
+  id = "binance";
+  used = [];
+  quotesCache = /* @__PURE__ */ new Map();
+  async get(path, params, weight) {
+    const t = this.now();
+    this.used = this.used.filter((row) => t - row.at < 6e4);
+    if (this.used.reduce((sum2, row) => sum2 + row.w, 0) + weight > 1100) {
+      throw new MarketDataError("rate_limited", "Das Abruflimit von Binance ist erreicht.");
+    }
+    this.used.push({ at: t, w: weight });
+    const url2 = new URL(REST + path);
+    for (const [k, v] of Object.entries(params)) url2.searchParams.set(k, v);
+    let res;
+    try {
+      res = await this.fetchImpl(url2, { signal: AbortSignal.timeout(12e3) });
+    } catch {
+      throw new MarketDataError("upstream", "Binance ist gerade nicht erreichbar.");
+    }
+    if (res.status === 429 || res.status === 418) throw new MarketDataError("rate_limited", "Das Abruflimit von Binance ist erreicht.");
+    let body = null;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    if (body && typeof body.code === "number") {
+      if (body.code === -1121) return null;
+      throw new MarketDataError("upstream", "Binance hat die Abfrage abgelehnt.");
+    }
+    if (!res.ok) throw new MarketDataError("upstream", "Binance ist gerade nicht erreichbar.");
+    return body;
+  }
+  async ticker(symbol2) {
+    const hit = this.quotesCache.get(symbol2);
+    if (hit && hit.exp > this.now()) return hit.ticker;
+    const body = await this.get("/api/v3/ticker/24hr", { symbol: symbol2 }, 2);
+    const ticker = body && body.symbol === symbol2 && positive(body.lastPrice) ? body : null;
+    this.quotesCache.set(symbol2, { exp: this.now() + (ticker ? 5e3 : 10 * 6e4), ticker });
+    return ticker;
+  }
+  toQuote(key, pair, ticker) {
+    const price = new D(ticker.lastPrice);
+    const prev = num(ticker.prevClosePrice) ? new D(ticker.prevClosePrice) : null;
+    const change = num(ticker.priceChange) ? new D(ticker.priceChange) : null;
+    return {
+      key,
+      symbol: pair.base,
+      name: curated(key)?.name ?? pair.base,
+      exchange: "Binance",
+      mic: "CRYPTO",
+      currency: pair.currency,
+      type: "Crypto",
+      price: price.toFixed(),
+      open: positive(ticker.openPrice),
+      high: positive(ticker.highPrice),
+      low: positive(ticker.lowPrice),
+      previousClose: prev && prev.gt(0) ? prev.toFixed() : null,
+      change: change ? change.toFixed() : null,
+      changePercent: dec(ticker.priceChangePercent) ? new D(ticker.priceChangePercent).toDecimalPlaces(4).toFixed() : null,
+      volume: positive(ticker.volume),
+      averageVolume: null,
+      fiftyTwoWeekLow: null,
+      fiftyTwoWeekHigh: null,
+      asOf: Number(ticker.closeTime) || this.now(),
+      isMarketOpen: true,
+      basis: "trade",
+      source: "Binance"
+    };
+  }
+  async quotes(keys) {
+    const out = {};
+    await Promise.all(keys.map(async (key) => {
+      const pair = binanceSymbol(key);
+      if (!pair) {
+        out[key] = new MarketDataError("not_found", "F\xFCr dieses K\xFCrzel gibt es kein Binance-Handelspaar.");
+        return;
+      }
+      try {
+        const ticker = await this.ticker(pair.symbol);
+        out[key] = ticker ? this.toQuote(key, pair, ticker) : new MarketDataError("not_found", "F\xFCr diese Kryptow\xE4hrung gibt es bei Binance kein passendes Handelspaar.");
+      } catch (e) {
+        out[key] = e instanceof MarketDataError ? e : new MarketDataError("upstream", "Binance ist gerade nicht erreichbar.");
+      }
+    }));
+    return out;
+  }
+  async klines(symbol2, interval, start, end) {
+    const byTime = /* @__PURE__ */ new Map();
+    let cursor = start;
+    for (let page = 0; page < 6 && cursor < end; page++) {
+      const rows = await this.get("/api/v3/klines", {
+        symbol: symbol2,
+        interval: KLINE[interval],
+        startTime: String(cursor),
+        endTime: String(end),
+        limit: "1000"
+      }, 2);
+      if (!Array.isArray(rows) || rows.length === 0) break;
+      for (const row of rows) {
+        const candle = candleFrom(row);
+        if (candle) byTime.set(candle.t, candle);
+      }
+      const last = Number(rows[rows.length - 1]?.[0]);
+      if (!Number.isFinite(last) || last < cursor) break;
+      cursor = last + 1;
+      if (rows.length < 1e3) break;
+    }
+    return [...byTime.values()].sort((a, b) => a.t - b.t);
+  }
+  async series(key, interval, back, label) {
+    const pair = binanceSymbol(key);
+    if (!pair) throw new MarketDataError("not_found", "F\xFCr dieses K\xFCrzel gibt es kein Binance-Handelspaar.");
+    const listed = await this.ticker(pair.symbol);
+    if (!listed) throw new MarketDataError("not_found", "F\xFCr diese Kryptow\xE4hrung gibt es bei Binance kein passendes Handelspaar.");
+    const end = this.now();
+    const candles = await this.klines(pair.symbol, interval, end - back, end);
+    return { key, range: interval, interval: label, currency: pair.currency, timezone: "UTC", candles, source: "Binance" };
+  }
+  candles(key, interval) {
+    return this.series(key, interval, WINDOWS[interval], KLINE[interval]);
+  }
+  history(key, range) {
+    const spec = RANGES[range];
+    return this.series(key, spec.interval, spec.back, spec.label);
+  }
+};
+
+// server/src/knowledge/policy.ts
+var FIELD_LABEL = {
+  legal_name: "Name",
+  revenue: "Umsatz",
+  net_income: "Gewinn",
+  eps: "Ergebnis je Aktie",
+  shares_outstanding: "Anzahl der Aktien",
+  price: "Kurs in der Quelle",
+  expense_ratio: "Laufende Kosten",
+  holdings: "Zusammensetzung",
+  holding_name: "Position",
+  holding_weight: "Gewicht einer Position",
+  holding_value: "Wert einer Position",
+  total_net_assets: "Fondsverm\xF6gen",
+  benchmark: "Vergleichsindex",
+  circulating_supply: "Umlaufende Menge",
+  max_supply: "Maximale Menge",
+  period_start_value: "Anfangswert",
+  period_end_value: "Endwert",
+  market_cap: "B\xF6rsenwert",
+  revenue_growth: "Umsatzver\xE4nderung",
+  pe_ratio: "Kurs-Gewinn-Verh\xE4ltnis",
+  weight: "Berechneter Anteil",
+  crypto_market_cap: "Marktwert",
+  performance: "Ver\xE4nderung"
+};
+var SOURCE_LABEL = {
+  ir: "Investor-Relations-Seite",
+  filing: "Aufsichtsrechtliche Meldung",
+  annual_report: "Gesch\xE4ftsbericht",
+  quarterly_report: "Quartalsbericht",
+  factsheet: "Offizielle Fondsfaktseite",
+  prospectus: "Prospekt",
+  holdings: "Offizielle Bestandsdaten",
+  index_doc: "Indexdokument",
+  whitepaper: "Whitepaper",
+  technical_doc: "Technische Dokumentation",
+  chain: "Blockchain-Daten",
+  independent: "Unabh\xE4ngige Datenquelle"
+};
+var DAY = 24 * 60 * 60 * 1e3;
+var FRESHNESS_MS = {
+  legal_name: 365 * DAY,
+  revenue: 120 * DAY,
+  net_income: 120 * DAY,
+  eps: 120 * DAY,
+  shares_outstanding: 120 * DAY,
+  price: 7 * DAY,
+  expense_ratio: 120 * DAY,
+  holding_name: 45 * DAY,
+  holding_weight: 45 * DAY,
+  holding_value: 45 * DAY,
+  total_net_assets: 45 * DAY,
+  benchmark: 120 * DAY,
+  circulating_supply: 7 * DAY,
+  max_supply: 30 * DAY,
+  period_start_value: 45 * DAY,
+  period_end_value: 45 * DAY
+};
+function fieldLabel(field) {
+  return FIELD_LABEL[field] ?? "Angabe";
+}
+var ASSET_ID = /^[A-Z0-9][A-Za-z0-9.\-]{0,23}(?::[A-Za-z0-9 .\-]{2,24})?$/;
+
 // server/src/knowledge/calculate.ts
 var METHOD_TEXT = {
   market_cap: "B\xF6rsenwert = Kurs \xD7 Anzahl der Aktien",
@@ -27360,7 +27565,7 @@ var reservedShares = (db, userId, symbol2, exceptId) => {
 };
 var position = (db, userId, symbol2) => db.prepare("SELECT * FROM positions WHERE user_id = ? AND symbol = ?").get(userId, symbol2);
 var POS_DEC = /^\d+(\.\d+)?$/;
-function dec(v, field, maxDp) {
+function dec2(v, field, maxDp) {
   if (v === void 0 || v === null || v === "") return null;
   if (!POS_DEC.test(v)) throw new OrderError(422, "invalid_" + field, "Ung\xFCltige Zahl bei " + field + ".");
   const x = new D(v);
@@ -27369,9 +27574,9 @@ function dec(v, field, maxDp) {
   return x;
 }
 function validate2(i) {
-  const quantity = dec(i.quantity, "quantity", 6);
-  const notional = dec(i.notional, "notional", 2);
-  const limit = dec(i.limitPrice, "limitPrice", 4);
+  const quantity = dec2(i.quantity, "quantity", 6);
+  const notional = dec2(i.notional, "notional", 2);
+  const limit = dec2(i.limitPrice, "limitPrice", 4);
   if (!!quantity === !!notional) throw new OrderError(422, "invalid_size", "Gib entweder eine St\xFCckzahl oder einen Betrag an.");
   if (notional && (i.type !== "market" || i.side !== "buy")) throw new OrderError(422, "invalid_size", "Einen Betrag in Euro gibt es nur bei Kauf-Market-Orders. Sonst bitte die St\xFCckzahl angeben.");
   if (i.type === "limit" && !limit) throw new OrderError(422, "invalid_limitPrice", "Eine Limit-Order braucht einen Limitpreis.");
@@ -27960,7 +28165,7 @@ var toItem = (r) => ({
   assetName: r.asset_name
 });
 var enc = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
-var dec2 = (c) => {
+var dec3 = (c) => {
   if (!c) return null;
   try {
     return JSON.parse(Buffer.from(c, "base64url").toString());
@@ -27971,7 +28176,7 @@ var dec2 = (c) => {
 var SELECT = `SELECT i.id, i.app_key, i.name, i.name_lc, i.massive_ticker, i.market, i.class, i.type, i.exchange, i.currency, i.base_currency, i.quote_currency, i.active,
   i.asset_id, a.name AS asset_name FROM market_instruments i JOIN market_assets a ON a.id = i.asset_id`;
 var BROWSE_LISTS = {
-  crypto: { column: "upper(i.base_currency)", symbols: ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "TRX", "AVAX", "LINK", "TON", "DOT", "SHIB", "LTC", "BCH", "UNI", "ATOM", "NEAR", "APT", "SUI", "ICP", "FIL", "ARB", "OP", "PEPE", "MATIC", "POL", "ETC", "XLM", "HBAR", "AAVE", "CRO"] },
+  crypto: { column: "upper(i.base_currency)", symbols: ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "TRX", "AVAX", "LINK", "TON", "DOT", "SHIB", "LTC", "BCH", "UNI", "ATOM", "NEAR", "APT", "SUI", "ICP", "FIL", "ARB", "OP", "PEPE", "MATIC", "POL", "ETC", "XLM", "HBAR", "AAVE", "CRO"] },
   equity: { column: "i.massive_ticker", symbols: ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "GOOG", "META", "TSLA", "AVGO", "BRK.B", "BRK.A", "JPM", "V", "UNH", "XOM", "LLY", "MA", "JNJ", "WMT", "PG", "HD", "COST", "BAC", "NFLX", "AMD", "CRM", "ORCL", "KO", "PEP", "DIS", "CSCO", "ADBE", "INTC", "QCOM", "IBM", "GE", "CAT", "BA", "NKE", "MCD", "GS", "MS", "AXP", "CVX", "ABBV", "MRK", "TMO", "PFE", "SAP", "NVO", "COIN", "PLTR", "UBER", "SHOP"] },
   fund: { column: "i.massive_ticker", symbols: ["SPY", "VOO", "IVV", "QQQ", "VTI", "IWM", "DIA", "VUG", "VTV", "SCHD", "VWO", "EEM", "EFA", "GLD", "TLT", "BND", "AGG", "XLK", "XLF", "SMH", "ARKK"] },
   index: { column: "replace(i.massive_ticker, 'I:', '')", symbols: ["SPX", "NDX", "DJI", "RUT", "VIX", "COMP", "NYA", "SOX"] },
@@ -28002,7 +28207,7 @@ function browseUniverse(db, query) {
   const q = (query.q ?? "").trim().toLowerCase().slice(0, 60);
   if (q) {
     const like = q.replace(/[\\%_]/g, (c2) => "\\" + c2);
-    const offset = Math.min(Number(dec2(query.cursor)?.o ?? 0) || 0, 2e3);
+    const offset = Math.min(Number(dec3(query.cursor)?.o ?? 0) || 0, 2e3);
     where.push("(i.ticker_lc LIKE ? ESCAPE '\\' OR i.ticker_lc LIKE ? ESCAPE '\\' OR i.name_lc LIKE ? ESCAPE '\\' OR lower(a.name) LIKE ? ESCAPE '\\' OR lower(i.base_currency) = ?)");
     args.push(like + "%", "_:" + like + "%", "%" + like + "%", "%" + like + "%", q);
     const rows2 = db.prepare(`${SELECT} WHERE ${where.join(" AND ")}
@@ -28013,7 +28218,7 @@ function browseUniverse(db, query) {
     return { items: rows2.slice(0, limit).map(toItem), next: more2 ? enc({ o: offset + limit }) : null };
   }
   const relevance = relevanceSql(query.cls);
-  const c = dec2(query.cursor);
+  const c = dec3(query.cursor);
   const cursor = typeof c?.r === "number" && typeof c?.q === "number" && typeof c?.n === "string" && typeof c?.i === "string" ? `WHERE quote_rank > ? OR (quote_rank = ? AND relevance > ?) OR (quote_rank = ? AND relevance = ? AND name_lc > ?) OR (quote_rank = ? AND relevance = ? AND name_lc = ? AND id > ?)` : "";
   const cursorArgs = cursor ? [c.q, c.q, c.r, c.q, c.r, c.n, c.q, c.r, c.n, c.i] : [];
   const inner = SELECT.replace(" FROM ", `, ${relevance} AS relevance, ${QUOTE_RANK} AS quote_rank FROM `);
@@ -28792,7 +28997,7 @@ async function recheckLogos(d, limit) {
 }
 var TICKER_SYMBOL = /^(?:[A-Za-z0-9]{1,15}|[A-Za-z0-9]{1,10}\.[A-Za-z0-9]{1,4})$/;
 var COIN_SYMBOL = /^[A-Z0-9]{2,10}$/;
-var KNOWN_COINS = ["BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "TRX", "AVAX", "LINK", "TON", "DOT", "SHIB", "LTC", "BCH", "UNI", "ATOM", "NEAR", "APT", "SUI", "ICP", "FIL", "ARB", "OP", "PEPE", "MATIC", "POL", "ETC", "XLM", "HBAR", "AAVE", "CRO"];
+var KNOWN_COINS = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "TRX", "AVAX", "LINK", "TON", "DOT", "SHIB", "LTC", "BCH", "UNI", "ATOM", "NEAR", "APT", "SUI", "ICP", "FIL", "ARB", "OP", "PEPE", "MATIC", "POL", "ETC", "XLM", "HBAR", "AAVE", "CRO"];
 var KNOWN_TICKERS = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "GOOG", "META", "TSLA", "AVGO", "BRK.B", "BRK.A", "JPM", "V", "KO", "DIS", "AMD", "INTC", "SAP", "NVO", "SPY", "VOO", "QQQ", "VTI", "IWM", "GLD"];
 var LEGAL = /\b(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|sa|nv|ag|se|lp|llc|holdings|holding|group|class|common|stock|shares|share|ads|adr|trust|fund|etf|series|the)\b/g;
 function logoApiTarget(kind, symbol2, market, ticker) {
@@ -29642,6 +29847,13 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
     if (!ASSET_ID.test(key)) throw new OrderError(422, "invalid_key", "Ung\xFCltiges Wertpapier-K\xFCrzel.");
     return c.json(readKnowledge(db, key, now()));
   });
+  app2.get("/api/market/stream/:key", (c) => {
+    const key = keyParam(c);
+    const pair = binanceSymbol(key);
+    const interval = c.req.query("interval") ?? "1D";
+    if (!pair || !CANDLE_INTERVALS.includes(interval)) return c.json({ live: false });
+    return c.json({ live: true, url: streamUrl(pair.symbol, interval) });
+  });
   app2.get("/api/market/history/:key", async (c) => {
     const key = keyParam(c);
     const interval = c.req.query("interval");
@@ -29713,7 +29925,7 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
 
 // server/src/config.ts
 var str = (k, d = "") => (process.env[k] ?? d).trim();
-var num = (k, d) => {
+var num2 = (k, d) => {
   const v = Number(process.env[k]);
   return Number.isFinite(v) && process.env[k] !== "" && process.env[k] !== void 0 ? v : d;
 };
@@ -29726,10 +29938,10 @@ function loadConfig() {
   const env = str("NODE_ENV", "development");
   return {
     env,
-    port: num("PORT", 8787),
+    port: num2("PORT", 8787),
     databasePath: str("DATABASE_PATH", "./data/stacks.db"),
     corsOrigins: str("CORS_ORIGINS", "http://localhost:8081,http://localhost:19006").split(",").map((s) => s.trim()).filter(Boolean),
-    sessionDays: num("SESSION_DAYS", 30),
+    sessionDays: num2("SESSION_DAYS", 30),
     supabase: { url: str("SUPABASE_URL"), serviceRoleKey: str("SUPABASE_SERVICE_ROLE_KEY") },
     google: { clientId: str("GOOGLE_CLIENT_ID"), clientSecret: str("GOOGLE_CLIENT_SECRET") },
     resend: { apiKey: str("RESEND_API_KEY"), from: str("RESEND_FROM", "Divito <onboarding@resend.dev>") },
@@ -29739,11 +29951,11 @@ function loadConfig() {
       feePerTrade: str("TRADE_FEE_EUR", "1.00"),
       minOrderValue: str("MIN_ORDER_VALUE_EUR", "1.00"),
       // Market orders are only executed against quotes younger than this (while the market is open).
-      maxQuoteAgeSec: num("MAX_QUOTE_AGE_SECONDS", 20 * 60),
+      maxQuoteAgeSec: num2("MAX_QUOTE_AGE_SECONDS", 20 * 60),
       // Extra cash reserved for queued market orders, to absorb price moves until execution.
       marketOrderReserveBuffer: str("MARKET_ORDER_RESERVE_BUFFER", "0.10"),
-      orderExpiryDays: num("ORDER_EXPIRY_DAYS", 30),
-      matcherIntervalSec: num("ORDER_MATCHER_INTERVAL_SECONDS", 60)
+      orderExpiryDays: num2("ORDER_EXPIRY_DAYS", 30),
+      matcherIntervalSec: num2("ORDER_MATCHER_INTERVAL_SECONDS", 60)
     },
     market: {
       massiveKey: str("MASSIVE_API_KEY"),
@@ -29751,17 +29963,17 @@ function loadConfig() {
       finnhubKey: str("FINNHUB_API_KEY"),
       // One quote list is two grouped-daily downloads, but the limiter sizes the list with cost(quote, 1).
       // The minute budget therefore has to cover a full screen of symbols. Twelve Data is the fallback.
-      creditsPerMinute: str("MASSIVE_API_KEY") ? num("MASSIVE_CREDITS_PER_MINUTE", 40) : num("TWELVE_DATA_CREDITS_PER_MINUTE", 8),
-      creditsPerDay: str("MASSIVE_API_KEY") ? num("MASSIVE_CREDITS_PER_DAY", 1e3) : num("TWELVE_DATA_CREDITS_PER_DAY", 800),
-      quoteTtlOpenSec: num("QUOTE_TTL_OPEN_SECONDS", 60),
-      quoteTtlClosedSec: num("QUOTE_TTL_CLOSED_SECONDS", 15 * 60),
-      historyTtlSec: num("HISTORY_TTL_SECONDS", 10 * 60),
-      listMaxAgeSec: num("LIST_QUOTE_MAX_AGE_SECONDS", 5 * 60)
+      creditsPerMinute: str("MASSIVE_API_KEY") ? num2("MASSIVE_CREDITS_PER_MINUTE", 40) : num2("TWELVE_DATA_CREDITS_PER_MINUTE", 8),
+      creditsPerDay: str("MASSIVE_API_KEY") ? num2("MASSIVE_CREDITS_PER_DAY", 1e3) : num2("TWELVE_DATA_CREDITS_PER_DAY", 800),
+      quoteTtlOpenSec: num2("QUOTE_TTL_OPEN_SECONDS", 60),
+      quoteTtlClosedSec: num2("QUOTE_TTL_CLOSED_SECONDS", 15 * 60),
+      historyTtlSec: num2("HISTORY_TTL_SECONDS", 10 * 60),
+      listMaxAgeSec: num2("LIST_QUOTE_MAX_AGE_SECONDS", 5 * 60)
     },
     universe: {
       // Background reference requests share the account's per-minute cap with live quotes, so keep this low.
-      requestsPerMinute: num("MASSIVE_SYNC_REQUESTS_PER_MINUTE", 3),
-      syncIntervalHours: num("UNIVERSE_SYNC_INTERVAL_HOURS", 24),
+      requestsPerMinute: num2("MASSIVE_SYNC_REQUESTS_PER_MINUTE", 3),
+      syncIntervalHours: num2("UNIVERSE_SYNC_INTERVAL_HOURS", 24),
       scheduled: bool("UNIVERSE_SYNC_SCHEDULED", true),
       // Also resolve logos for assets nobody has looked at yet (slow, one asset per minute or so).
       logoBackground: bool("LOGO_BACKGROUND", true)
@@ -29833,7 +30045,7 @@ var INTERVALS = {
   "1D": { resolution: "D", back: 370 * 86400, interval: "1day" },
   "1W": { resolution: "W", back: 5 * 366 * 86400, interval: "1week" }
 };
-var dec3 = (v) => {
+var dec4 = (v) => {
   if (typeof v !== "number" || !Number.isFinite(v)) return null;
   try {
     const n = new D(String(v));
@@ -29938,7 +30150,7 @@ var FinnhubProvider = class {
       }
       try {
         const q = await this.get("/quote", { symbol: symbol2 });
-        const price = dec3(q?.c);
+        const price = dec4(q?.c);
         const asOf = Number(q?.t);
         if (!price || new D(price).lte(0) || !Number.isFinite(asOf) || asOf <= 0) {
           out[key] = new MarketDataError("not_found", "Keine Kursdaten f\xFCr " + symbol2);
@@ -29954,12 +30166,12 @@ var FinnhubProvider = class {
           currency: "USD",
           type: curatedType(key),
           price,
-          open: dec3(q.o),
-          high: dec3(q.h),
-          low: dec3(q.l),
-          previousClose: dec3(q.pc),
-          change: dec3(q.d),
-          changePercent: dec3(q.dp),
+          open: dec4(q.o),
+          high: dec4(q.h),
+          low: dec4(q.l),
+          previousClose: dec4(q.pc),
+          change: dec4(q.d),
+          changePercent: dec4(q.dp),
           volume: null,
           averageVolume: null,
           fiftyTwoWeekLow: null,
@@ -29981,8 +30193,8 @@ var FinnhubProvider = class {
     if (body?.s === "no_data") return [];
     const times = Array.isArray(body?.t) ? body.t : [];
     return times.map((t, i) => {
-      const c = dec3(body.c?.[i]);
-      return c ? { t: t * 1e3, o: dec3(body.o?.[i]) ?? c, h: dec3(body.h?.[i]) ?? c, l: dec3(body.l?.[i]) ?? c, c, v: dec3(body.v?.[i]) } : null;
+      const c = dec4(body.c?.[i]);
+      return c ? { t: t * 1e3, o: dec4(body.o?.[i]) ?? c, h: dec4(body.h?.[i]) ?? c, l: dec4(body.l?.[i]) ?? c, c, v: dec4(body.v?.[i]) } : null;
     }).filter((c) => !!c).sort((a, b) => a.t - b.t);
   }
   async stockHistory(key, range) {
@@ -30114,7 +30326,11 @@ var MarketService = class {
     return { ok: false, code: "not_configured", message: "Es ist noch kein Marktdaten-Anbieter eingerichtet (MASSIVE_API_KEY oder TWELVE_DATA_API_KEY fehlt)." };
   }
   ttlFor(q) {
+    if (q.source === "Binance") return 5e3;
     return (q.isMarketOpen === false ? this.opts.quoteTtlClosedSec : this.opts.quoteTtlOpenSec) * 1e3;
+  }
+  billed(key) {
+    return this.provider?.billable?.(key) !== false;
   }
   result(e, fromCache, fallback) {
     return { ok: true, quote: e.value, freshness: freshness(e.value, this.now()), fetchedAt: e.fetchedAt, fromCache, fallback };
@@ -30141,15 +30357,17 @@ var MarketService = class {
       else missing.push(k);
     }
     const errors = {};
-    if (missing.length) {
+    const free = missing.filter((k) => !this.billed(k));
+    let paid = missing.filter((k) => this.billed(k));
+    if (paid.length) {
       const afford = this.limiter.available(priority);
-      const n = Math.min(missing.length, Math.floor(afford / this.provider.cost("quote", 1)));
-      for (const k of missing.slice(n)) errors[k] = { ok: false, code: "rate_limited", message: "Abruflimit des Datenanbieters erreicht. Neue Kurse gibt es in wenigen Sekunden." };
-      missing = missing.slice(0, n);
+      const n = Math.min(paid.length, Math.floor(afford / this.provider.cost("quote", 1)));
+      for (const k of paid.slice(n)) errors[k] = { ok: false, code: "rate_limited", message: "Abruflimit des Datenanbieters erreicht. Neue Kurse gibt es in wenigen Sekunden." };
+      paid = paid.slice(0, n);
     }
-    if (missing.length) {
-      const batch = missing;
-      this.limiter.take(this.provider.cost("quote", batch.length));
+    const batch = [...free, ...paid];
+    if (batch.length) {
+      if (paid.length) this.limiter.take(this.provider.cost("quote", paid.length));
       const p = this.provider.quotes(batch).then((res) => {
         const at = this.now();
         for (const k of batch) {
@@ -30215,13 +30433,13 @@ var MarketService = class {
   async history(key, range) {
     if (!this.provider) throw new MarketDataError("not_configured", this.notConfigured().message);
     const ttl = (range === "1D" ? 120 : range === "1W" ? 600 : this.opts.historyTtlSec) * 1e3;
-    return this.cached("h:" + key + ":" + range, ttl, "history", () => this.provider.history(key, range));
+    return this.cached("h:" + key + ":" + range, ttl, this.billed(key) ? "history" : null, () => this.provider.history(key, range));
   }
   async candles(key, interval) {
     if (!this.provider) throw new MarketDataError("not_configured", this.notConfigured().message);
     const intraday = interval === "1m" || interval === "5m" || interval === "15m" || interval === "1h" || interval === "4h";
     const ttl = (intraday ? 60 : this.opts.historyTtlSec) * 1e3;
-    return this.cached("c:" + key + ":" + interval, ttl, "history", () => this.provider.candles(key, interval));
+    return this.cached("c:" + key + ":" + interval, ttl, this.billed(key) ? "history" : null, () => this.provider.candles(key, interval));
   }
   async search(query) {
     const q = query.trim().slice(0, 40);
@@ -30292,7 +30510,7 @@ var TYPE_NAME = {
   ADRR: "American Depositary Receipt",
   PFD: "Preferred Stock"
 };
-var num2 = (v) => {
+var num3 = (v) => {
   if (v === null || v === void 0 || v === "") return null;
   try {
     const n = new D(String(v));
@@ -30301,7 +30519,7 @@ var num2 = (v) => {
     return null;
   }
 };
-var PAIR = /^([A-Z0-9]{1,12})-([A-Z0-9]{1,12}):(CRYPTO|FX)$/;
+var PAIR2 = /^([A-Z0-9]{1,12})-([A-Z0-9]{1,12}):(CRYPTO|FX)$/;
 function stockTicker(key) {
   if (isFx(key)) return null;
   const { symbol: symbol2, mic } = splitKey(key);
@@ -30318,7 +30536,7 @@ function fxTicker(key) {
 function singleTicker(key) {
   const fx = fxTicker(key);
   if (fx) return fx;
-  const p = PAIR.exec(key);
+  const p = PAIR2.exec(key);
   if (p) return (p[3] === "FX" ? "C:" : "X:") + p[1] + p[2];
   const legacyCrypto = /^([A-Z0-9]{2,10}):CRYPTO$/.exec(key);
   if (legacyCrypto) return "X:" + legacyCrypto[1] + "USD";
@@ -30329,7 +30547,7 @@ function singleTicker(key) {
 }
 function keyCurrency(key) {
   if (isFx(key)) return key.split("/")[1];
-  const p = PAIR.exec(key);
+  const p = PAIR2.exec(key);
   if (p) return p[2];
   if (key.endsWith(":INDEX")) return "PTS";
   return "USD";
@@ -30386,7 +30604,7 @@ function usSessionOpen(now) {
   const minutes = Number(get("hour")) * 60 + Number(get("minute"));
   return minutes >= 9 * 60 + 30 && minutes < 16 * 60;
 }
-var RANGES = {
+var RANGES2 = {
   "1D": { mult: 5, span: "minute", back: 3, limit: 8e3, interval: "5min" },
   "1W": { mult: 30, span: "minute", back: 10, limit: 2e4, interval: "30min" },
   "1M": { mult: 1, span: "day", back: 40, limit: 40, interval: "1day" },
@@ -30454,10 +30672,10 @@ var MassiveProvider = class {
     return body;
   }
   bar(r) {
-    const c = num2(r.c ?? r.close);
+    const c = num3(r.c ?? r.close);
     if (!c) return null;
     const t = Number(r.t);
-    return { o: num2(r.o) ?? c, h: num2(r.h) ?? c, l: num2(r.l) ?? c, c, v: num2(r.v), t: Number.isFinite(t) ? t : this.now() };
+    return { o: num3(r.o) ?? c, h: num3(r.h) ?? c, l: num3(r.l) ?? c, c, v: num3(r.v), t: Number.isFinite(t) ? t : this.now() };
   }
   async grouped(book, date5) {
     const id = book + ":" + date5;
@@ -30588,7 +30806,7 @@ var MassiveProvider = class {
   async history(key, range) {
     const ticker = singleTicker(key) ?? stockTicker(key);
     if (!ticker) throw new MarketDataError("not_found", "Massive liefert f\xFCr diese B\xF6rse keinen Chart.");
-    const spec = RANGES[range];
+    const spec = RANGES2[range];
     const to = etDate(this.now());
     const from = shiftDate(to, -spec.back);
     const body = await this.get(`/v2/aggs/ticker/${encodeURIComponent(ticker)}/range/${spec.mult}/${spec.span}/${from}/${to}`, {
@@ -30665,34 +30883,46 @@ var MassiveProvider = class {
 
 // server/src/market/split.ts
 var SplitQuotes = class {
-  constructor(base, us) {
+  constructor(base, us, crypto2 = null) {
     this.base = base;
     this.us = us;
-    this.id = base.id + "+finnhub";
+    this.crypto = crypto2;
+    this.id = base.id + (us ? "+finnhub" : "") + (crypto2 ? "+binance" : "");
   }
   id;
+  billable(key) {
+    return !(this.crypto && binanceSymbol(key));
+  }
   cost(kind, n = 1) {
     return this.base.cost(kind, n);
   }
   async quotes(keys) {
     const us = [];
+    const crypto2 = [];
     const rest = [];
-    for (const key of keys) (usStockSymbol(key) ? us : rest).push(key);
-    const [fromUs, fromBase] = await Promise.all([
-      us.length ? this.us.stockQuotes(us) : {},
+    for (const key of keys) {
+      if (this.crypto && binanceSymbol(key)) crypto2.push(key);
+      else if (this.us && usStockSymbol(key)) us.push(key);
+      else rest.push(key);
+    }
+    const [fromUs, fromCrypto, fromBase] = await Promise.all([
+      us.length && this.us ? this.us.stockQuotes(us) : {},
+      crypto2.length && this.crypto ? this.crypto.quotes(crypto2) : {},
       rest.length ? this.base.quotes(rest) : {}
     ]);
-    return { ...fromBase, ...fromUs };
+    return { ...fromBase, ...fromUs, ...fromCrypto };
   }
   history(key, range) {
+    if (this.crypto && binanceSymbol(key)) return this.crypto.history(key, range);
     return this.usOrBase(key, () => this.us.stockHistory(key, range), () => this.base.history(key, range));
   }
   candles(key, interval) {
+    if (this.crypto && binanceSymbol(key)) return this.crypto.candles(key, interval);
     return this.usOrBase(key, () => this.us.stockCandles(key, interval), () => this.base.candles(key, interval));
   }
   // Finnhub quotes stay in place. Candle history falls back when that plan does not include it.
   async usOrBase(key, primary, fallback) {
-    if (!usStockSymbol(key)) return fallback();
+    if (!this.us || !usStockSymbol(key)) return fallback();
     try {
       return await primary();
     } catch (e) {
@@ -30710,7 +30940,7 @@ var SplitQuotes = class {
 
 // server/src/market/twelvedata.ts
 var BASE4 = "https://api.twelvedata.com";
-var RANGES2 = {
+var RANGES3 = {
   "1D": { interval: "5min", size: 120 },
   "1W": { interval: "30min", size: 100 },
   "1M": { interval: "1day", size: 23 },
@@ -30839,7 +31069,7 @@ var TwelveDataProvider = class {
     return out;
   }
   async history(key, range) {
-    const r = RANGES2[range];
+    const r = RANGES3[range];
     const body = await this.get("/time_series", { symbol: key, interval: r.interval, outputsize: String(r.size), order: "ASC" });
     const tz = body.meta?.exchange_timezone ?? null;
     const { currency, scale } = normalizeCurrency(body.meta?.currency);
@@ -30990,7 +31220,8 @@ function createRuntime(options) {
   const db = openDb(cfg.databasePath, { readOnly: process.env.DATABASE_READONLY === "1" });
   const base = cfg.market.massiveKey ? new MassiveProvider(cfg.market.massiveKey) : cfg.market.twelveDataKey ? new TwelveDataProvider(cfg.market.twelveDataKey) : null;
   const finnhub = cfg.market.finnhubKey ? new FinnhubProvider(cfg.market.finnhubKey) : null;
-  const quotes = base && finnhub ? new SplitQuotes(base, finnhub) : base;
+  const binance = new BinanceProvider();
+  const quotes = base ? new SplitQuotes(base, finnhub, binance) : null;
   const market = new MarketService(quotes, finnhub, cfg.market);
   const universe = cfg.market.massiveKey ? new UniverseRunner({
     db,
@@ -31005,7 +31236,7 @@ function createRuntime(options) {
   else if (accounts) console.log("[stacks] accounts: Supabase");
   const app2 = createApp({ db, market, cfg, universe, accounts });
   if (!market.configured) console.warn("[stacks] MASSIVE_API_KEY or TWELVE_DATA_API_KEY is not set: market data and trading are disabled until one is configured.");
-  else if (cfg.market.massiveKey) console.log("[stacks] market data: Massive" + (finnhub ? ", US stock prices: Finnhub" : ""));
+  else if (cfg.market.massiveKey) console.log("[stacks] market data: Massive" + (finnhub ? ", US stock prices: Finnhub" : "") + ", crypto: Binance");
   if (!finnhub) console.warn("[stacks] FINNHUB_API_KEY is not set: US stock prices, company profiles, market cap and news are unavailable.");
   let timer;
   if (background) {

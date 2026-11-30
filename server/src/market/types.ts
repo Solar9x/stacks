@@ -70,6 +70,8 @@ export interface QuoteProvider {
   readonly id: string;
   // Credits consumed by a request, so the service can budget the provider's rate limit.
   cost(kind: 'quote' | 'history' | 'search' | 'marketState', n?: number): number;
+  // False for a provider that has its own limit, such as public Binance market data.
+  billable?(key: InstrumentKey): boolean;
   quotes(keys: InstrumentKey[]): Promise<Record<InstrumentKey, Quote | MarketDataError>>;
   history(key: InstrumentKey, range: HistoryRange): Promise<History>;
   candles(key: InstrumentKey, interval: CandleInterval): Promise<History>;

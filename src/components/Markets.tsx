@@ -150,7 +150,7 @@ export function Markets({ cfg, open, watchFirst }: { cfg: ServerConfig; open: (k
           {searchErr ? <Notice tone="bad" icon="alert-circle">{searchErr}</Notice> : results.length === 0 ? <Text style={m.empty}>Nichts gefunden. Probiere den Firmennamen oder das Kürzel (z. B. AAPL).</Text> : results.map((r) => (
             <QuoteRow key={r.key} k={r.key} name={r.name} logo={logos[r.key]} sub={r.symbol + ' · ' + r.exchange + (r.currency ? ' · ' + r.currency : '') + (r.type ? ' · ' + (TYPE_DE[r.type] || r.type) : '')} onPress={() => open(r.key)} />
           ))}
-          <Text style={m.fine}>Die Liste enthält den Katalog und Treffer der Börsensuche. Krypto und manche Auslandsbörsen haben hier keinen Kurs.</Text>
+          <Text style={m.fine}>Die Liste enthält den Katalog und Treffer der Börsensuche. Krypto ohne Binance-Paar und manche Auslandsbörsen haben hier keinen Kurs.</Text>
         </>
       ) : (
         <>
@@ -189,7 +189,7 @@ export function Markets({ cfg, open, watchFirst }: { cfg: ServerConfig; open: (k
           {group === 'equity' && <Notice icon="pulse">Der Kurs einer US-Aktie ist der letzte Handel von Finnhub.</Notice>}
           {group === 'fund' && <Notice icon="layers">Fonds und ETFs stehen mit dem Namen der Anteilsklasse. Ein Logo erscheint erst, wenn es zum Produkt geprüft wurde.</Notice>}
           {group === 'fx' && <Notice icon="swap-horizontal">Der Kurs ist der letzte Tagesschluss. Ein Logo gibt es nur, wenn Massive eines für genau dieses Paar liefert. Gehandelt wird hier nicht.</Notice>}
-          {group === 'crypto' && <Notice icon="pulse">Der Kurs ist der letzte Tagesschluss von Massive. Das Logo kommt aus der geprüften Sammlung.</Notice>}
+          {group === 'crypto' && <Notice icon="pulse">Der Kurs einer Kryptowährung ist der letzte Handel von Binance. Das Logo kommt aus der geprüften Sammlung.</Notice>}
           {group === 'index' && <Notice icon="stats-chart">Der Stand ist der letzte Tagesschluss. Ein Index lässt sich nicht direkt kaufen.</Notice>}
           {err && <Notice tone="bad" icon="cloud-offline" action={{ t: 'Nochmal versuchen', go: () => loadGroup(group) }}>{err}</Notice>}
           {!list && !err ? <Loading /> : group === 'popular'

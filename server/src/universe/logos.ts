@@ -283,7 +283,7 @@ export async function recheckLogos(d: LogoDeps, limit: number) {
 
 const TICKER_SYMBOL = /^(?:[A-Za-z0-9]{1,15}|[A-Za-z0-9]{1,10}\.[A-Za-z0-9]{1,4})$/;
 const COIN_SYMBOL = /^[A-Z0-9]{2,10}$/;
-const KNOWN_COINS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'TRX', 'AVAX', 'LINK', 'TON', 'DOT', 'SHIB', 'LTC', 'BCH', 'UNI', 'ATOM', 'NEAR', 'APT', 'SUI', 'ICP', 'FIL', 'ARB', 'OP', 'PEPE', 'MATIC', 'POL', 'ETC', 'XLM', 'HBAR', 'AAVE', 'CRO'];
+const KNOWN_COINS = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'TRX', 'AVAX', 'LINK', 'TON', 'DOT', 'SHIB', 'LTC', 'BCH', 'UNI', 'ATOM', 'NEAR', 'APT', 'SUI', 'ICP', 'FIL', 'ARB', 'OP', 'PEPE', 'MATIC', 'POL', 'ETC', 'XLM', 'HBAR', 'AAVE', 'CRO'];
 const KNOWN_TICKERS = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'GOOG', 'META', 'TSLA', 'AVGO', 'BRK.B', 'BRK.A', 'JPM', 'V', 'KO', 'DIS', 'AMD', 'INTC', 'SAP', 'NVO', 'SPY', 'VOO', 'QQQ', 'VTI', 'IWM', 'GLD'];
 const LEGAL = /\b(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|sa|nv|ag|se|lp|llc|holdings|holding|group|class|common|stock|shares|share|ads|adr|trust|fund|etf|series|the)\b/g;
 

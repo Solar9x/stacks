@@ -55,6 +55,7 @@ export const CATALOG: CatalogAsset[] = [
   { key: 'ETH:CRYPTO', name: 'Ethereum', kind: 'crypto', group: 'crypto', currency: 'USD', isin: null, network: 'Ethereum', shareClass: null, instrumentType: 'Crypto', sourceUrl: null, identity: [] },
   { key: 'SOL:CRYPTO', name: 'Solana', kind: 'crypto', group: 'crypto', currency: 'USD', isin: null, network: 'Solana', shareClass: null, instrumentType: 'Crypto', sourceUrl: null, identity: [] },
   { key: 'XRP:CRYPTO', name: 'XRP', kind: 'crypto', group: 'crypto', currency: 'USD', isin: null, network: 'XRP Ledger', shareClass: null, instrumentType: 'Crypto', sourceUrl: null, identity: [] },
+  { key: 'DOGE:CRYPTO', name: 'Dogecoin', kind: 'crypto', group: 'crypto', currency: 'USD', isin: null, network: 'Dogecoin', shareClass: null, instrumentType: 'Crypto', sourceUrl: null, identity: [] },
   { key: 'BNB:CRYPTO', name: 'BNB', kind: 'crypto', group: 'crypto', currency: 'USD', isin: null, network: 'BNB Chain', shareClass: null, instrumentType: 'Crypto', sourceUrl: null, identity: [] },
   { key: 'ADA:CRYPTO', name: 'Cardano', kind: 'crypto', group: 'crypto', currency: 'USD', isin: null, network: 'Cardano', shareClass: null, instrumentType: 'Crypto', sourceUrl: null, identity: [] },
   { key: 'LINK:CRYPTO', name: 'Chainlink', kind: 'crypto', group: 'crypto', currency: 'USD', isin: null, network: 'Ethereum', shareClass: null, instrumentType: 'Crypto', sourceUrl: null, identity: [] },

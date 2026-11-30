@@ -2,7 +2,7 @@
 import { View } from 'react-native';
 import { PriceChart } from './PriceChart';
 import { ChartPnl } from './ChartPnl';
-import { applyLive, INTERVAL_MS, toBars, type ChartInterval, type MarketChartProps } from '../lib/chartSeries';
+import { applyLive, INTERVAL_MS, livePoint, toBars, type ChartInterval, type MarketChartProps } from '../lib/chartSeries';
 import type { Candle } from '../lib/api';
 
 export type { MarketChartProps };
@@ -17,7 +17,7 @@ const fmt = (interval: ChartInterval) => (t: number) => {
 // Native fallback. The browser build replaces this file with MarketChart.web.tsx.
 export function MarketChart({ candles, mode, interval, currency, live, onCrosshair, height = 260, levels }: MarketChartProps) {
   const price = live ? Number(live.price) : NaN;
-  const merged = applyLive(toBars(candles), Number.isFinite(price) ? { price, asOf: live!.asOf } : null, INTERVAL_MS[interval]);
+  const merged = applyLive(toBars(candles), livePoint(live), INTERVAL_MS[interval]);
   const shown: Candle[] = merged.bars.map((bar) => ({
     t: bar.time * 1000, o: String(bar.open), h: String(bar.high), l: String(bar.low), c: String(bar.close), v: bar.volume === null ? null : String(bar.volume),
   }));
