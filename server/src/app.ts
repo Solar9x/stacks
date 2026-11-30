@@ -534,7 +534,7 @@ export function createApp(deps: AppDeps) {
   });
   app.post('/api/learning/chests/:id/claim', (c) => c.json(withStats(c, L.claimChest(lctx(c), c.req.param('id')))));
   app.post('/api/learning/boss', async (c) => {
-    const b = await body(c, z.object({ won: z.boolean(), hearts: z.number().int(), hits: z.number().int(), best: z.number().int() }));
+    const b = await body(c, z.object({ won: z.boolean(), hearts: z.number().int(), hits: z.number().int(), best: z.number().int(), bossId: z.string().min(1).max(80) }));
     return c.json(withStats(c, L.bossResult(lctx(c), b)));
   });
   app.post('/api/learning/story', (c) => c.json(withStats(c, L.storyDone(lctx(c)))));

@@ -33,10 +33,10 @@ const RULES: [string, string][] = [
 ];
 
 // show = Fenster offen, getQs() = alle Quizfragen der freigeschalteten Lektionen
-export default function BossFight({ show, onClose, getQs, P, onResult }: any) {
+export default function BossFight({ show, bossId, onClose, getQs, P, onResult }: any) {
   const F = useRef<Fight>(fresh());
-  const props = useRef({ P, onResult, getQs });
-  props.current = { P, onResult, getQs };
+  const props = useRef({ P, onResult, getQs, bossId });
+  props.current = { P, onResult, getQs, bossId };
   const [, bump] = useState(0);
   const render = () => bump((v) => v + 1);
   const timers = useRef<any[]>([]);
@@ -127,7 +127,7 @@ export default function BossFight({ show, onClose, getQs, P, onResult }: any) {
     if (win) feedback.levelUp(); else feedback.bad();
     render();
     // Der Server prüft das Ergebnis und bucht die Belohnung (mit Pause zwischen zwei Kämpfen)
-    Promise.resolve(cur.onResult({ won: win, hearts: Math.max(0, f.hearts), hits: f.hits, best: f.best })).then((res: any) => {
+    Promise.resolve(cur.onResult({ won: win, hearts: Math.max(0, f.hearts), hits: f.hits, best: f.best, bossId: cur.bossId })).then((res: any) => {
       if (F.current !== f) return;
       f.xp = res ? res.events.xp : 0; f.coins = res ? res.events.coins : 0;
       f.paid = !!res;

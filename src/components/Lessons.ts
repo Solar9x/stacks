@@ -1,5 +1,6 @@
 import { EXTRA_LESSONS } from '../content/extraLessons';
 import { MORE_LESSONS } from '../content/moreLessons';
+import { CHAPTERS } from '../lib/chapters';
 
 // Hier stehen ALLE Lektionen der App, in der Reihenfolge des Lernpfads.
 // Eine Lektion wird erst frei, wenn die davor geschafft ist (Schloss-Logik in MainApp).
@@ -30,7 +31,7 @@ export type Lesson = {
   reward: string;
 };
 
-export const LESSONS: Lesson[] = [
+const POOL: Lesson[] = [
   // 1 ------------------------------------------------------------
   {
     id: 'inflation', title: 'Warum nicht einfach Sparbuch?', icon: 'wallet', min: 2, xp: 40, coins: 20,
@@ -201,9 +202,14 @@ export const LESSONS: Lesson[] = [
     ],
     reward: 'Du kennst jetzt den Weg zum ersten Sparplan.\nKlein anfangen, dranbleiben, Geduld haben!',
   },
-  ...MORE_LESSONS,
-  ...EXTRA_LESSONS,
 ];
+
+const byId = new Map<string, Lesson>([...POOL, ...MORE_LESSONS, ...EXTRA_LESSONS].map((l) => [l.id, l]));
+export const LESSONS: Lesson[] = CHAPTERS.flatMap((c) => c.lessons).map((id) => {
+  const lesson = byId.get(id);
+  if (!lesson) throw new Error('Lektion fehlt: ' + id);
+  return lesson;
+});
 
 // Bei Mehrfachauswahl werden die Antworten pro Frage fest durchgedreht, damit die richtige Antwort nicht immer an der gleichen Stelle steht.
 LESSONS.forEach((l, li) =>

@@ -49,13 +49,15 @@ describe('lessons and XP', () => {
   });
 
   it('pays level rewards exactly once when XP crosses a level', () => {
-    let r = L.completeLesson(ctx, LESSONS[0].id, 1); // 40 XP -> level 2 (25 XP)
+    let r = L.completeLesson(ctx, 'inflation', 1); // 40 XP -> level 2 (25 XP)
     expect(r.events.levelUp).toEqual({ lv: 2, lines: ['+' + LEVELS[1].coins + ' Münzen'] });
     expect(r.profile.lvlPaid).toBe(2);
-    r = L.completeLesson(ctx, LESSONS[1].id, 1); // 90 XP -> level 3, item panda
+    r = L.completeLesson(ctx, 'realzins', 1); // 95 XP -> level 3, item panda
     expect(r.events.levelUp?.lv).toBe(3);
     expect(r.profile.owned).toContain('panda');
-    r = L.completeLesson(ctx, LESSONS[1].id, 1);
+    r = L.completeLesson(ctx, 'realzins', 1); // Wiederholung gibt 5 XP und erreicht Level 4 genau einmal
+    expect(r.events.levelUp?.lv).toBe(4);
+    r = L.completeLesson(ctx, 'realzins', 1);
     expect(r.events.levelUp).toBeNull();
   });
 
@@ -114,18 +116,20 @@ describe('daily goal and streak', () => {
 describe('rewards that are not lessons', () => {
   it('opens a chest once and only after its lesson', () => {
     expect(() => L.claimChest(ctx, 'k1-kiste')).toThrow('Schließe zuerst');
-    L.completeLesson(ctx, 'inflation', 0);
-    L.completeLesson(ctx, 'aktie', 0);
+    for (const id of ['inflation', 'realzins', 'zins', 'notgroschen', 'aktie']) L.completeLesson(ctx, id, 0);
     const before = L.getProfile(ctx).profile.coins;
     expect(L.claimChest(ctx, 'k1-kiste').profile.coins).toBe(before + 15);
     expect(() => L.claimChest(ctx, 'k1-kiste')).toThrow('schon geöffnet');
   });
 
   it('caps and rate-limits boss rewards and rejects impossible results', () => {
-    expect(() => L.bossResult(ctx, { won: true, hearts: 9, hits: 10, best: 5 })).toThrow(L.LearningError);
-    const a = L.bossResult(ctx, { won: true, hearts: 3, hits: 6, best: 6 });
+    expect(() => L.bossResult(ctx, { won: true, hearts: 9, hits: 10, best: 5, bossId: 'boss-after-k5' })).toThrow(L.LearningError);
+    const until = LESSONS.findIndex((l) => l.id === 'sparplan');
+    for (let i = 0; i <= until; i++) L.completeLesson(ctx, LESSONS[i].id, 0);
+    const a = L.bossResult(ctx, { won: true, hearts: 3, hits: 6, best: 6, bossId: 'boss-after-k5' });
     expect(a.events.xp).toBe(40);
-    const b = L.bossResult(ctx, { won: true, hearts: 3, hits: 6, best: 6 });
+    expect(a.profile.bosses).toEqual(['boss-after-k5']);
+    const b = L.bossResult(ctx, { won: true, hearts: 3, hits: 6, best: 6, bossId: 'boss-after-k5' });
     expect(b.events.xp).toBe(0); // cooldown
   });
 

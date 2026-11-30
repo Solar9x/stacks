@@ -222,7 +222,7 @@ const [ok, setOk] = useState(false); // aktuelle Quizfrage richtig gelöst?
 const [bad, setBad] = useState(false); // letzter Versuch war falsch?
 const mistakes = useRef(0); // Fehler in der laufenden Lektion (für das Abzeichen "Fehlerlos")
 const [achPop, setAchPop] = useState<any[] | null>(null); // frisch freigeschaltete Abzeichen
-const [boss, setBoss] = useState(false); // Boss-Fight offen?
+const [boss, setBoss] = useState<string | null>(null); // Id des offenen Boss-Kampfs
 const [chap, setChap] = useState<string | null>(null); // gewähltes Kapitel (null = Kapitel der aktuellen Lektion)
 const [toastMsg, setToastMsg] = useState(''); // kurzer Hinweis unten
 const toastT = useRef<any>(null);
@@ -301,7 +301,7 @@ return () => clearTimeout(t);
 const doneIds: string[] = P.lessons || [];
 const isDone = (id: string) => doneIds.includes(id) || (id === 'aktie' && !!P.lessonDone);
 // Freischalten streng der Reihe nach (auch von Kapitel zu Kapitel): siehe unlocked() in lib/chapters.ts
-const isOpen = (k: number) => unlocked(k, LESSONS, isDone, !!P.unlockAll);
+const isOpen = (k: number) => unlocked(k, LESSONS, isDone, !!P.unlockAll, P.bosses || []);
 const nextK = LESSONS.findIndex((x, k) => isOpen(k) && !isDone(x.id));
 // Gibt es für diese Lektion einen gemerkten Stand?
 const hasSaved = (k: number) => savedValid((P.prog || {})[LESSONS[k].id], LESSONS[k].cards.length, LESSONS[k].quiz.length);
@@ -332,7 +332,12 @@ return () => clearTimeout(id);
 const showToast = (msg: string) => { setToastMsg(msg); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(''), 2300); };
 const pickChapter = (id: string) => {
 const ci = chapters.findIndex((c) => c.id === id);
-if (ci > 0 && !chStats[ci].open) { buzz('bad'); showToast('Schließe zuerst Kapitel ' + ci + ' ab.'); return; } // gesperrtes Kapitel
+if (ci > 0 && !chStats[ci].open) {
+  const prev = chapters[ci - 1];
+  const gate = prev.miles.find((m) => m.kind === 'boss');
+  const waiting = gate && prev.lessons.every((id) => isDone(id)) && !(P.bosses || []).includes(gate.id);
+  buzz('bad'); showToast(waiting ? 'Zuerst den Boss am Ende von Kapitel ' + ci + ' schaffen.' : 'Schließe zuerst Kapitel ' + ci + ' ab.'); return;
+}
 setChap(id);
 if (scrollY.current > chipsY.current) scrollRef.current?.scrollTo({ y: chipsY.current, animated: true }); // Pfad ab dem Kapitel-Banner zeigen
 };
@@ -367,7 +372,7 @@ start(nd.k as number); // der gewohnte Lektions-Screen, inklusive Zurück-Pfeil 
 return;
 }
 if (nd.state === 'locked') { buzz('bad'); showToast('Schließe zuerst die Lektion davor ab.'); return; }
-if (nd.kind === 'boss') { setBoss(true); return; }
+if (nd.kind === 'boss' && nd.mile) { setBoss(nd.mile.id); return; }
 if (nd.state === 'claimed') { showToast('Diese Truhe hast du schon geöffnet.'); return; }
 claimChest(nd.mile);
 };
@@ -489,7 +494,7 @@ body = [
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => { const due = chapters.find((c) => { const mile = c.miles.find((m) => m.kind === 'boss'); return !!mile && c.lessons.every((id) => isDone(id)) && !(P.bosses || []).includes(mile.id); }); const mile = due?.miles.find((m) => m.kind === 'boss'); if (mile) setBoss(mile.id); else showToast('Ein Boss wartet nach jedem 5. Kapitel, sobald das Kapitel geschafft ist.'); }} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
@@ -585,7 +590,7 @@ return (
 <LevelUp info={boss ? null : up} onClose={() => setUp(null)} />
 <TermSheetHost onSeen={seenTerm} />
 <AchPopup list={up || boss ? null : achPop} onClose={() => setAchPop(null)} />
-<BossFight show={boss} onClose={() => setBoss(false)} getQs={bossQs} P={P} onResult={act.boss} />
+<BossFight show={!!boss} bossId={boss} onClose={() => setBoss(null)} getQs={bossQs} P={P} onResult={act.boss} />
 <Confetti k={burst} />
 {toastMsg ? <View pointerEvents="none" style={s.pathToast}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
 </View>

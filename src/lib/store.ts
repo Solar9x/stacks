@@ -81,7 +81,7 @@ export function useProfile(enabled: boolean) {
   const act = {
     completeLesson: (id: string, mistakes: number) => run('POST', '/api/learning/lessons/' + encodeURIComponent(id) + '/complete', { mistakes }),
     claimChest: (id: string) => run('POST', '/api/learning/chests/' + encodeURIComponent(id) + '/claim'),
-    boss: (r: { won: boolean; hearts: number; hits: number; best: number }) => run('POST', '/api/learning/boss', r),
+    boss: (r: { won: boolean; hearts: number; hits: number; best: number; bossId: string }) => run('POST', '/api/learning/boss', r),
     story: () => run('POST', '/api/learning/story'),
     shop: (item: string) => run('POST', '/api/shop/' + encodeURIComponent(item)),
     resetPath: () => run('POST', '/api/learning/reset'),

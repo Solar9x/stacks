@@ -2,11 +2,11 @@ import { tx, type DB } from '../db';
 import { LESSONS } from '../../../src/components/Lessons';
 import { ACH, isDone as achDone, type TradeStats } from '../../../src/lib/achievements';
 import { loseReward, winReward, BOSS_HEARTS } from '../../../src/lib/boss';
-import { CHAPTERS, unlocked } from '../../../src/lib/chapters';
+import { CHAPTERS, buildChapters, unlocked } from '../../../src/lib/chapters';
 import { GLOSSARY } from '../../../src/lib/glossary';
 import { LEVELS, levelOf } from '../../../src/lib/levels';
 import type { Depot } from '../../../src/lib/market';
-import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, rollover, type Profile } from '../../../src/lib/profile';
+import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, migrateProfile, rollover, type Profile } from '../../../src/lib/profile';
 import { FREE, ITEMS, slotValue } from '../../../src/lib/shop';
 
 export const PRACTICE_XP = 5; // repeating a finished lesson, once per lesson and day
@@ -29,7 +29,7 @@ const lessonIndex = (id: string) => LESSONS.findIndex((l) => l.id === id);
 
 export function loadRaw(db: DB, userId: string): Profile {
   const row = db.prepare('SELECT data FROM profiles WHERE user_id = ?').get(userId) as { data: string } | undefined;
-  return { ...emptyProfile, ...(row ? JSON.parse(row.data) : {}) };
+  return migrateProfile(row ? JSON.parse(row.data) : null);
 }
 function save(db: DB, userId: string, p: Profile, now: number) {
   db.prepare('INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(userId, JSON.stringify(p), now);
@@ -131,7 +131,10 @@ export function completeLesson(c: Ctx, lessonId: string, mistakes: number) {
   if (!Number.isInteger(mistakes) || mistakes < 0 || mistakes > 200) throw new LearningError(422, 'invalid', 'Ungültige Fehlerzahl.');
   return action(c, (p, ev) => {
     const done = (id: string) => p.lessons.includes(id) || (id === 'aktie' && p.lessonDone);
-    if (!unlocked(k, LESSONS, done, c.devTools && p.unlockAll)) throw new LearningError(403, 'locked', 'Schließe zuerst die Lektion davor ab.');
+    if (!unlocked(k, LESSONS, done, c.devTools && p.unlockAll, p.bosses)) {
+      const earlierDone = k > 0 && done(LESSONS[k - 1].id);
+      throw new LearningError(403, 'locked', earlierDone ? 'Zuerst den Boss am Ende des Kapitels schaffen.' : 'Schließe zuerst die Lektion davor ab.');
+    }
     const L = LESSONS[k];
     const prog = { ...p.prog };
     delete prog[L.id];
@@ -157,15 +160,20 @@ export function claimChest(c: Ctx, chestId: string) {
 }
 
 // The boss fight runs on the device, so the result is plausibility-checked, capped and rate limited.
-export function bossResult(c: Ctx, r: { won: boolean; hearts: number; hits: number; best: number }) {
+export function bossResult(c: Ctx, r: { won: boolean; hearts: number; hits: number; best: number; bossId: string }) {
   const int = (v: number, max: number) => Number.isInteger(v) && v >= 0 && v <= max;
-  if (!int(r.hearts, BOSS_HEARTS) || !int(r.hits, 30) || !int(r.best, 30) || r.best > r.hits || (r.won && r.hearts < 1)) {
+  const path = buildChapters(LESSONS.map((l) => l.id));
+  const chapter = path.find((ch) => ch.miles.some((m) => m.kind === 'boss' && m.id === r.bossId));
+  if (!chapter || !int(r.hearts, BOSS_HEARTS) || !int(r.hits, 30) || !int(r.best, 30) || r.best > r.hits || (r.won && r.hearts < 1)) {
     throw new LearningError(422, 'invalid', 'Ungültiges Boss-Ergebnis.');
   }
   return action(c, (p, ev) => {
+    const done = (id: string) => p.lessons.includes(id) || (id === 'aktie' && p.lessonDone);
+    if (!chapter.lessons.every(done)) throw new LearningError(403, 'locked', 'Dieser Boss ist noch nicht freigeschaltet.');
     const last = c.db.prepare("SELECT ts FROM reward_events WHERE user_id = ? AND source = 'boss' ORDER BY ts DESC LIMIT 1").get(c.userId) as { ts: number } | undefined;
     const todayCount = (c.db.prepare("SELECT COUNT(*) AS n FROM reward_events WHERE user_id = ? AND source = 'boss' AND day = ?").get(c.userId, today(c)) as { n: number }).n;
-    const n = { ...p, bossBest: Math.max(p.bossBest, r.best) };
+    const passed = r.won && !p.bosses.includes(r.bossId) ? [...p.bosses, r.bossId] : p.bosses;
+    const n = { ...p, bosses: passed, bossBest: Math.max(p.bossBest, r.best) };
     if ((last && c.now - last.ts < BOSS_COOLDOWN_MS) || todayCount >= BOSS_DAILY_REWARDS) return n;
     const w = r.won ? winReward(r.hearts, r.best) : loseReward(r.hits);
     return grant(c, n, ev, 'boss', r.won ? 'win' : 'lose', w.xp, w.coins);
