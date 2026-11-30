@@ -2,22 +2,21 @@
 import { GLOSSARY } from './glossary';
 import type { Term } from './glossary';
 import type { Fill, MC, Question } from '../components/Lessons';
+import { BASE_DMG, BOSS_COMBO_CAP, BOSS_FILL_MS, BOSS_HEARTS, BOSS_HP, BOSS_LOSE_COINS_PER_HIT, BOSS_LOSE_HITS_CAP, BOSS_LOSE_XP_PER_HIT, BOSS_POOL, BOSS_QUESTION_MS, BOSS_WIN_COINS, BOSS_WIN_COINS_PER_COMBO, BOSS_WIN_COINS_PER_HEART, BOSS_WIN_XP, BOSS_WIN_XP_PER_HEART } from './gameConfig';
 
-export const BOSS_HP = 100; // Lebenspunkte des Bosses
-export const BOSS_HEARTS = 3; // Herzen des Spielers
-export const BASE_DMG = 10; // Schaden einer richtigen Antwort ohne Combo
-export const POOL = 20; // so viele Fragen werden gemischt bereitgelegt
+export { BASE_DMG, BOSS_HEARTS, BOSS_HP };
+export const POOL = BOSS_POOL;
 
 // Combo-Bonus: 1 bis 2 richtige hintereinander = x1, 3 bis 4 = x2, ab 5 = x3
 export const multiplier = (combo: number) => Math.min(3, 1 + Math.floor((Math.max(combo, 1) - 1) / 2));
 export const damage = (combo: number) => BASE_DMG * multiplier(combo);
 
 // Zeit pro Frage in Millisekunden (Lückentext braucht länger)
-export const timeFor = (q: Question) => ((q as any).type === 'fill' ? 35000 : 20000);
+export const timeFor = (q: Question) => ((q as any).type === 'fill' ? BOSS_FILL_MS : BOSS_QUESTION_MS);
 
 // Belohnung: Wer gewinnt, bekommt mehr, je mehr Herzen übrig sind. Wer verliert, bekommt für jeden Treffer etwas.
-export const winReward = (hearts: number, best: number) => ({ xp: 25 + hearts * 5, coins: 20 + hearts * 5 + Math.min(best, 6) * 3 });
-export const loseReward = (hits: number) => ({ xp: Math.min(hits, 7) * 2, coins: hits * 3 });
+export const winReward = (hearts: number, best: number) => ({ xp: BOSS_WIN_XP + hearts * BOSS_WIN_XP_PER_HEART, coins: BOSS_WIN_COINS + hearts * BOSS_WIN_COINS_PER_HEART + Math.min(best, BOSS_COMBO_CAP) * BOSS_WIN_COINS_PER_COMBO });
+export const loseReward = (hits: number) => ({ xp: Math.min(hits, BOSS_LOSE_HITS_CAP) * BOSS_LOSE_XP_PER_HIT, coins: hits * BOSS_LOSE_COINS_PER_HIT });
 
 // Die richtige Antwort als Text (für "Richtig war: ..." nach einem Fehler)
 export function rightAnswer(q: Question): string {

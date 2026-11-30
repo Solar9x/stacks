@@ -6,14 +6,12 @@ import { CHAPTERS, buildChapters, unlocked } from '../../../src/lib/chapters';
 import { GLOSSARY } from '../../../src/lib/glossary';
 import { LEVELS, levelOf } from '../../../src/lib/levels';
 import type { Depot } from '../../../src/lib/market';
-import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, migrateProfile, rollover, type Profile } from '../../../src/lib/profile';
+import { applyHeartRegen, dayNumber, DAILY_GOALS, emptyProfile, freshProfile, gainOneHeart, loseOneHeart, markActive, migrateProfile, rollover, type Profile } from '../../../src/lib/profile';
 import { FREE, ITEMS, slotValue } from '../../../src/lib/shop';
+import { BOSS_COOLDOWN_MS, BOSS_DAILY_REWARDS, GOAL_BONUS_COINS, HEARTS_MAX, PRACTICE_XP, STORY_COINS, STORY_XP } from '../../../src/lib/gameConfig';
 
-export const PRACTICE_XP = 5; // repeating a finished lesson, once per lesson and day
-export const STORY = { xp: 5, coins: 10 };
-export const GOAL_BONUS_COINS = 5;
-export const BOSS_COOLDOWN_MS = 90_000;
-export const BOSS_DAILY_REWARDS = 10;
+export { PRACTICE_XP, BOSS_COOLDOWN_MS, BOSS_DAILY_REWARDS, GOAL_BONUS_COINS };
+export const STORY = { xp: STORY_XP, coins: STORY_COINS };
 
 export class LearningError extends Error {
   constructor(public status: 403 | 409 | 422, public code: string, message: string) {
@@ -112,7 +110,7 @@ export function achievements(c: Ctx, p: Profile, ev: Events): Profile {
 function action(c: Ctx, f: (p: Profile, ev: Events) => Profile) {
   return tx(c.db, () => {
     const ev: Events = { levelUp: null, achievements: [], goalReached: false, xp: 0, coins: 0 };
-    let p = rollover(loadRaw(c.db, c.userId), today(c));
+    let p = applyHeartRegen(rollover(loadRaw(c.db, c.userId), today(c)), c.now);
     p = f(p, ev);
     p = levelUps(c, p, ev);
     p = achievements(c, p, ev);
@@ -136,6 +134,7 @@ export function completeLesson(c: Ctx, lessonId: string, mistakes: number) {
       throw new LearningError(403, 'locked', earlierDone ? 'Zuerst den Boss am Ende des Kapitels schaffen.' : 'Schließe zuerst die Lektion davor ab.');
     }
     const L = LESSONS[k];
+    if (!done(L.id) && p.hearts <= 0) throw new LearningError(403, 'no_hearts', 'Keine Herzen mehr. Warte kurz, wiederhole eine geschaffte Lektion oder kauf ein Herz mit Münzen.');
     const prog = { ...p.prog };
     delete prog[L.id];
     let n: Profile = { ...p, prog, quizzes: p.quizzes + 1 };
@@ -145,7 +144,7 @@ export function completeLesson(c: Ctx, lessonId: string, mistakes: number) {
       return grant(c, n, ev, 'lesson', L.id, L.xp, L.coins);
     }
     const practiced = c.db.prepare("SELECT 1 FROM reward_events WHERE user_id = ? AND source = 'practice' AND ref = ? AND day = ?").get(c.userId, L.id, today(c));
-    return grant(c, n, ev, 'practice', L.id, practiced ? 0 : PRACTICE_XP, 0);
+    return gainOneHeart(grant(c, n, ev, 'practice', L.id, practiced ? 0 : PRACTICE_XP, 0), c.now);
   });
 }
 
@@ -170,6 +169,7 @@ export function bossResult(c: Ctx, r: { won: boolean; hearts: number; hits: numb
   return action(c, (p, ev) => {
     const done = (id: string) => p.lessons.includes(id) || (id === 'aktie' && p.lessonDone);
     if (!chapter.lessons.every(done)) throw new LearningError(403, 'locked', 'Dieser Boss ist noch nicht freigeschaltet.');
+    if (r.won && p.hearts <= 0) throw new LearningError(403, 'no_hearts', 'Keine Herzen mehr. Warte kurz, wiederhole eine geschaffte Lektion oder kauf ein Herz mit Münzen.');
     const last = c.db.prepare("SELECT ts FROM reward_events WHERE user_id = ? AND source = 'boss' ORDER BY ts DESC LIMIT 1").get(c.userId) as { ts: number } | undefined;
     const todayCount = (c.db.prepare("SELECT COUNT(*) AS n FROM reward_events WHERE user_id = ? AND source = 'boss' AND day = ?").get(c.userId, today(c)) as { n: number }).n;
     const passed = r.won && !p.bosses.includes(r.bossId) ? [...p.bosses, r.bossId] : p.bosses;
@@ -187,16 +187,40 @@ export function storyDone(c: Ctx) {
   });
 }
 
+const CONSUMABLE = new Set(['freeze', 'heart', 'hint']);
+
+export function loseHeart(c: Ctx) {
+  return action(c, (p) => loseOneHeart(p, c.now));
+}
+
+export function useHint(c: Ctx) {
+  return action(c, (p) => {
+    if (p.hints > 0) return { ...p, hints: p.hints - 1 };
+    const price = ITEMS.find((x) => x.id === 'hint')?.c ?? 0;
+    if (p.coins < price) throw new LearningError(409, 'no_coins', 'Nicht genug Münzen für einen Hinweis.');
+    c.db.prepare('INSERT INTO reward_events (user_id, ts, day, source, ref, xp, coins) VALUES (?, ?, ?, ?, ?, ?, ?)').run(c.userId, c.now, today(c), 'shop', 'hint', 0, -price);
+    return { ...p, coins: p.coins - price };
+  });
+}
+
 export function shop(c: Ctx, itemId: string) {
   const it = ITEMS.find((x) => x.id === itemId);
   if (!it) throw new LearningError(422, 'unknown_item', 'Diesen Artikel gibt es nicht.');
   return action(c, (p) => {
     const has = p.owned.includes(it.id) || FREE.has(it.id);
-    if (it.k !== 'freeze' && has) return { ...p, [it.k]: slotValue(it) };
+    if (!CONSUMABLE.has(it.k) && has) {
+      if (it.k === 'extra') return p;
+      return { ...p, [it.k]: slotValue(it) };
+    }
     if (p.coins < it.c) throw new LearningError(409, 'no_coins', 'Nicht genug Münzen.');
+    if (it.k === 'heart' && p.hearts >= HEARTS_MAX) throw new LearningError(409, 'full', 'Deine Herzen sind schon voll.');
     c.db.prepare('INSERT INTO reward_events (user_id, ts, day, source, ref, xp, coins) VALUES (?, ?, ?, ?, ?, ?, ?)').run(c.userId, c.now, today(c), 'shop', it.id, 0, -it.c);
-    if (it.k === 'freeze') return { ...p, coins: p.coins - it.c, freezes: p.freezes + 1 };
-    return { ...p, coins: p.coins - it.c, owned: [...p.owned, it.id], [it.k]: slotValue(it) };
+    const paid = { ...p, coins: p.coins - it.c };
+    if (it.k === 'freeze') return { ...paid, freezes: paid.freezes + 1 };
+    if (it.k === 'heart') return gainOneHeart(paid, c.now);
+    if (it.k === 'hint') return { ...paid, hints: paid.hints + 1 };
+    if (it.k === 'extra') return { ...paid, owned: [...paid.owned, it.id] };
+    return { ...paid, owned: [...paid.owned, it.id], [it.k]: slotValue(it) };
   });
 }
 

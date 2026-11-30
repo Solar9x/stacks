@@ -162,8 +162,10 @@ const [cat, setCat] = useState('all'); // Filter: all, avatar, theme, badge
 const [busy, setBusy] = useState<string | null>(null);
 const val = slotValue;
 const tap = async (it: ShopItem) => {
-const has = P.owned.includes(it.id) || FREE.has(it.id);
-if (it.k !== 'freeze' && has) { upd({ [it.k]: val(it) }); return; }
+const consumable = it.k === 'freeze' || it.k === 'heart' || it.k === 'hint';
+const has = !consumable && (P.owned.includes(it.id) || FREE.has(it.id));
+if (has && it.k !== 'extra') { upd({ [it.k]: val(it) }); return; }
+if (it.k === 'extra' && has) return;
 if (P.coins < it.c) { sound('bad'); return; }
 setBusy(it.id);
 const r = await act.shop(it.id);
@@ -174,21 +176,22 @@ return (
 <View>
 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Text style={x.p}>{P.coins} Münzen · {P.freezes} Freeze · Du:</Text><Avatar id={P.avatar} size={28} />{P.badge ? <Badge id={P.badge} size={24} /> : null}</View>
 <View style={x.tabs}>
-{[['all', 'Alle'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Badges']].map(([k, t]) => (
+{[['all', 'Alle'], ['learn', 'Lernen'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Badges']].map(([k, t]) => (
 <SpringPressable key={k} onPress={() => setCat(k)} style={[x.tab, cat === k && x.tabOn]}><Text style={[x.tabT, cat === k && { color: C.onAccent }]}>{t}</Text></SpringPressable>
 ))}
 </View>
-{[['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => (
+{[['learn', 'Lernen'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => (
 <View key={k}>
 {cat === 'all' && <Text style={x.shHead}>{t.toUpperCase()}</Text>}
-{ITEMS.filter((it) => it.k === k).map((it) => {
-const has = P.owned.includes(it.id) || FREE.has(it.id), on = norm(P[it.k]) === val(it);
+{ITEMS.filter((it) => k === 'learn' ? it.k === 'heart' || it.k === 'hint' || it.k === 'extra' || it.k === 'freeze' : it.k === k).map((it) => {
+const consumable = it.k === 'freeze' || it.k === 'heart' || it.k === 'hint';
+const has = !consumable && (P.owned.includes(it.id) || FREE.has(it.id)), on = it.k !== 'extra' && norm(P[it.k]) === val(it);
 return (
 <View key={it.id} style={x.row}>
-{it.k === 'freeze' ? <Ionicons name="snow" size={30} color="#3B9AE1" /> : it.k === 'theme' ? <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: THEMES[it.id], alignItems: 'center', justifyContent: 'center' }}><Ionicons name={THEME_ICON[it.id] as any} size={24} color="#fff" /></View> : (it.k === 'badge' ? <Badge id={it.e} size={40} /> : <Avatar id={it.e} size={44} />)}
+{it.k === 'freeze' ? <Ionicons name="snow" size={30} color={C.green} /> : it.k === 'heart' ? <Ionicons name="heart" size={30} color={C.coral} /> : it.k === 'hint' ? <Ionicons name="bulb" size={30} color={C.sun} /> : it.k === 'extra' ? <Ionicons name="book" size={30} color={C.green} /> : it.k === 'theme' ? <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: THEMES[it.id], alignItems: 'center', justifyContent: 'center' }}><Ionicons name={THEME_ICON[it.id] as any} size={24} color="#fff" /></View> : (it.k === 'badge' ? <Badge id={it.e} size={40} /> : <Avatar id={it.e} size={44} />)}
 <View style={{ flex: 1 }}><Text style={x.rn}>{it.n}</Text><Text style={x.rd}>{it.d}</Text></View>
-<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, it.k !== 'freeze' && has && { backgroundColor: on ? C.mint : C.tile2 }, busy === it.id && { opacity: 0.5 }]}>
-<Text style={[x.buyT, it.k !== 'freeze' && has && !on && { color: C.ink }]}>{it.k !== 'freeze' && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
+<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, !consumable && has && { backgroundColor: on ? C.mint : C.tile2 }, busy === it.id && { opacity: 0.5 }]}>
+<Text style={[x.buyT, !consumable && has && !on && { color: C.ink }]}>{!consumable && has ? (it.k === 'extra' ? 'Dabei' : on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
 </SpringPressable>
 </View>
 );

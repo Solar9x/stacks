@@ -28,15 +28,15 @@ const wobble = (v: any, xs: number[], ms: number) =>
 const RULES: [string, string][] = [
   ['flash', 'Jede richtige Antwort trifft den Boss.'],
   ['flame', 'Mehrere richtige hintereinander geben mehr Schaden. Das ist die Combo.'],
-  ['heart', 'Jede falsche Antwort kostet ein Herz. Du hast 3 Herzen.'],
-  ['time', 'Für jede Frage hast du 20 Sekunden.'],
+  ['heart', 'Jede falsche Antwort kostet ein Herz aus deinem Vorrat. In diesem Kampf sind es höchstens ' + BOSS_HEARTS + '.'],
+  ['time', 'Für jede Frage hast du 20 Sekunden. Lückentext bekommt etwas länger.'],
 ];
 
 // show = Fenster offen, getQs() = alle Quizfragen der freigeschalteten Lektionen
-export default function BossFight({ show, bossId, onClose, getQs, P, onResult }: any) {
+export default function BossFight({ show, bossId, lives, onClose, getQs, P, onResult, onLife }: any) {
   const F = useRef<Fight>(fresh());
-  const props = useRef({ P, onResult, getQs, bossId });
-  props.current = { P, onResult, getQs, bossId };
+  const props = useRef({ P, onResult, getQs, bossId, onLife, lives });
+  props.current = { P, onResult, getQs, bossId, onLife, lives };
   const [, bump] = useState(0);
   const render = () => bump((v) => v + 1);
   const timers = useRef<any[]>([]);
@@ -53,7 +53,7 @@ export default function BossFight({ show, bossId, onClose, getQs, P, onResult }:
 
   // Beim Öffnen immer frisch beginnen, beim Schließen alles anhalten
   useEffect(() => {
-    if (show) { F.current = fresh(); hpAnim.setValue(BOSS_HP); render(); }
+    if (show) { const f = fresh(); f.hearts = Math.max(1, Math.min(BOSS_HEARTS, props.current.lives || BOSS_HEARTS)); F.current = f; hpAnim.setValue(BOSS_HP); render(); }
     return () => { timer.stopAnimation(); timers.current.forEach(clearTimeout); timers.current = []; };
   }, [show]);
 
@@ -102,6 +102,9 @@ export default function BossFight({ show, bossId, onClose, getQs, P, onResult }:
       f.note = prefix + 'Richtig war: ' + rightAnswer(f.deck[f.n]);
       feedback.bad();
       missFx();
+      Promise.resolve(props.current.onLife?.()).then((res: any) => {
+        if (res?.profile?.hearts === 0) F.current.hearts = 0;
+      });
     }
     render();
     later(next, ok ? 1100 : 2200);

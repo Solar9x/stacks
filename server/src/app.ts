@@ -538,6 +538,8 @@ export function createApp(deps: AppDeps) {
     return c.json(withStats(c, L.bossResult(lctx(c), b)));
   });
   app.post('/api/learning/story', (c) => c.json(withStats(c, L.storyDone(lctx(c)))));
+  app.post('/api/learning/hearts/lose', (c) => c.json(withStats(c, L.loseHeart(lctx(c)))));
+  app.post('/api/learning/hint', (c) => c.json(withStats(c, L.useHint(lctx(c)))));
   app.post('/api/learning/reset', (c) => c.json(withStats(c, L.resetPath(lctx(c)))));
   app.post('/api/shop/:item', (c) => c.json(withStats(c, L.shop(lctx(c), c.req.param('item')))));
   app.get('/api/sim', (c) => c.json({ data: L.loadSim(db, c.get('userId')) }));

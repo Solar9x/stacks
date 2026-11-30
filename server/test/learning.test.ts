@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LESSONS } from '../../src/components/Lessons';
 import { LEVELS } from '../../src/lib/levels';
+import { HEART_PRICE, HEART_REGEN_MS, HEARTS_MAX } from '../../src/lib/gameConfig';
 import { dayNumber, emptyProfile, markActive, rollover, weekNumber } from '../../src/lib/profile';
 import * as L from '../src/learning/service';
 import { setup } from './helpers';
@@ -158,6 +159,21 @@ describe('rewards that are not lessons', () => {
     expect(r.profile.lessons).toEqual([]);
     expect(r.profile.level).toBe(3);
     expect(L.patchProfile(ctx, { level: 1 }).profile.level).toBe(3); // only during onboarding
+  });
+
+  it('spends hearts, locks a new lesson, and refills by waiting, replaying, or coins', () => {
+    expect(L.getProfile(ctx).profile.hearts).toBe(HEARTS_MAX);
+    L.completeLesson(ctx, 'inflation', 0);
+    for (let i = 0; i < HEARTS_MAX; i++) L.loseHeart(ctx);
+    expect(L.getProfile(ctx).profile.hearts).toBe(0);
+    expect(() => L.completeLesson(ctx, 'realzins', 0)).toThrow(/Herzen/);
+    expect(L.completeLesson(ctx, 'inflation', 0).profile.hearts).toBe(1);
+    const before = L.getProfile(ctx).profile.coins;
+    const bought = L.shop(ctx, 'heart');
+    expect(bought.profile.hearts).toBe(2);
+    expect(bought.profile.coins).toBe(before - HEART_PRICE);
+    ctx = { ...ctx, now: ctx.now + HEART_REGEN_MS };
+    expect(L.getProfile(ctx).profile.hearts).toBe(3);
   });
 
   it('keeps developer tools off unless enabled', () => {

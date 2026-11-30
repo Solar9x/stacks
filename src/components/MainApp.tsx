@@ -7,6 +7,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-nativ
 import { Avatar, Badge, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
+import { HEART_PRICE, HEART_REGEN_MS, HEARTS_MAX, HINT_PRICE } from '../lib/gameConfig';
 import { btnLift, floatLift, lift } from '../lib/surface';
 import { SpringPressable as Tap } from './Spring';
 import { LESSONS, type MC } from './Lessons';
@@ -208,7 +209,8 @@ const [step, setStep] = useState(0);
 const [pick, setPick] = useState<number | null>(null);
 const [busy, setBusy] = useState(false);
 const [gainCoins, setGainCoins] = useState(0);
-const [hearts, setHearts] = useState(3);
+const [heartLock, setHeartLock] = useState(false);
+const [hintOn, setHintOn] = useState(false);
 const [li, setLi] = useState(0); // welche Lektion läuft gerade
 const [qi, setQi] = useState(0); // welche Quizfrage
 const [gain, setGain] = useState(0); // XP, die es gerade gab
@@ -344,7 +346,7 @@ if (scrollY.current > chipsY.current) scrollRef.current?.scrollTo({ y: chipsY.cu
 // Lernpfad zurücksetzen (Entwickler-Knopf): Speicher wird geleert, die Anzeige springt sofort auf den Start
 const resetPath = async () => {
 if (!(await act.resetPath())) return false;
-setLi(0); setStep(0); setQi(0); setPick(null); setOk(false); setBad(false); setHearts(3);
+setLi(0); setStep(0); setQi(0); setPick(null); setOk(false); setBad(false); setHeartLock(false);
 setScr('home'); setChap(null); setUp(null); setAchPop(null); mistakes.current = 0;
 scrollRef.current?.scrollTo({ y: 0, animated: false });
 return true;
@@ -372,7 +374,7 @@ start(nd.k as number); // der gewohnte Lektions-Screen, inklusive Zurück-Pfeil 
 return;
 }
 if (nd.state === 'locked') { buzz('bad'); showToast('Schließe zuerst die Lektion davor ab.'); return; }
-if (nd.kind === 'boss' && nd.mile) { setBoss(nd.mile.id); return; }
+if (nd.kind === 'boss' && nd.mile) { if ((P.hearts ?? HEARTS_MAX) <= 0) { setHeartLock(true); return; } setBoss(nd.mile.id); return; }
 if (nd.state === 'claimed') { showToast('Diese Truhe hast du schon geöffnet.'); return; }
 claimChest(nd.mile);
 };
@@ -381,10 +383,18 @@ const qq = cur.quiz[qi] || cur.quiz[0];
 const steps = cur.cards.length + cur.quiz.length;
 
 // Falsche Antwort (egal welcher Fragetyp): Vibration, ein Herz weniger, Karte wackelt
+const lives = Number.isInteger(P.hearts) ? P.hearts : HEARTS_MAX;
+useEffect(() => {
+if (lives >= HEARTS_MAX) return;
+const left = Math.max(1000, HEART_REGEN_MS - (Date.now() - (P.heartAt || Date.now())));
+const id = setTimeout(() => { act.reload(); }, left + 500);
+return () => clearTimeout(id);
+}, [lives, P.heartAt]);
 const wrong = () => {
 buzz('bad'); setBad(true); mistakes.current++;
 if (scr === 'quiz') upd({ prog: { ...(P.prog || {}), [cur.id]: { s: 'quiz', step: 0, qi, m: mistakes.current } } }); // Fehlerzahl mitspeichern
-setHearts((h) => Math.max(0, h - 1));
+act.loseHeart();
+if (!isDone(cur.id) && lives <= 1) setHeartLock(true);
 Animated.sequence([9, -9, 6, -6, 0].map((x) => Animated.timing(shake, { toValue: x, duration: 55, useNativeDriver: true }))).start();
 };
 // Richtige Antwort: Konfetti, die Frage gilt als gelöst
@@ -392,7 +402,9 @@ const right = () => { buzz('ok'); setBurst((b) => b + 1); setBad(false); setOk(t
 const answer = (i: number) => { setPick(i); if (i === (qq as MC).a) right(); else wrong(); };
 // Lektion starten. Wer früher mittendrin aufgehört hat, macht genau dort weiter (Karte oder Quizfrage)
 const start = (k: number) => {
-const L = LESSONS[k], sv = (P.prog || {})[L.id], back = savedValid(sv, L.cards.length, L.quiz.length);
+const L = LESSONS[k];
+if (!isDone(L.id) && lives <= 0) { setHeartLock(true); return; }
+const sv = (P.prog || {})[L.id], back = savedValid(sv, L.cards.length, L.quiz.length);
 setLi(k); setPick(null); setOk(false); setBad(false);
 setStep(back && sv.s === 'lesson' ? sv.step : 0); setQi(back && sv.s === 'quiz' ? sv.qi : 0);
 mistakes.current = back ? sv.m || 0 : 0;
@@ -448,7 +460,7 @@ body = [
 <Tap onPress={() => setLvOpen(true)} style={[s.hero, { backgroundColor: THEMES[P.theme] || THEMES.wald, marginTop: 0 }]}>
 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
 <View><Text style={s.heroL}>LEVEL {lvl}</Text><Text style={s.heroT}>{LEVELS[lvl - 1].n}</Text></View>
-<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="heart" size={22} color="#FF8A7A" /><Text style={s.heroH}>{hearts}</Text></View>
+<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="heart" size={22} color={C.coral} /><Text style={s.heroH}>{lives}</Text></View>
 </View>
 <View style={{ height: 14 }} />
 <Bar p={LEVELS[lvl] ? Math.max(0, Math.min(100, ((xp - LEVELS[lvl - 1].at) / (LEVELS[lvl].at - LEVELS[lvl - 1].at)) * 100)) : 100} dark />
@@ -494,7 +506,7 @@ body = [
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => { const due = chapters.find((c) => { const mile = c.miles.find((m) => m.kind === 'boss'); return !!mile && c.lessons.every((id) => isDone(id)) && !(P.bosses || []).includes(mile.id); }); const mile = due?.miles.find((m) => m.kind === 'boss'); if (mile) setBoss(mile.id); else showToast('Ein Boss wartet nach jedem 5. Kapitel, sobald das Kapitel geschafft ist.'); }} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => { if ((P.hearts ?? HEARTS_MAX) <= 0) { setHeartLock(true); return; } const due = chapters.find((c) => { const mile = c.miles.find((m) => m.kind === 'boss'); return !!mile && c.lessons.every((id) => isDone(id)) && !(P.bosses || []).includes(mile.id); }); const mile = due?.miles.find((m) => m.kind === 'boss'); if (mile) setBoss(mile.id); else showToast('Ein Boss wartet nach jedem 5. Kapitel, sobald das Kapitel geschafft ist.'); }} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
@@ -515,7 +527,7 @@ body = (
 <GText style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 15.5, lineHeight: 21 }}>Merke: {l.fact}</GText>
 </Appear>
 <Appear i={4}>
-<Tap onPress={() => (!last ? setStep(step + 1) : (setPick(null), setOk(false), setBad(false), setQi(0), setScr('quiz')))} style={[s.btn, { backgroundColor: pal[0], borderBottomColor: pal[1] }]}>
+<Tap onPress={() => { if (!last) { setStep(step + 1); return; } if (!isDone(cur.id) && lives <= 0) { setHeartLock(true); return; } setPick(null); setOk(false); setBad(false); setHintOn(false); setQi(0); setScr('quiz'); }} style={[s.btn, { backgroundColor: pal[0], borderBottomColor: pal[1] }]}>
 <Text style={s.btnT}>{last ? 'Zum Quiz' : 'Weiter'}</Text>
 </Tap>
 </Appear>
@@ -528,7 +540,7 @@ body = (
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
 <BackBtn onPress={() => setScr('home')} />
 <View style={{ flex: 1 }}><Bar p={((cur.cards.length + qi + (ok ? 1 : 0)) / steps) * 100} /></View>
-<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name="heart" size={20} color="#FF8A7A" /><Text style={s.chipT}>{hearts}</Text></View>
+<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name="heart" size={20} color={C.coral} /><Text style={s.chipT}>{lives}</Text></View>
 </View>
 <View style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
 <Text style={{ color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.4 }}>{Q_LABEL[kind]}</Text>
@@ -536,12 +548,14 @@ body = (
 </View>
 <Animated.View style={{ transform: [{ translateX: shake }], marginTop: 8 }}>
 {kind === 'mc' ? (qq as MC).o.map((o, i) => (
-<Choice key={o} letter={'ABCD'[i]} text={o} color={QC[i][0]} edge={QC[i][1]} disabled={ok}
-state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} onPress={() => answer(i)} />
-)) : <QuestionBody q={qq} onWrong={wrong} onSolved={right} />}
+<Choice key={o} letter={'ABCD'[i]} text={o} color={QC[i][0]} edge={QC[i][1]}
+state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} disabled={ok || heartLock} onPress={() => answer(i)} />
+)) : <QuestionBody q={qq} onWrong={heartLock ? () => {} : wrong} onSolved={right} />}
 </Animated.View>
 {ok && <Text style={[s.fb, { color: C.mint }]}>Richtig! {qq.why}</Text>}
-{bad && !ok && <Text style={[s.fb, { color: C.coral }]}>Nicht ganz, noch {hearts} Leben. {qq.hint}</Text>}
+{bad && !ok && <Text style={[s.fb, { color: C.coral }]}>Nicht ganz, noch {lives} Leben.</Text>}
+{hintOn && <Text style={[s.fb, { color: C.ink }]}>Hinweis: {qq.hint}</Text>}
+{!ok && !hintOn && <Tap onPress={async () => { const r = await act.useHint(); if (r) setHintOn(true); }} style={[s.card, { marginTop: 12 }]}><Text style={[s.p, { marginTop: 0 }]}>{P.hints > 0 ? 'Hinweis zeigen (' + P.hints + ' übrig)' : 'Hinweis für ' + HINT_PRICE + ' Münzen'}</Text></Tap>}
 {ok && <Btn t={qi < cur.quiz.length - 1 ? 'Weiter' : busy ? 'Wird gespeichert …' : 'Lektion abschließen'} off={busy} go={nextQ} />}
 </Appear>
 );
@@ -558,6 +572,7 @@ body = (
 {gainCoins > 0 && <Text style={[s.sub, { textAlign: 'center' }]}>+{gainCoins} Münzen</Text>}
 {gain > 0 && isDone(cur.id) && gain < cur.xp && <Text style={[s.sub, { textAlign: 'center' }]}>Wiederholen bringt einmal am Tag Übungs-XP.</Text>}
 <View style={[s.card, { marginTop: 18, justifyContent: 'center' }]}><Text style={[s.p, { textAlign: 'center', marginTop: 0 }]}>{cur.reward}</Text></View>
+{(P.owned || []).includes('vertiefung') && <View style={{ backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12 }}><Text style={s.quickT}>Vertiefung</Text>{cur.cards.map((c) => <Text key={c.fact} style={s.p}>{c.fact}</Text>)}</View>}
 <Btn t="An echten Märkten ausprobieren" go={() => { setScr('home'); setTab('markets'); }} />
 <Btn t="Zurück zur Übersicht" alt go={() => setScr('home')} />
 </Appear>
@@ -590,7 +605,16 @@ return (
 <LevelUp info={boss ? null : up} onClose={() => setUp(null)} />
 <TermSheetHost onSeen={seenTerm} />
 <AchPopup list={up || boss ? null : achPop} onClose={() => setAchPop(null)} />
-<BossFight show={!!boss} bossId={boss} onClose={() => setBoss(null)} getQs={bossQs} P={P} onResult={act.boss} />
+<BossFight show={!!boss} bossId={boss} lives={lives} onClose={() => setBoss(null)} getQs={bossQs} P={P} onResult={act.boss} onLife={act.loseHeart} />
+{heartLock ? <View style={s.heartBox}>
+<Text style={s.h2}>Keine Herzen mehr</Text>
+<Text style={s.p}>Neue Lektionen, neue Quiz und Bosse warten. Glossar, Depot und schon geschaffte Lektionen bleiben offen.</Text>
+<Text style={s.p}>{lives >= HEARTS_MAX ? 'Die Herzen sind voll.' : 'Nächstes Herz in ' + Math.floor(Math.max(0, HEART_REGEN_MS - (Date.now() - (P.heartAt || Date.now()))) / 60000) + ' Min.'}</Text>
+<Text style={s.p}>Du kannst warten, eine geschaffte Lektion zu Ende wiederholen oder ein Herz für {HEART_PRICE} Münzen kaufen.</Text>
+<Tap onPress={async () => { const r = await act.shop('heart'); if (r && r.profile.hearts > 0) setHeartLock(false); }} style={s.btn}><Text style={s.btnT}>Herz für {HEART_PRICE} Münzen</Text></Tap>
+<Tap onPress={() => { const k = LESSONS.findIndex((l) => isDone(l.id)); setHeartLock(false); if (k >= 0) start(k); else showToast('Wiederholen geht, sobald du eine Lektion geschafft hast.'); }} style={[s.btn, s.btnAlt]}><Text style={[s.btnT, { color: C.ink }]}>Lektion wiederholen</Text></Tap>
+<Tap onPress={() => setHeartLock(false)}><Text style={[s.p, { textAlign: 'center' }]}>Schließen</Text></Tap>
+</View> : null}
 <Confetti k={burst} />
 {toastMsg ? <View pointerEvents="none" style={s.pathToast}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
 </View>
@@ -608,6 +632,7 @@ quickT: { fontSize: 16, fontWeight: '800', color: C.ink, letterSpacing: -0.2 },
 quickS: { fontSize: 12.5, color: C.mute, fontWeight: '600', marginTop: 1 },
 topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 pathToast: { position: 'absolute', bottom: 24, left: 24, right: 24, alignItems: 'center' },
+heartBox: { position: 'absolute', left: 16, right: 16, bottom: 16, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 16 },
 pathToastT: { backgroundColor: C.pill, color: '#fff', fontSize: 14.5, fontWeight: '800', borderRadius: 99, paddingVertical: 10, paddingHorizontal: 18, overflow: 'hidden', textAlign: 'center' },
 back: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', ...lift },
 top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },

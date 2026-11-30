@@ -84,6 +84,8 @@ export function useProfile(enabled: boolean) {
     boss: (r: { won: boolean; hearts: number; hits: number; best: number; bossId: string }) => run('POST', '/api/learning/boss', r),
     story: () => run('POST', '/api/learning/story'),
     shop: (item: string) => run('POST', '/api/shop/' + encodeURIComponent(item)),
+    loseHeart: () => run('POST', '/api/learning/hearts/lose'),
+    useHint: () => run('POST', '/api/learning/hint'),
     resetPath: () => run('POST', '/api/learning/reset'),
     // Server responses from other areas (trading, watchlist) also carry achievement events.
     apply,

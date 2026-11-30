@@ -1,7 +1,7 @@
 // Kapitel und Lernpfad. Nur Rechnen, nichts Sichtbares.
 // Jede Lektion gehört per ID zu einem Kapitel. Die Anzahl pro Kapitel steht nur in dieser Liste (2 bis 5).
 // Schatztruhen stehen "nach" einer Lektion. Boss-Kämpfe setzt buildChapters nach jedem 5. Kapitel, nicht diese Liste.
-import { BOSS_EVERY_N_CHAPTERS } from './gameConfig';
+import { BOSS_EVERY_N_CHAPTERS, CHEST_COINS } from './gameConfig';
 
 export type Mile = { id: string; kind: 'chest' | 'boss'; after: string; coins?: number };
 export type Chapter = { id: string; n: string; sub: string; icon: string; color: string; edge: string; lessons: string[]; miles: Mile[] };
@@ -10,7 +10,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'k1', n: 'Preise und Aktien', sub: 'Anfänger', icon: 'rocket', color: '#1F9D6B', edge: '#157A52',
     lessons: ['inflation', 'realzins', 'zins', 'notgroschen', 'aktie'],
-    miles: [{ id: 'k1-kiste', kind: 'chest', after: 'aktie', coins: 15 }, { id: 'b1-kiste', kind: 'chest', after: 'notgroschen', coins: 20 }],
+    miles: [{ id: 'k1-kiste', kind: 'chest', after: 'aktie', coins: CHEST_COINS['k1-kiste'] }, { id: 'b1-kiste', kind: 'chest', after: 'notgroschen', coins: CHEST_COINS['b1-kiste'] }],
   },
   {
     id: 'k2', n: 'Börse und Chart', sub: 'Anfänger', icon: 'stats-chart', color: '#1F9D6B', edge: '#157A52',
@@ -25,22 +25,22 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'k4', n: 'Risiko und Streuung', sub: 'Anfänger', icon: 'shield-checkmark', color: '#2F80ED', edge: '#1F5FB8',
     lessons: ['risiko', 'streuung', 'panik'],
-    miles: [{ id: 'k2-kiste', kind: 'chest', after: 'risiko', coins: 20 }, { id: 'k3-kiste', kind: 'chest', after: 'panik', coins: 25 }],
+    miles: [{ id: 'k2-kiste', kind: 'chest', after: 'risiko', coins: CHEST_COINS['k2-kiste'] }, { id: 'k3-kiste', kind: 'chest', after: 'panik', coins: CHEST_COINS['k3-kiste'] }],
   },
   {
     id: 'k5', n: 'ETF und Sparplan', sub: 'Anfänger', icon: 'layers', color: '#8B5CF6', edge: '#6A3FD0',
     lessons: ['etf', 'index', 'thesaurierend', 'sparplan'],
-    miles: [{ id: 'm2-kiste', kind: 'chest', after: 'index', coins: 20 }],
+    miles: [{ id: 'm2-kiste', kind: 'chest', after: 'index', coins: CHEST_COINS['m2-kiste'] }],
   },
   {
     id: 'm1', n: 'Orders und Kosten', sub: 'Mittelstufe', icon: 'swap-horizontal', color: '#1F9D6B', edge: '#157A52',
     lessons: ['orderarten', 'gebuehren', 'liquiditaet'],
-    miles: [{ id: 'b9-kiste', kind: 'chest', after: 'liquiditaet', coins: 25 }],
+    miles: [{ id: 'b9-kiste', kind: 'chest', after: 'liquiditaet', coins: CHEST_COINS['b9-kiste'] }],
   },
   {
     id: 'm2', n: 'Fonds lesen', sub: 'Mittelstufe', icon: 'document-text', color: '#1F9D6B', edge: '#157A52',
     lessons: ['factsheet', 'aktivfond'],
-    miles: [{ id: 'b3-kiste', kind: 'chest', after: 'aktivfond', coins: 25 }],
+    miles: [{ id: 'b3-kiste', kind: 'chest', after: 'aktivfond', coins: CHEST_COINS['b3-kiste'] }],
   },
   {
     id: 'm3', n: 'Nachrichten einordnen', sub: 'Mittelstufe', icon: 'newspaper', color: '#2F80ED', edge: '#1F5FB8',
@@ -50,7 +50,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'm4', n: 'Währungen', sub: 'Mittelstufe', icon: 'swap-horizontal', color: '#8B5CF6', edge: '#6A3FD0',
     lessons: ['wechselkurs', 'waehrungsrisiko'],
-    miles: [{ id: 'b5-kiste', kind: 'chest', after: 'waehrungsrisiko', coins: 25 }],
+    miles: [{ id: 'b5-kiste', kind: 'chest', after: 'waehrungsrisiko', coins: CHEST_COINS['b5-kiste'] }],
   },
   {
     id: 'm5', n: 'Anleihen', sub: 'Mittelstufe', icon: 'document-text', color: '#C47B2B', edge: '#8C5718',
@@ -60,7 +60,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'a1', n: 'Krypto-Grundlagen', sub: 'Fortgeschritten', icon: 'link', color: '#2F80ED', edge: '#1F5FB8',
     lessons: ['blockchain', 'wallet', 'stablecoin'],
-    miles: [{ id: 'm4-kiste', kind: 'chest', after: 'wallet', coins: 20 }],
+    miles: [{ id: 'm4-kiste', kind: 'chest', after: 'wallet', coins: CHEST_COINS['m4-kiste'] }],
   },
   {
     id: 'a2', n: 'Krypto-Risiken', sub: 'Fortgeschritten', icon: 'warning', color: '#C47B2B', edge: '#8C5718',
@@ -75,12 +75,12 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'b1', n: 'Portfolio', sub: 'Aufbau', icon: 'git-compare', color: '#8B5CF6', edge: '#6A3FD0',
     lessons: ['korrelation', 'rebalance', 'renditerechnen', 'reihenfolge'],
-    miles: [{ id: 'a2-kiste', kind: 'chest', after: 'rebalance', coins: 30 }],
+    miles: [{ id: 'a2-kiste', kind: 'chest', after: 'rebalance', coins: CHEST_COINS['a2-kiste'] }],
   },
   {
     id: 'b2', n: 'Schutz', sub: 'Aufbau', icon: 'shield-checkmark', color: '#C47B2B', edge: '#8C5718',
     lessons: ['einlage', 'betrag'],
-    miles: [{ id: 'b7-kiste', kind: 'chest', after: 'einlage', coins: 30 }],
+    miles: [{ id: 'b7-kiste', kind: 'chest', after: 'einlage', coins: CHEST_COINS['b7-kiste'] }],
   },
   {
     id: 'b3', n: 'Sachwerte', sub: 'Aufbau', icon: 'business', color: '#2F80ED', edge: '#1F5FB8',
