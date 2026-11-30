@@ -179,5 +179,9 @@ describe('rewards that are not lessons', () => {
   it('keeps developer tools off unless enabled', () => {
     expect(() => L.patchProfile(ctx, { unlockAll: true })).toThrow('Entwicklermodus');
     expect(() => L.resetPath(ctx)).toThrow('Entwicklermodus');
+    expect(() => L.devSkip(ctx, 'realzins')).toThrow('Entwicklermodus');
+    const dev = { ...ctx, devTools: true };
+    expect(L.devSkip(dev, 'realzins').profile.lessons).toContain('realzins');
+    expect(L.devState(dev, { hearts: 1, coins: 7, level: 3 }).profile).toMatchObject({ hearts: 1, coins: 7, xp: 60 });
   });
 });

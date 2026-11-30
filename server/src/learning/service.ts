@@ -168,7 +168,7 @@ export function bossResult(c: Ctx, r: { won: boolean; hearts: number; hits: numb
   }
   return action(c, (p, ev) => {
     const done = (id: string) => p.lessons.includes(id) || (id === 'aktie' && p.lessonDone);
-    if (!chapter.lessons.every(done)) throw new LearningError(403, 'locked', 'Dieser Boss ist noch nicht freigeschaltet.');
+    if (!c.devTools && !chapter.lessons.every(done)) throw new LearningError(403, 'locked', 'Dieser Boss ist noch nicht freigeschaltet.');
     if (r.won && p.hearts <= 0) throw new LearningError(403, 'no_hearts', 'Keine Herzen mehr. Warte kurz, wiederhole eine geschaffte Lektion oder kauf ein Herz mit Münzen.');
     const last = c.db.prepare("SELECT ts FROM reward_events WHERE user_id = ? AND source = 'boss' ORDER BY ts DESC LIMIT 1").get(c.userId) as { ts: number } | undefined;
     const todayCount = (c.db.prepare("SELECT COUNT(*) AS n FROM reward_events WHERE user_id = ? AND source = 'boss' AND day = ?").get(c.userId, today(c)) as { n: number }).n;
@@ -264,6 +264,33 @@ export function patchProfile(c: Ctx, patch: Record<string, unknown>) {
       if (!c.devTools) throw new LearningError(403, 'dev_only', 'Nur im Entwicklermodus verfügbar.');
       n.unlockAll = !!patch.unlockAll;
     }
+    return n;
+  });
+}
+
+function devOnly(c: Ctx) {
+  if (!c.devTools) throw new LearningError(403, 'dev_only', 'Nur im Entwicklermodus verfügbar.');
+}
+
+export function devSkip(c: Ctx, id: string) {
+  devOnly(c);
+  const ids = id.startsWith('chapter:') ? CHAPTERS.find((ch) => ch.id === id.slice(8))?.lessons : [id];
+  if (!ids?.length || ids.some((lessonId) => !LESSONS.some((l) => l.id === lessonId))) throw new LearningError(422, 'unknown_lesson', 'Diese Lektion oder dieses Kapitel gibt es nicht.');
+  return action(c, (p) => ({ ...p, lessons: [...p.lessons, ...ids.filter((lessonId) => !p.lessons.includes(lessonId))] }));
+}
+
+export function devState(c: Ctx, b: { hearts?: number; coins?: number; xp?: number; level?: number }) {
+  devOnly(c);
+  const whole = (v: number | undefined, max: number) => v === undefined || (Number.isInteger(v) && v >= 0 && v <= max);
+  if (!whole(b.hearts, HEARTS_MAX) || !whole(b.coins, 1_000_000) || !whole(b.xp, 1_000_000) || !whole(b.level, LEVELS.length) || (b.level !== undefined && b.level < 1)) {
+    throw new LearningError(422, 'invalid', 'Ungültiger Testwert.');
+  }
+  return action(c, (p) => {
+    const n = { ...p };
+    if (b.hearts !== undefined) { n.hearts = b.hearts; n.heartAt = c.now; }
+    if (b.coins !== undefined) n.coins = b.coins;
+    if (b.level !== undefined) { n.xp = LEVELS[b.level - 1].at; n.lvlPaid = b.level; }
+    if (b.xp !== undefined) { n.xp = b.xp; n.lvlPaid = levelOf(b.xp); }
     return n;
   });
 }

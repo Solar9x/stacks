@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { Animated as RN, Dimensions, Easing as RNEase, Image, Modal, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { devMode } from '../lib/devMode';
 import { C, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
 import { today } from '../lib/store';
 import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
@@ -508,10 +509,17 @@ return (
 );
 }
 
-function Settings({ P, upd, extra, onReset, cfg, user, onLogout }: any) {
+function Settings({ P, upd, act, extra, onReset, onDevBoss, cfg, user, onLogout }: any) {
 const off = prefs.dark ? '#4B5550' : '#B4B8BD'; // Farbe der Schalter im Aus-Zustand (grau)
 const [s, setS] = useState({ sound: prefs.sound, haptics: prefs.haptics, dark: !!prefs.dark });
 const [devOn, setDevOn] = useState(false);
+const [secretTaps, setSecretTaps] = useState(0);
+const [simQuotes, setSimQuotes] = useState(false);
+const [skipId, setSkipId] = useState('inflation');
+const [setHearts, setSetHearts] = useState('5');
+const [setCoins, setSetCoins] = useState('20');
+const [setXp, setSetXp] = useState('0');
+const exposed = (typeof __DEV__ !== 'undefined' && __DEV__) || process.env.EXPO_PUBLIC_DEV_MODE === '1' || secretTaps >= 7;
 const [devPw, setDevPw] = useState('');
 const [devErr, setDevErr] = useState<string | null>(null);
 const [devBusy, setDevBusy] = useState(false);
@@ -519,7 +527,7 @@ const unlockDev = async () => {
 setDevBusy(true); setDevErr(null);
 try {
 await api('POST', '/api/dev/unlock', { password: devPw });
-setDevOn(true); setDevPw('');
+setDevOn(true); devMode.set(true); setDevPw('');
 } catch (e) {
 setDevErr(e instanceof ApiError ? e.message : 'Das Entwickler-Passwort stimmt nicht.');
 } finally { setDevBusy(false); }
@@ -554,32 +562,47 @@ return (
 {extra}
 <Text style={x.p}>Dein Handy muss nicht auf lautlos sein: Bei lautlos bleiben die Töne aus.</Text>
 <Account user={user} onLogout={onLogout} />
-<Text style={x.setHead}>ÜBER STACKS</Text>
+<Text onPress={() => setSecretTaps((n) => n + 1)} style={x.setHead}>ÜBER STACKS</Text>
 <View style={x.row}>
 <Ionicons name="shield-checkmark" size={24} color={C.green} />
 <Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</Text>
 </View>
-<Text style={x.setHead}>ENTWICKLER</Text>
-{!devOn ? (
+{exposed && <Text style={x.setHead}>ENTWICKLER</Text>}
+{exposed && !devOn ? (
 <View style={[x.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
 <Text style={x.rd}>Gib das Entwickler-Passwort ein, um die Testschalter zu sehen.</Text>
 <TextInput value={devPw} onChangeText={(t) => { setDevPw(t); setDevErr(null); }} secureTextEntry placeholder="Entwickler-Passwort" placeholderTextColor={C.mute} style={x.pw} accessibilityLabel="Entwickler-Passwort" onSubmitEditing={devPw && !devBusy ? unlockDev : undefined} />
 {devErr ? <Text style={[x.rd, { color: C.coral, marginTop: 6 }]}>{devErr}</Text> : null}
-<SpringPressable onPress={unlockDev} disabled={!devPw || devBusy} style={[x.delBtn, (!devPw || devBusy) && { opacity: 0.45 }]}><Text style={[x.btnT, { color: '#fff' }]}>{devBusy ? 'Prüfe …' : 'Entwicklermodus öffnen'}</Text></SpringPressable>
+<SpringPressable onPress={unlockDev} disabled={!devPw || devBusy} style={[x.delBtn, (!devPw || devBusy) && { opacity: 0.45 }]}><Text style={[x.btnT, { color: C.onDark }]}>{devBusy ? 'Prüfe …' : 'Entwicklermodus öffnen'}</Text></SpringPressable>
 </View>
-) : (
+) : exposed ? (
 <>
+<View style={[x.row, { backgroundColor: C.badBg }]}>
+<Text style={x.rn}>Entwicklermodus ist an</Text>
+</View>
+<Text style={x.rd}>Speicherversion {P.storageVersion} · Herzen {P.hearts} · Münzen {P.coins} · XP {P.xp} · Lektionen {(P.lessons || []).length} · Bosse {(P.bosses || []).length}</Text>
 <View style={x.row}>
 <Ionicons name="lock-open" size={24} color={C.green} />
 <View style={{ flex: 1 }}><Text style={x.rn}>Alle Lektionen freischalten</Text><Text style={x.rd}>Alle Schlösser sind offen. Nur zum Testen.</Text></View>
 <Switch value={!!P.unlockAll} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => upd({ unlockAll: v })} />
 </View>
+<TextInput value={skipId} onChangeText={setSkipId} placeholder="Lektion oder chapter:k1" placeholderTextColor={C.mute} style={x.pw} />
+<SpringPressable onPress={() => act.devSkip(skipId.trim())} style={x.row}><Text style={x.rn}>Lektion oder Kapitel überspringen</Text></SpringPressable>
+<SpringPressable onPress={onDevBoss} style={x.row}><Text style={x.rn}>Boss nach Kapitel 5 starten</Text></SpringPressable>
+<TextInput value={setHearts} onChangeText={setSetHearts} placeholder="Herzen" placeholderTextColor={C.mute} style={x.pw} />
+<TextInput value={setCoins} onChangeText={setSetCoins} placeholder="Münzen" placeholderTextColor={C.mute} style={x.pw} />
+<TextInput value={setXp} onChangeText={setSetXp} placeholder="XP" placeholderTextColor={C.mute} style={x.pw} />
+<SpringPressable onPress={() => act.devState({ hearts: Number(setHearts), coins: Number(setCoins), xp: Number(setXp) })} style={x.row}><Text style={x.rn}>Herzen, Münzen und XP setzen</Text></SpringPressable>
+<SpringPressable onPress={() => act.devState({ level: 3 })} style={x.row}><Text style={x.rn}>Level 3 setzen</Text></SpringPressable>
+<SpringPressable onPress={() => act.devAdvance(30)} style={x.row}><Text style={x.rn}>30 Minuten vorspulen</Text></SpringPressable>
+<SpringPressable onPress={() => act.devAdvance(60 * 24)} style={x.row}><Text style={x.rn}>Einen Tag vorspulen</Text></SpringPressable>
+<SpringPressable onPress={async () => { const mode = simQuotes ? 'live' : 'sim'; try { await api('POST', '/api/dev/quotes', { mode }); setSimQuotes(mode === 'sim'); devMode.setQuotes(mode); } catch (e) { setDevErr(e instanceof Error ? e.message : 'Kursquelle nicht geändert.'); } }} style={x.row}><Text style={x.rn}>Kursquelle: {simQuotes ? 'Simuliert, ohne erfundenen Kurs' : 'Echtzeit'}</Text></SpringPressable>
 <SpringPressable onPress={reset} style={[x.row, { justifyContent: 'center' }]}>
 <Ionicons name="refresh" size={22} color={C.coral} />
 <Text style={[x.rn, { color: C.coral }]}>Lernpfad zurücksetzen</Text>
 </SpringPressable>
 </>
-)}
+) : null}
 </View>
 );
 }
@@ -587,7 +610,7 @@ return (
 const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Text style={x.btnT}>{t}</Text></SpringPressable>;
 
 // ---------- Kacheln auf der Startseite ----------
-export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub }: any) {
+export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onDevBoss, onReset, request, onCloseHub }: any) {
 const [sc, setSc] = useState<string | null>(null);
 useEffect(() => { if (request?.screen) setSc(request.screen); }, [request?.n]);
 useEffect(() => {
@@ -616,7 +639,7 @@ return (
 {sc === 'liga' && <League P={P} />}
 {sc === 'story' && <Stories act={act} />}
 {sc === 'profile' && <Account user={user} heading={false} onLogout={() => { close(); onLogout(); }} />}
-{sc === 'set' && <Settings P={P} upd={upd} extra={settingsExtra} onReset={onReset} cfg={cfg} user={user} onLogout={() => { close(); onLogout(); }} />}
+{sc === 'set' && <Settings P={P} upd={upd} act={act} extra={settingsExtra} onReset={onReset} onDevBoss={onDevBoss} cfg={cfg} user={user} onLogout={() => { close(); onLogout(); }} />}
 </ScrollView>
 </View>
 </Modal>

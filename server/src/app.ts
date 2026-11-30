@@ -81,7 +81,12 @@ export function createApp(deps: AppDeps) {
     return Number.isInteger(v) && Math.abs(v) <= 840 ? v : 0;
   };
   const devSessions = new DevSessions();
-  const lctx = (c: Context<Env>): L.LearningCtx => ({ db, userId: c.get('userId'), now: now(), tzOffset: tzOffset(c), devTools: devSessions.has(c.get('token')) });
+  const devClock = new Map<string, number>();
+  const devSim = new Set<string>();
+  const lctx = (c: Context<Env>): L.LearningCtx => ({ db, userId: c.get('userId'), now: now() + (devClock.get(c.get('userId')) || 0), tzOffset: tzOffset(c), devTools: devSessions.has(c.get('token')) });
+  const simQuote = (): QuoteResult => ({ ok: false, code: 'not_configured', message: 'Simulierte Kurse sind für diesen Test nicht hinterlegt. Echtzeit ist aus.' });
+  const quotesFor = (c: Context<Env>, keys: string[], opt: { priority: 'low' | 'normal' }) => (devSim.has(c.get('userId')) ? Promise.resolve(Object.fromEntries(keys.map((k) => [k, simQuote()]))) : market.getQuotes(keys, opt));
+  const quoteFor = (c: Context<Env>, key: string, opt: { priority: 'low' | 'normal' }) => (devSim.has(c.get('userId')) ? Promise.resolve(simQuote()) : market.getQuote(key, opt));
 
   // ---------- public ----------
   app.get('/api/health', (c) => {
@@ -480,6 +485,11 @@ export function createApp(deps: AppDeps) {
     devSessions.unlock(c.get('token'));
     return c.json({ ok: true });
   });
+  const devOnly = (c: Context<Env>) => { if (!devSessions.has(c.get('token'))) throw new L.LearningError(403, 'dev_only', 'Nur im Entwicklermodus verfügbar.'); };
+  app.post('/api/dev/skip', async (c) => { devOnly(c); const b = await body(c, z.object({ id: z.string().min(1).max(80) })); return c.json(withStats(c, L.devSkip(lctx(c), b.id))); });
+  app.post('/api/dev/state', async (c) => { devOnly(c); const b = await body(c, z.object({ hearts: z.number().int().optional(), coins: z.number().int().optional(), xp: z.number().int().optional(), level: z.number().int().optional() })); return c.json(withStats(c, L.devState(lctx(c), b))); });
+  app.post('/api/dev/advance', async (c) => { devOnly(c); const b = await body(c, z.object({ minutes: z.number().int().min(1).max(60 * 24 * 40) })); const id = c.get('userId'); devClock.set(id, (devClock.get(id) || 0) + b.minutes * 60_000); return c.json(withStats(c, L.getProfile(lctx(c)))); });
+  app.post('/api/dev/quotes', async (c) => { devOnly(c); const b = await body(c, z.object({ mode: z.enum(['live', 'sim']) })); if (b.mode === 'sim') devSim.add(c.get('userId')); else devSim.delete(c.get('userId')); return c.json({ mode: b.mode }); });
 
   const me = (c: Context<Env>) => {
     const u = db.prepare('SELECT id, username, display_name, created_at FROM users WHERE id = ?').get(c.get('userId')) as any;
@@ -559,12 +569,12 @@ export function createApp(deps: AppDeps) {
   app.get('/api/market/universe', async (c) => {
     const group = c.req.query('group') ?? 'popular';
     const items = UNIVERSE.filter((u) => u.group === group);
-    const quotes = await market.getQuotes(items.map((i) => i.key), { priority: 'low' });
+    const quotes = await quotesFor(c, items.map((i) => i.key), { priority: 'low' });
     return c.json({ items: items.map((i) => ({ key: i.key, name: i.name, group: i.group, quote: quoteJson(quotes[i.key]) })) });
   });
   app.get('/api/market/quotes', async (c) => {
     const keys = (c.req.query('keys') ?? '').split(',').map((s) => s.trim()).filter((k) => KEY.test(k)).slice(0, 30);
-    const quotes = await market.getQuotes(keys, { priority: 'low' });
+    const quotes = await quotesFor(c, keys, { priority: 'low' });
     return c.json({ quotes: Object.fromEntries(keys.map((k) => [k, quoteJson(quotes[k])])) });
   });
   // Curated catalog first, then the synced Massive universe, then the live provider search as a fallback.
@@ -583,7 +593,7 @@ export function createApp(deps: AppDeps) {
   });
   app.get('/api/market/instrument/:key', async (c) => {
     const key = keyParam(c);
-    const [q, p] = await Promise.all([market.getQuote(key, { priority: 'normal' }), market.profile(key)]);
+    const [q, p] = await Promise.all([quoteFor(c, key, { priority: 'normal' }), market.profile(key)]);
     const cur = curated(key);
     const u = universeItem(db, key);
     if (u) void deps.universe?.viewed(key);
@@ -668,7 +678,7 @@ export function createApp(deps: AppDeps) {
   // ---------- watchlist ----------
   app.get('/api/watchlist', async (c) => {
     const rows = db.prepare('SELECT symbol, name, exchange, added_at FROM watchlist WHERE user_id = ? ORDER BY added_at').all(c.get('userId')) as any[];
-    const quotes = rows.length ? await market.getQuotes(rows.map((r) => r.symbol), { priority: 'low' }) : {};
+    const quotes = rows.length ? await quotesFor(c, rows.map((r) => r.symbol), { priority: 'low' }) : {};
     return c.json({ items: rows.map((r) => ({ key: r.symbol, name: r.name, exchange: r.exchange, addedAt: r.added_at, quote: quoteJson(quotes[r.symbol]) })) });
   });
   app.put('/api/watchlist/:key', async (c) => {

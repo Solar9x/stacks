@@ -87,6 +87,9 @@ export function useProfile(enabled: boolean) {
     loseHeart: () => run('POST', '/api/learning/hearts/lose'),
     useHint: () => run('POST', '/api/learning/hint'),
     resetPath: () => run('POST', '/api/learning/reset'),
+    devSkip: (id: string) => run('POST', '/api/dev/skip', { id }),
+    devState: (b: { hearts?: number; coins?: number; xp?: number; level?: number }) => run('POST', '/api/dev/state', b),
+    devAdvance: (minutes: number) => run('POST', '/api/dev/advance', { minutes }),
     // Server responses from other areas (trading, watchlist) also carry achievement events.
     apply,
     reload: load,

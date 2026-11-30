@@ -7,6 +7,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-nativ
 import { Avatar, Badge, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, cardPal, feedback, onStyles, sound } from '../lib/feedback';
+import { useDevMode } from '../lib/devMode';
 import { HEART_PRICE, HEART_REGEN_MS, HEARTS_MAX, HINT_PRICE } from '../lib/gameConfig';
 import { btnLift, floatLift, lift } from '../lib/surface';
 import { SpringPressable as Tap } from './Spring';
@@ -187,6 +188,7 @@ const BackBtn = ({ onPress }: any) => (
 );
 
 export default function MainApp({ store, cfg, onLogout }: { store: ProfileStore; cfg: ServerConfig; onLogout: () => void }) {
+const devOn = useDevMode();
 const P: any = store.profile!;
 const upd = store.update, act = store.act;
 const level = P.level || 1;
@@ -517,7 +519,7 @@ body = [
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => { if ((P.hearts ?? HEARTS_MAX) <= 0) { setHeartLock(true); return; } const due = chapters.find((c) => { const mile = c.miles.find((m) => m.kind === 'boss'); return !!mile && c.lessons.every((id) => isDone(id)) && !(P.bosses || []).includes(mile.id); }); const mile = due?.miles.find((m) => m.kind === 'boss'); if (mile) setBoss(mile.id); else showToast('Ein Boss wartet nach jedem 5. Kapitel, sobald das Kapitel geschafft ist.'); }} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onDevBoss={() => setBoss('boss-after-k5')} onBoss={() => { if ((P.hearts ?? HEARTS_MAX) <= 0) { setHeartLock(true); return; } const due = chapters.find((c) => { const mile = c.miles.find((m) => m.kind === 'boss'); return !!mile && c.lessons.every((id) => isDone(id)) && !(P.bosses || []).includes(mile.id); }); const mile = due?.miles.find((m) => m.kind === 'boss'); if (mile) setBoss(mile.id); else showToast('Ein Boss wartet nach jedem 5. Kapitel, sobald das Kapitel geschafft ist.'); }} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
@@ -608,6 +610,7 @@ return (
 {wide && <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)} {...navProps} />}
 <View style={{ flex: 1 }}>
 {!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'Divito'} onOpen={() => setDrawer(true)} />}
+{devOn && <View style={{ backgroundColor: C.badBg, paddingVertical: 8, paddingHorizontal: 16 }}><Text style={{ color: C.ink, fontWeight: '800' }}>Entwicklermodus ist an. Das ist kein normaler Lernstand.</Text></View>}
 <ScreenFade k={fadeKey}>
 <ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [8] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
 </ScreenFade>
