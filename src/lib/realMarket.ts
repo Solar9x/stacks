@@ -58,7 +58,8 @@ async function getJson(path: string): Promise<any> {
   }
 }
 
-export type Quotes = { quotes: Record<string, QuoteResult>; usdToEur: number | null; savedAt: number };
+export type Quotes = { quotes: Record<string, QuoteResult>; usdToEur: number | null; logos?: Record<string, string | null>; savedAt: number };
+export const logoUrl = (path: string | null | undefined) => (path && path.startsWith('/api/logo/') ? baseUrl() + path : null);
 export type Loaded<T> = { data: T | null; source: 'live' | 'saved' | 'none' };
 const QKEY = 'divito:kurse:v1';
 
@@ -78,7 +79,8 @@ export async function loadQuotes(): Promise<Loaded<Quotes>> {
       quotes[s.key] = q && q.ok ? q : old?.quotes?.[s.key]?.ok ? old.quotes[s.key] : q ?? { ok: false, code: 'missing', message: 'Kein Kurs' };
     }
     const rate = Number(j?.usdToEur);
-    const data: Quotes = { quotes, usdToEur: rate > 0 ? rate : old?.usdToEur ?? null, savedAt: Date.now() };
+    const logos = j?.logos && typeof j.logos === 'object' ? (j.logos as Record<string, string | null>) : old?.logos;
+    const data: Quotes = { quotes, usdToEur: rate > 0 ? rate : old?.usdToEur ?? null, logos, savedAt: Date.now() };
     save(QKEY, data);
     return { data, source: 'live' };
   } catch {

@@ -24,6 +24,7 @@ describe('Kurse ohne Konto', () => {
     expect(r.json.quotes['AAPL:NASDAQ']).toMatchObject({ ok: true, quote: { price: '200' } });
     expect(r.json.quotes['KO:NYSE'].ok).toBe(false); // ohne Kurs: Fehler pro Wert, kein Absturz
     expect(r.json.usdToEur).toBe('0.8');
+    expect(Object.keys(r.json.logos).sort()).toEqual([...STARTER_KEYS].sort()); // ohne geprüftes Logo steht dort null
     expect(r.cache).toContain('s-maxage');
   });
 

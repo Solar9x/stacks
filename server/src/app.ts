@@ -119,6 +119,11 @@ export function createApp(deps: AppDeps) {
     return c.json({
       quotes: Object.fromEntries(STARTER_KEYS.map((k) => [k, quoteJson(quotes[k])])),
       usdToEur: fx.ok ? fx.rate.toDecimalPlaces(8).toFixed() : null,
+      // Nur geprüfte Logos, als Pfad zu /api/logo/:id. Ohne geprüftes Logo: null, die App zeigt dann ein Symbol.
+      logos: Object.fromEntries(STARTER_KEYS.map((k) => {
+        const m = logoMapping(db, k, CATALOG_CATEGORY[catalogByKey(k)?.kind ?? ''] ?? 'other');
+        return [k, m.state === 'verified' && m.images[0] ? m.images[0].url : null];
+      })),
       at: now(),
     });
   });

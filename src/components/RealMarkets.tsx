@@ -1,8 +1,9 @@
 'use no memo';
 // Echte Kurse ohne Konto: 15 bekannte Werte, eine einfache Aktienseite und ein Spielgeld-Depot auf dem Gerät.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { SvgXml } from 'react-native-svg';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
 import { Btn, Change, Disclaimer, Segmented } from './ui';
@@ -24,6 +25,47 @@ const confirm = (title: string, msg: string, ok: () => void) => {
   if (Platform.OS === 'web') { if (typeof window !== 'undefined' && window.confirm(title + '\n\n' + msg)) ok(); return; }
   Alert.alert(title, msg, [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Ja', onPress: ok }]);
 };
+
+// Logos kommen geprüft vom Server, meist als SVG. Im Browser zeigt <Image> SVG direkt,
+// auf dem Handy nicht: dort wird die Datei geladen und mit react-native-svg gezeichnet.
+// Ohne Logo oder bei einem Fehler bleibt das Symbol aus der Startliste.
+type Art = { kind: 'svg'; xml: string } | { kind: 'img' } | { kind: 'none' };
+const artCache = new Map<string, Promise<Art>>();
+function loadArt(url: string): Promise<Art> {
+  let p = artCache.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then(async (r): Promise<Art> => {
+        if (!r.ok) return { kind: 'none' };
+        const type = r.headers.get('content-type') || '';
+        if (type.includes('svg')) return { kind: 'svg', xml: await r.text() };
+        return type.startsWith('image/') ? { kind: 'img' } : { kind: 'none' };
+      })
+      .catch((): Art => ({ kind: 'none' }));
+    artCache.set(url, p);
+  }
+  return p;
+}
+
+function Logo({ x, path, size = 44 }: { x: R.Starter; path?: string | null; size?: number }) {
+  const url = R.logoUrl(path);
+  const web = Platform.OS === 'web';
+  const [art, setArt] = useState<Art | null>(null);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    setArt(null); setBroken(false);
+    if (url && !web) loadArt(url).then(setArt);
+  }, [url, web]);
+  const inner = size - 12;
+  const box = [s.ico, { width: size, height: size, borderRadius: size * 0.3 }];
+  if (url && !broken && (web || art?.kind === 'img')) {
+    return <View style={[box, s.logoBox]}><Image source={{ uri: url }} onError={() => setBroken(true)} resizeMode="contain" style={{ width: inner, height: inner }} accessibilityLabel={x.name} /></View>;
+  }
+  if (url && art?.kind === 'svg') {
+    return <View style={[box, s.logoBox]}><SvgXml xml={art.xml} width={inner} height={inner} onError={() => setBroken(true)} /></View>;
+  }
+  return <View style={box}><Ionicons name={x.icon as any} size={Math.round(size / 2)} color={C.ink} /></View>;
+}
 
 export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
   const [q, setQ] = useState<R.Loaded<R.Quotes> | null>(null);
@@ -75,7 +117,7 @@ export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
             const own = dep.pos[x.key];
             return (
               <Tap key={x.key} onPress={() => setOpen(x.key)} style={s.row} accessibilityLabel={x.name}>
-                <View style={s.ico}><Ionicons name={x.icon as any} size={22} color={C.ink} /></View>
+                <Logo x={x} path={q.data?.logos?.[x.key]} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.name}>{x.name}</Text>
                   <Text style={s.meta} numberOfLines={1}>{own ? 'Im Depot: ' + money(px === null ? own.cost : own.sh * px) : x.key.split(':')[0]}</Text>
@@ -156,7 +198,7 @@ function Detail({ k, quotes, dep, canTrade, onBack, onLesson, onDepot }: {
     <View>
       <Tap onPress={onBack} style={s.back} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={22} color={C.ink} /><Text style={s.backT}>Märkte</Text></Tap>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
-        <View style={s.ico}><Ionicons name={x.icon as any} size={24} color={C.ink} /></View>
+        <Logo x={x} path={quotes.data?.logos?.[k]} size={52} />
         <View style={{ flex: 1 }}>
           <Text style={s.h1}>{x.name}</Text>
           <Text style={s.meta}>{x.key.split(':')[0]} · {x.kind === 'etf' ? 'ETF' : x.kind === 'crypto' ? 'Krypto' : 'Aktie'}</Text>
@@ -237,6 +279,7 @@ const mk = () => StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: C.line },
   ico: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
+  logoBox: { backgroundColor: '#fff', overflow: 'hidden', borderWidth: 1, borderColor: C.line }, // weiß, damit dunkle Logos auch im Dark Mode lesbar sind
   name: { fontSize: 16, fontWeight: '800', color: C.ink },
   px: { fontSize: 16, fontWeight: '800', color: C.ink },
   big: { fontSize: 34, fontWeight: '900', color: C.ink, letterSpacing: -1 },
