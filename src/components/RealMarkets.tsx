@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Image, Platform, StyleSheet, View } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import { Text } from './Extras';
-import { SpringPressable as Tap } from './Spring';
+import { FadeUp, SpringPressable as Tap } from './Spring';
 import { Btn, Change, Disclaimer, Segmented } from './ui';
 import { PriceChart } from './PriceChart';
 import { C, feedback, onStyles } from '../lib/feedback';
@@ -88,7 +88,7 @@ export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
   const put = (d: R.RealDepot) => { setDep(d); R.saveDepot(d); };
 
   if (open) {
-    return <Detail k={open} quotes={q} dep={dep} canTrade={canTrade} onBack={() => setOpen(null)} onLesson={onLesson} onDepot={put} />;
+    return <FadeUp key={open}><Detail k={open} quotes={q} dep={dep} canTrade={canTrade} onBack={() => setOpen(null)} onLesson={onLesson} onDepot={put} /></FadeUp>;
   }
 
   const v = R.depotValue(dep, pxOf);
@@ -97,14 +97,14 @@ export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
       <Text style={s.h1}>Echte Märkte</Text>
       <Text style={s.sub}>Echte Kurse, aber nur Spielgeld. Du kannst nichts verlieren.</Text>
 
-      <View style={s.total}>
+      <FadeUp i={0} style={s.total}>
         <Text style={s.totalL}>DEIN SPIELGELD-DEPOT</Text>
         <Text style={s.totalN}>{money(v.total)}</Text>
         <View style={s.two}>
           <View style={s.tile}><Text style={s.tileL}>FREI</Text><Text style={s.tileN}>{money(dep.cash)}</Text></View>
           <View style={s.tile}><Text style={s.tileL}>GEWINN/VERLUST</Text><Text style={[s.tileN, { color: v.gain > 0.004 ? C.mint : v.gain < -0.004 ? C.coral : '#fff' }]}>{money(v.gain, 'EUR', { sign: true })}</Text></View>
         </View>
-      </View>
+      </FadeUp>
 
       <Status q={q} onRetry={reload} />
 
@@ -116,7 +116,8 @@ export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
             const px = pxOf(x.key);
             const own = dep.pos[x.key];
             return (
-              <Tap key={x.key} onPress={() => setOpen(x.key)} style={s.row} accessibilityLabel={x.name}>
+              <FadeUp key={x.key} i={1 + R.STARTERS.indexOf(x)}>
+              <Tap onPress={() => setOpen(x.key)} style={s.row} accessibilityLabel={x.name}>
                 <Logo x={x} path={q.data?.logos?.[x.key]} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.name}>{x.name}</Text>
@@ -127,6 +128,7 @@ export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
                   <Change v={r && r.ok ? r.quote.changePercent : null} size={13} />
                 </View>
               </Tap>
+              </FadeUp>
             );
           })}
         </View>

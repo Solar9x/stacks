@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated as RNAnimated, Easing as RNEasing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { feedback } from '../lib/feedback';
 
@@ -34,6 +34,16 @@ export function SpringPressable({ onPress, style, children, disabled, haptic = t
 }
 
 // XP-Balken, der flüssig zum neuen Wert läuft
+// Sanftes Einblenden von unten, gestaffelt über i (wie die Kacheln auf der Übersicht).
+// Nutzt den nativen Animations-Treiber, damit es auch auf älteren Handys flüssig bleibt.
+export function FadeUp({ i = 0, children, style }: { i?: number; children: any; style?: any }) {
+  const v = useRef(new RNAnimated.Value(0)).current;
+  useEffect(() => {
+    RNAnimated.timing(v, { toValue: 1, duration: 380, delay: Math.min(i, 12) * 35, easing: RNEasing.out(RNEasing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, []);
+  return <RNAnimated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>{children}</RNAnimated.View>;
+}
+
 export function XPBar({ value, max = 100, dark }: { value: number; max?: number; dark?: boolean }) {
   const p = useSharedValue(0);
   useEffect(() => {

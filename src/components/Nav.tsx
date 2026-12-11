@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   Award, Bookmark, ChevronsLeft, ChevronsRight, LayoutDashboard, LineChart,
-  Map as MapIcon, Menu, Receipt, Route, Settings, Sparkles, TrendingUp, User, Wallet, X, type LucideIcon,
+  Map as MapIcon, Menu, Receipt, Route, Settings, Sparkles, User, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
+import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Avatar, Text } from './Extras';
-import { C, onStyles } from '../lib/feedback';
+import { C, feedback, onStyles } from '../lib/feedback';
 import { LOCAL_MODE } from '../lib/localMode';
 
 // Ohne Konto gibt es keine Merkliste und keinen Order-Verlauf. Echte Kurse zeigt „Märkte“ mit der festen Startliste.
@@ -147,22 +148,33 @@ export function Sidebar({ collapsed, onToggle, active, onSelect, name, avatar, l
   );
 }
 
-// Untere Leiste auf dem Handy: Lernen und Depot (dunkle Pille, aktiver Reiter in Limette)
-export function BottomTabs({ active, onSelect }: { active: 'learn' | 'depot'; onSelect: (id: 'home' | 'depot') => void }) {
+// Untere Leiste auf dem Handy: Lernen, Märkte und Depot (dunkle Pille, aktiver Reiter in Limette).
+// Die Limetten-Markierung gleitet mit einer Feder zum gewählten Reiter, wie bei iOS.
+const B_PAD = 8, B_GAP = 6;
+export function BottomTabs({ active, onSelect }: { active: 'learn' | 'markets' | 'depot'; onSelect: (id: 'home' | 'markets' | 'depot') => void }) {
   const items = [
     { k: 'learn', id: 'home', label: 'Lernen', Icon: MapIcon },
-    { k: 'depot', id: 'depot', label: 'Depot', Icon: TrendingUp },
+    { k: 'markets', id: 'markets', label: 'Märkte', Icon: LineChart },
+    { k: 'depot', id: 'depot', label: 'Depot', Icon: Wallet },
   ] as const;
+  const idx = Math.max(0, items.findIndex((i) => i.k === active));
+  const [w, setW] = useState(0);
+  const x = useSharedValue(idx);
+  useEffect(() => { x.value = withSpring(idx, { damping: 19, stiffness: 210, mass: 0.6 }); }, [idx]);
+  const cw = Math.max(0, (w - B_PAD * 2 - B_GAP * (items.length - 1)) / items.length);
+  const pill = useAnimatedStyle(() => ({ width: cw, transform: [{ translateX: x.value * (cw + B_GAP) }] }));
   return (
     <View style={n.bottomWrap}>
-      <View style={n.bottom}>
+      <View style={n.bottom} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {w > 0 && <Reanimated.View pointerEvents="none" style={[n.bPill, pill]} />}
         {items.map(({ k, id, label, Icon }) => {
           const on = active === k;
           const col = on ? '#10201A' : 'rgba(255,255,255,0.62)';
           return (
-            <Pressable key={k} onPress={() => onSelect(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} style={[n.bTab, on && n.bTabOn]}>
-              <Icon size={24} color={col} strokeWidth={2.25} />
-              <Text style={[n.bTxt, { color: col }]}>{label}</Text>
+            <Pressable key={k} onPress={() => { if (!on) feedback.tap(); onSelect(id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}
+              style={({ pressed }) => [n.bTab, pressed && !on && { opacity: 0.6 }]}>
+              <Icon size={21} color={col} strokeWidth={2.25} />
+              <Text style={[n.bTxt, { color: col }]} numberOfLines={1}>{label}</Text>
             </Pressable>
           );
         })}
@@ -263,10 +275,10 @@ const mkN = () => StyleSheet.create({
   tipT: { color: C.ink, fontSize: 13, fontWeight: '600' },
   mobile: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg },
   bottomWrap: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10, backgroundColor: C.bg },
-  bottom: { flexDirection: 'row', backgroundColor: C.pill, borderRadius: 99, padding: 8, gap: 6 },
-  bTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 52, borderRadius: 99 },
-  bTabOn: { backgroundColor: C.lime },
-  bTxt: { fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
+  bottom: { flexDirection: 'row', backgroundColor: C.pill, borderRadius: 99, padding: B_PAD, gap: B_GAP },
+  bPill: { position: 'absolute', top: B_PAD, bottom: B_PAD, left: B_PAD, borderRadius: 99, backgroundColor: C.lime },
+  bTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 52, borderRadius: 99 },
+  bTxt: { fontSize: 15.5, fontWeight: '800', letterSpacing: -0.2 },
   mobileT: { color: C.ink, fontSize: 16, fontWeight: '700', flex: 1 },
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
   drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: C.card, borderRightWidth: 1, borderRightColor: C.line, paddingTop: 8 },

@@ -449,8 +449,8 @@ body = [
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
 <Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><Avatar id={P.avatar} size={36} />{P.badge ? <Badge id={P.badge} size={26} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
-<Appear key="lv" i={2}>
-<Tap onPress={() => setLvOpen(true)} style={[s.hero, { backgroundColor: THEMES[P.theme] || THEMES.wald, marginTop: 0 }]}>
+<Appear key="lv" i={2} style={{ marginTop: 20 }}>
+<Tap onPress={() => setLvOpen(true)} style={[s.hero, { backgroundColor: THEMES[P.theme] || THEMES.wald, marginTop: 0, marginBottom: 0 }]}>
 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
 <View><Text style={s.heroL}>LEVEL {lvl}</Text><Text style={s.heroT}>{LEVELS[lvl - 1].n}</Text></View>
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="heart" size={22} color="#FF8A7A" /><Text style={s.heroH}>{hearts}</Text></View>
@@ -461,23 +461,21 @@ body = [
 <Text style={s.heroL}>{LEVELS[lvl] ? xp + ' / ' + LEVELS[lvl].at + ' XP' : xp + ' XP · Höchstes Level'}</Text>
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Text style={s.heroL}>MEILENSTEINE</Text><Ionicons name="chevron-forward" size={14} color={C.lime} /></View>
 </View>
+{/* Tagesziel in derselben Karte: eine Karte weniger auf der Übersicht */}
+<View style={s.heroSep} />
+<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+<Ionicons name={dayXp >= goal ? 'checkmark-circle' : 'flag'} size={16} color={dayXp >= goal ? C.mint : C.lime} />
+<Text style={[s.heroL, { flex: 1 }]}>{dayXp >= goal ? 'TAGESZIEL GESCHAFFT' : 'TAGESZIEL'}</Text>
+<Text style={s.heroL}>{Math.min(dayXp, goal)} / {goal} XP</Text>
+</View>
+<View style={{ marginTop: 10 }}><Bar p={Math.min(100, (dayXp / goal) * 100)} dark /></View>
 </Tap>
 </Appear>,
-<Appear key="goal" i={2}>
-<View style={s.goal}>
-<View style={[s.goalIc, dayXp >= goal && { backgroundColor: C.mint }]}><Ionicons name={dayXp >= goal ? 'checkmark' : 'flag'} size={18} color={dayXp >= goal ? '#101612' : C.lime} /></View>
-<View style={{ flex: 1 }}>
-<View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={s.quickT}>Tagesziel</Text><Text style={s.quickS}>{Math.min(dayXp, goal)} / {goal} XP</Text></View>
-<View style={{ marginTop: 6 }}><Bar p={Math.min(100, (dayXp / goal) * 100)} /></View>
-<Text style={s.quickS}>{dayXp >= goal ? 'Geschafft! Deine Serie läuft weiter.' : 'Jede Lektion bringt dich näher. Ändern unter Mehr.'}</Text>
-</View>
-</View>
-</Appear>,
-<Appear key="next" i={3}>
+<Appear key="next" i={3} style={{ marginTop: 4 }}>
 <NextBanner icon={nextK >= 0 ? LESSONS[nextK].icon : 'pie-chart'} label={nextK >= 0 ? (hasSaved(nextK) ? 'WEITER LERNEN' : 'JETZT LERNEN') : 'ALLES GESCHAFFT'} title={nextK >= 0 ? LESSONS[nextK].title : 'An echten Märkten üben'} sub={nextK >= 0 ? (savedInfo(nextK)?.text || LESSONS[nextK].min + ' Min · +' + LESSONS[nextK].xp + ' XP') : 'Wende dein Wissen mit echten Kursen an'} onPress={() => (nextK >= 0 ? start(nextK) : setTab('markets'))} />
 </Appear>,
 <Appear key="qk" i={4}>
-<View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+<View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('glossary')} style={s.quick}>
 <View style={[s.quickIc, { backgroundColor: '#2F80ED' }]}><Ionicons name="book" size={18} color="#fff" /></View>
@@ -491,12 +489,10 @@ body = [
 </Tap>
 </View>
 </View>
-<Tap onPress={() => setTab('depot')} style={[s.quick, s.depotQ]}>
-<View style={[s.quickIc, { backgroundColor: '#8B5CF6' }]}><Ionicons name="pie-chart" size={18} color="#fff" /></View>
-<View style={{ flex: 1 }}><Text style={s.quickT}>Depot</Text><Text style={s.quickS}>Mit Spielgeld handeln und üben</Text></View>
-<Ionicons name="chevron-forward" size={20} color="#8B5CF6" />
-</Tap>
+{/* Depot und Märkte liegen unten in der Leiste (Handy) und in der Seitenleiste (breiter Bildschirm) */}
 </Appear>,
+// Überschrift für den Pfad. Sie steht an der Stelle der früheren Tagesziel-Karte, damit die Kapitel-Tabs Index 7 behalten.
+<Appear key="pathT" i={4} style={{ marginTop: 32, marginBottom: 2 }}><Text style={s.secT}>Dein Lernpfad</Text></Appear>,
 <View key="anchor" onLayout={(e) => { chipsY.current = e.nativeEvent.layout.y; if (dest === 'path') scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: true }); }} />,
 // Index 7 in dieser Liste = die Kapitel-Tabs. Sie bleiben beim Scrollen oben kleben (siehe stickyHeaderIndices am ScrollView).
 <ChapterTabs key="tabs" chapters={chapters} stats={chStats} activeId={actCh.id} onSelect={pickChapter} />,
@@ -595,7 +591,7 @@ return (
 <ScreenFade k={fadeKey}>
 <ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
 </ScreenFade>
-{!wide && scr === 'home' && <BottomTabs active={tab === 'depot' ? 'depot' : 'learn'} onSelect={go} />}
+{!wide && scr === 'home' && <BottomTabs active={tab === 'depot' ? 'depot' : tab === 'markets' ? 'markets' : 'learn'} onSelect={go} />}
 {!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}
 <LevelSheet show={lvOpen} onClose={() => setLvOpen(false)} xp={xp} lvl={lvl} />
 <LevelUp info={boss ? null : up} onClose={() => setUp(null)} />
@@ -633,6 +629,8 @@ hero: { backgroundColor: C.deep, borderRadius: 16, padding: 18, marginTop: 18, m
 heroL: { color: C.lime, fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
 heroT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: 2 },
 heroH: { color: '#fff', fontSize: 20, fontWeight: '800' },
+heroSep: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: 16 },
+secT: { fontSize: 20, fontWeight: '900', color: C.ink, letterSpacing: -0.4 },
 card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12, ...lift },
 cardT: { fontSize: 17, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },
 ic: { width: 50, height: 50, borderRadius: 16, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
