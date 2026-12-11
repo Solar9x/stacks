@@ -3,6 +3,7 @@
 import type { Saved } from './progress';
 
 export type Profile = {
+  name: string; // Spitzname, den die Person beim Start eingibt
   onboarded: boolean; level: 1 | 2 | 3; xp: number; coins: number; streak: number; lastDay: number; freezes: number;
   avatar: string; badge: string; theme: string; owned: string[]; weekXp: number; weekId: number; storyDay: number; lessonDone: boolean; quizzes: number; lessons: string[]; lvlPaid: number; unlockAll: boolean; ach: string[]; terms: string[]; perfect: number; prog: Record<string, Saved>; bossBest: number; chests: string[];
   // Daily goal: XP earned today (dayId = local day number) and the chosen target.
@@ -11,7 +12,7 @@ export type Profile = {
 
 export const DAILY_GOALS = [10, 20, 30, 50];
 
-export const emptyProfile: Profile = { onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: 'robot', badge: '', theme: 'wald', owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0 };
+export const emptyProfile: Profile = { name: '', onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: 'robot', badge: '', theme: 'wald', owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0 };
 
 // Local day number for a UTC timestamp and the client's timezone offset (minutes, as Date#getTimezoneOffset).
 export const dayNumber = (ms: number, tzOffsetMin = 0) => Math.floor((ms - tzOffsetMin * 60000) / 864e5);
@@ -21,7 +22,7 @@ export const weekNumber = (day: number) => Math.floor((day + 3) / 7);
 // Reset of the learning path: lessons, saved state, XP, level and chests go back to the start.
 // Coins, shop, streak, achievements and glossary stay.
 export const freshProfile = (o: Profile): Profile => ({
-  ...emptyProfile, onboarded: true, level: 1,
+  ...emptyProfile, name: o.name, onboarded: true, level: 1,
   coins: o.coins, streak: o.streak, lastDay: o.lastDay, freezes: o.freezes, avatar: o.avatar, badge: o.badge, theme: o.theme,
   owned: o.owned, storyDay: o.storyDay, weekId: o.weekId, ach: o.ach, terms: o.terms, bossBest: o.bossBest, dailyGoal: o.dailyGoal,
 });

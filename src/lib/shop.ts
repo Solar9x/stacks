@@ -1,9 +1,10 @@
 // Shop items (bought with learning coins, never with real money). Shared by the app and the server.
 // k = which profile slot the item fills, e = artwork id, c = price in coins.
-export type ShopItem = { id: string; k: 'freeze' | 'avatar' | 'theme' | 'badge'; e: string; n: string; d: string; c: number };
+export type ShopItem = { id: string; k: 'freeze' | 'heart' | 'avatar' | 'theme' | 'badge'; e: string; n: string; d: string; c: number };
 
 export const ITEMS: ShopItem[] = [
   { id: 'freeze', k: 'freeze', e: 'freeze', n: 'Streak-Freeze', d: 'Rettet deine Serie 1 Tag', c: 50 },
+  { id: 'herzen', k: 'heart', e: 'heart', n: 'Leben auffüllen', d: 'Alle Leben sofort wieder voll', c: 25 },
   { id: 'robot', k: 'avatar', e: 'robot', n: 'Robo', d: 'Avatar', c: 0 }, { id: 'bear', k: 'avatar', e: 'bear', n: 'Bär', d: 'Avatar', c: 40 },
   { id: 'cat', k: 'avatar', e: 'cat', n: 'Katze', d: 'Avatar', c: 40 }, { id: 'frog', k: 'avatar', e: 'frog', n: 'Frosch', d: 'Avatar', c: 50 },
   { id: 'fox', k: 'avatar', e: 'fox', n: 'Fuchs', d: 'Avatar', c: 30 }, { id: 'panda', k: 'avatar', e: 'panda', n: 'Panda', d: 'Avatar', c: 30 },
@@ -11,9 +12,15 @@ export const ITEMS: ShopItem[] = [
   { id: 'nacht', k: 'theme', e: 'nacht', n: 'Nacht', d: 'Theme', c: 60 }, { id: 'sunset', k: 'theme', e: 'sunset', n: 'Sunset', d: 'Theme', c: 60 },
   { id: 'neon', k: 'theme', e: 'neon', n: 'Neon Mint', d: 'Theme', c: 70 }, { id: 'cyber', k: 'theme', e: 'cyber', n: 'Cyberpunk', d: 'Theme', c: 90 },
   { id: 'ocean', k: 'theme', e: 'ocean', n: 'Ocean Blue', d: 'Theme', c: 70 },
+  { id: 'berry', k: 'theme', e: 'berry', n: 'Beere', d: 'Theme', c: 60 }, { id: 'candy', k: 'theme', e: 'candy', n: 'Candy', d: 'Theme', c: 60 },
+  { id: 'mint', k: 'theme', e: 'mint', n: 'Minze', d: 'Theme', c: 70 }, { id: 'sky', k: 'theme', e: 'sky', n: 'Himmel', d: 'Theme', c: 70 },
+  { id: 'lava', k: 'theme', e: 'lava', n: 'Lava', d: 'Theme', c: 80 }, { id: 'gold', k: 'theme', e: 'gold', n: 'Gold', d: 'Theme', c: 100 },
   { id: 'star', k: 'badge', e: 'star', n: 'Star', d: 'Profil-Badge', c: 40 }, { id: 'bolt', k: 'badge', e: 'bolt', n: 'Blitz', d: 'Profil-Badge', c: 50 },
   { id: 'flame', k: 'badge', e: 'flame', n: 'Flamme', d: 'Profil-Badge', c: 60 }, { id: 'trophy', k: 'badge', e: 'trophy', n: 'Pokal', d: 'Profil-Badge', c: 80 },
   { id: 'crown', k: 'badge', e: 'crown', n: 'Krone', d: 'Profil-Badge', c: 100 }, { id: 'diamond', k: 'badge', e: 'diamond', n: 'Diamant', d: 'Profil-Badge', c: 120 },
+  { id: 'shield', k: 'badge', e: 'shield', n: 'Schild', d: 'Profil-Badge', c: 60 }, { id: 'leaf', k: 'badge', e: 'leaf', n: 'Blatt', d: 'Profil-Badge', c: 60 },
+  { id: 'sparkle', k: 'badge', e: 'sparkle', n: 'Funke', d: 'Profil-Badge', c: 70 }, { id: 'bulb', k: 'badge', e: 'bulb', n: 'Idee', d: 'Profil-Badge', c: 70 },
+  { id: 'medal', k: 'badge', e: 'medal', n: 'Medaille', d: 'Profil-Badge', c: 90 }, { id: 'planet', k: 'badge', e: 'planet', n: 'Planet', d: 'Profil-Badge', c: 110 },
 ];
 
 // Value stored in the profile slot when the item is equipped (themes store their id, the rest their artwork).

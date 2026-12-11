@@ -19,8 +19,13 @@ import { ACH } from '../lib/achievements';
 import { GLOSSARY } from '../lib/glossary';
 import BossFight from './Boss';
 import { resumeText, savedValid } from '../lib/progress';
+import { useHearts } from '../lib/hearts';
+import { NoHearts } from './NoHearts';
+import { RealMarkets } from './RealMarkets';
+import { UNLOCK_LESSON } from '../lib/realMarket';
+import { LOCAL_MODE } from '../lib/localMode';
 import { ChapterBanner, ChapterTabs, NextBanner, PathMap } from './PathMap';
-import { GEO, buildChapters, buildNodes, chapterStats, currentChapter, unlocked } from '../lib/chapters';
+import { GEO, buildChapters, buildNodes, chapterStats, currentChapter, unlocked, pathOrder } from '../lib/chapters';
 import type { PNode } from '../lib/chapters';
 import Depot from './Depot';
 import { LevelSheet, LevelUp } from './Levels';
@@ -32,7 +37,7 @@ import type { LearnResult, ServerConfig } from '../lib/api';
 import { Markets } from './Markets';
 import { InstrumentScreen } from './Instrument';
 import { PortfolioScreen } from './Portfolio';
-import { Drawer, MobileBar, NAV_LABEL, Sidebar, type NavId } from './Nav';
+import { BottomTabs, Drawer, MobileBar, NAV_LABEL, Sidebar, type NavId } from './Nav';
 import { NAV_PATH, navFromPath } from '../lib/routes';
 
 const buzz = (k: 'l' | 'ok' | 'bad' = 'l') => (k === 'l' ? feedback.tap() : k === 'ok' ? feedback.ok() : feedback.bad());
@@ -208,7 +213,9 @@ const [step, setStep] = useState(0);
 const [pick, setPick] = useState<number | null>(null);
 const [busy, setBusy] = useState(false);
 const [gainCoins, setGainCoins] = useState(0);
-const [hearts, setHearts] = useState(3);
+const [noHearts, setNoHearts] = useState(false); // Fenster „Keine Leben mehr“
+const HP = useHearts(noHearts); // Leben laden mit der Zeit nach (lib/hearts.ts)
+const hearts = HP.hearts;
 const [li, setLi] = useState(0); // welche Lektion läuft gerade
 const [qi, setQi] = useState(0); // welche Quizfrage
 const [gain, setGain] = useState(0); // XP, die es gerade gab
@@ -216,7 +223,7 @@ const [burst, setBurst] = useState(0);
 const [lvOpen, setLvOpen] = useState(false); // Level-Fenster offen?
 const [up, setUp] = useState<any>(null); // Level-Up-Glückwunsch
 const dep = useDepot(act.apply); // Übungs-Szenario (bleibt beim Tab-Wechsel erhalten)
-const pf = usePortfolio(true); // echtes Übungsdepot
+const pf = usePortfolio(!LOCAL_MODE); // echtes Übungsdepot
 const shake = useRef(new Animated.Value(0)).current;
 const [ok, setOk] = useState(false); // aktuelle Quizfrage richtig gelöst?
 const [bad, setBad] = useState(false); // letzter Versuch war falsch?
@@ -302,7 +309,8 @@ const doneIds: string[] = P.lessons || [];
 const isDone = (id: string) => doneIds.includes(id) || (id === 'aktie' && !!P.lessonDone);
 // Freischalten streng der Reihe nach (auch von Kapitel zu Kapitel): siehe unlocked() in lib/chapters.ts
 const isOpen = (k: number) => unlocked(k, LESSONS, isDone, !!P.unlockAll);
-const nextK = LESSONS.findIndex((x, k) => isOpen(k) && !isDone(x.id));
+const realOpen = isDone(UNLOCK_LESSON) || !!P.unlockAll; // echte Kurse ohne Konto erst nach der Chart-Lektion
+const nextK = (() => { for (const id of pathOrder(LESSONS.map((x) => x.id))) { const k = LESSONS.findIndex((x) => x.id === id); if (k >= 0 && isOpen(k) && !isDone(id)) return k; } return -1; })(); // erste offene Lektion im Lernpfad
 // Gibt es für diese Lektion einen gemerkten Stand?
 const hasSaved = (k: number) => savedValid((P.prog || {})[LESSONS[k].id], LESSONS[k].cards.length, LESSONS[k].quiz.length);
 // Alle Quizfragen der freigeschalteten Lektionen (für den Boss-Fight)
@@ -339,7 +347,7 @@ if (scrollY.current > chipsY.current) scrollRef.current?.scrollTo({ y: chipsY.cu
 // Lernpfad zurücksetzen (Entwickler-Knopf): Speicher wird geleert, die Anzeige springt sofort auf den Start
 const resetPath = async () => {
 if (!(await act.resetPath())) return false;
-setLi(0); setStep(0); setQi(0); setPick(null); setOk(false); setBad(false); setHearts(3);
+setLi(0); setStep(0); setQi(0); setPick(null); setOk(false); setBad(false); HP.fill();
 setScr('home'); setChap(null); setUp(null); setAchPop(null); mistakes.current = 0;
 scrollRef.current?.scrollTo({ y: 0, animated: false });
 return true;
@@ -379,7 +387,8 @@ const steps = cur.cards.length + cur.quiz.length;
 const wrong = () => {
 buzz('bad'); setBad(true); mistakes.current++;
 if (scr === 'quiz') upd({ prog: { ...(P.prog || {}), [cur.id]: { s: 'quiz', step: 0, qi, m: mistakes.current } } }); // Fehlerzahl mitspeichern
-setHearts((h) => Math.max(0, h - 1));
+HP.lose();
+if (HP.hearts - 1 <= 0 && !HP.inf) setTimeout(() => { setScr('home'); setNoHearts(true); }, 900); // keine Leben mehr: zurück zur Startseite, die Lektion bleibt gemerkt
 Animated.sequence([9, -9, 6, -6, 0].map((x) => Animated.timing(shake, { toValue: x, duration: 55, useNativeDriver: true }))).start();
 };
 // Richtige Antwort: Konfetti, die Frage gilt als gelöst
@@ -387,6 +396,7 @@ const right = () => { buzz('ok'); setBurst((b) => b + 1); setBad(false); setOk(t
 const answer = (i: number) => { setPick(i); if (i === (qq as MC).a) right(); else wrong(); };
 // Lektion starten. Wer früher mittendrin aufgehört hat, macht genau dort weiter (Karte oder Quizfrage)
 const start = (k: number) => {
+if (HP.hearts <= 0) { buzz('bad'); setNoHearts(true); return; } // ohne Leben keine neue Lektion
 const L = LESSONS[k], sv = (P.prog || {})[L.id], back = savedValid(sv, L.cards.length, L.quiz.length);
 setLi(k); setPick(null); setOk(false); setBad(false);
 setStep(back && sv.s === 'lesson' ? sv.step : 0); setQi(back && sv.s === 'quiz' ? sv.qi : 0);
@@ -412,11 +422,11 @@ let body;
 if (tab !== 'learn' && inst) {
 body = <InstrumentScreen key={inst} k={inst} cfg={cfg} portfolio={pf.p} onBack={() => setInst(null)} onTraded={onTraded} onLearn={learnLesson} onEvents={act.apply} onReload={() => { pf.reload(); }} />;
 } else if (tab === 'markets') {
-body = <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
-} else if (tab === 'depot' && scen) {
+body = LOCAL_MODE ? <RealMarkets unlocked={realOpen} onLesson={learnLesson} onPath={() => go('path')} /> : <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
+} else if (tab === 'depot' && (scen || LOCAL_MODE)) {
 body = (
 <>
-<View style={s.topRow}><BackBtn onPress={() => setScen(false)} /><Text style={s.sub}>Übungs-Szenarien · simulierte Kurse</Text></View>
+<View style={s.topRow}><BackBtn onPress={() => (LOCAL_MODE ? setTab('learn') : setScen(false))} /><Text style={s.sub}>Übungs-Szenarien · simulierte Kurse</Text></View>
 <View style={{ height: 14 }} />
 <Depot dep={dep} onLearn={() => setTab('learn')} />
 </>
@@ -438,7 +448,7 @@ body = [
 {wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>Divito</Text></View>}
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
-<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {store.user?.displayName || store.user?.username}</Text><Avatar id={P.avatar} size={36} />{P.badge ? <Badge id={P.badge} size={26} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
+<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><Avatar id={P.avatar} size={36} />{P.badge ? <Badge id={P.badge} size={26} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
 <Appear key="lv" i={2}>
 <Tap onPress={() => setLvOpen(true)} style={[s.hero, { backgroundColor: THEMES[P.theme] || THEMES.wald, marginTop: 0 }]}>
 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -470,24 +480,29 @@ body = [
 <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('glossary')} style={s.quick}>
-<View style={s.quickIc}><Ionicons name="book" size={18} color={C.lime} /></View>
+<View style={[s.quickIc, { backgroundColor: '#2F80ED' }]}><Ionicons name="book" size={18} color="#fff" /></View>
 <View style={{ flex: 1 }}><Text style={s.quickT}>Glossar</Text><Text style={s.quickS}>{GLOSSARY.length} Begriffe</Text></View>
 </Tap>
 </View>
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('ach')} style={s.quick}>
-<View style={s.quickIc}><Ionicons name="ribbon" size={18} color={C.lime} /></View>
+<View style={[s.quickIc, { backgroundColor: '#F59E0B' }]}><Ionicons name="ribbon" size={18} color="#fff" /></View>
 <View style={{ flex: 1 }}><Text style={s.quickT}>Erfolge</Text><Text style={s.quickS}>{(P.ach || []).length} von {ACH.length}</Text></View>
 </Tap>
 </View>
 </View>
+<Tap onPress={() => setTab('depot')} style={[s.quick, s.depotQ]}>
+<View style={[s.quickIc, { backgroundColor: '#8B5CF6' }]}><Ionicons name="pie-chart" size={18} color="#fff" /></View>
+<View style={{ flex: 1 }}><Text style={s.quickT}>Depot</Text><Text style={s.quickS}>Mit Spielgeld handeln und üben</Text></View>
+<Ionicons name="chevron-forward" size={20} color="#8B5CF6" />
+</Tap>
 </Appear>,
 <View key="anchor" onLayout={(e) => { chipsY.current = e.nativeEvent.layout.y; if (dest === 'path') scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 8), animated: true }); }} />,
 // Index 7 in dieser Liste = die Kapitel-Tabs. Sie bleiben beim Scrollen oben kleben (siehe stickyHeaderIndices am ScrollView).
 <ChapterTabs key="tabs" chapters={chapters} stats={chStats} activeId={actCh.id} onSelect={pickChapter} />,
 <Appear key={'path-' + actCh.id} i={4}>
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
-<PathMap nodes={pathNodes} onPress={onNode} />
+<PathMap nodes={pathNodes} onPress={onNode} color={actCh.color} edge={actCh.edge} />
 </Appear>,
 <Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
@@ -553,7 +568,7 @@ body = (
 {gainCoins > 0 && <Text style={[s.sub, { textAlign: 'center' }]}>+{gainCoins} Münzen</Text>}
 {gain > 0 && isDone(cur.id) && gain < cur.xp && <Text style={[s.sub, { textAlign: 'center' }]}>Wiederholen bringt einmal am Tag Übungs-XP.</Text>}
 <View style={[s.card, { marginTop: 18, justifyContent: 'center' }]}><Text style={[s.p, { textAlign: 'center', marginTop: 0 }]}>{cur.reward}</Text></View>
-<Btn t="An echten Märkten ausprobieren" go={() => { setScr('home'); setTab('markets'); }} />
+{(!LOCAL_MODE || realOpen) && <Btn t="An echten Märkten ausprobieren" go={() => { setScr('home'); setTab('markets'); }} />}
 <Btn t="Zurück zur Übersicht" alt go={() => setScr('home')} />
 </Appear>
 );
@@ -565,7 +580,7 @@ const progress = nextAt ? ((xp - prevAt) / (nextAt - prevAt)) * 100 : 100;
 const navProps = {
 active: (hubReq?.screen === 'story' ? 'story' : hubReq?.screen === 'profile' ? 'profile' : hubReq?.screen === 'set' ? 'settings' : tab === 'markets' ? (dest === 'watch' ? 'watch' : 'markets') : tab === 'depot' ? (dest === 'history' ? 'history' : 'depot') : scr === 'ach' ? 'ach' : scr === 'lesson' || scr === 'quiz' || scr === 'reward' || dest === 'path' ? 'path' : 'home') as NavId,
 onSelect: go,
-name: store.user?.displayName || store.user?.username || 'Konto',
+name: P.name || store.user?.displayName || store.user?.username || 'Konto',
 avatar: P.avatar || 'fox',
 levelName: LEVELS[lvl - 1].n,
 level: lvl,
@@ -580,11 +595,13 @@ return (
 <ScreenFade k={fadeKey}>
 <ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
 </ScreenFade>
+{!wide && scr === 'home' && <BottomTabs active={tab === 'depot' ? 'depot' : 'learn'} onSelect={go} />}
 {!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}
 <LevelSheet show={lvOpen} onClose={() => setLvOpen(false)} xp={xp} lvl={lvl} />
 <LevelUp info={boss ? null : up} onClose={() => setUp(null)} />
 <TermSheetHost onSeen={seenTerm} />
 <AchPopup list={up || boss ? null : achPop} onClose={() => setAchPop(null)} />
+<NoHearts show={noHearts} ms={HP.ms} onClose={() => setNoHearts(false)} onDepot={() => { setNoHearts(false); setTab('depot'); }} />
 <BossFight show={boss} onClose={() => setBoss(false)} getQs={bossQs} P={P} onResult={act.boss} />
 <Confetti k={burst} />
 {toastMsg ? <View pointerEvents="none" style={s.pathToast}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
@@ -596,6 +613,7 @@ return (
 const mkS = () => StyleSheet.create({
 page: { flex: 1, backgroundColor: C.bg },
 quick: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, ...lift },
+depotQ: { marginTop: 10, borderWidth: 2, borderColor: '#8B5CF6' },
 quickIc: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
 goal: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10, marginBottom: 4, ...lift },
 goalIc: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },

@@ -234,7 +234,7 @@ const mkO = () => StyleSheet.create({
   simT: { color: C.green, fontWeight: '800', fontSize: 12.5 },
   lab: { color: C.mute, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginTop: 16, marginBottom: 6 },
   inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },
-  input: { flex: 1, fontSize: 24, fontWeight: '900', color: C.ink, paddingVertical: 12, fontFamily: 'Outfit_600SemiBold' },
+  input: { flex: 1, fontSize: 24, fontWeight: '900', color: C.ink, paddingVertical: 12, fontFamily: 'Nunito_600SemiBold' },
   inputU: { fontSize: 18, fontWeight: '900', color: C.mute },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 99, backgroundColor: C.tile },

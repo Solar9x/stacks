@@ -15,6 +15,7 @@ import type { MarketService, QuoteResult } from './market/service';
 import { CANDLE_INTERVALS, HISTORY_RANGES, MarketDataError, type CandleInterval, type HistoryRange } from './market/types';
 import { catalogByKey, catalogCard, searchCatalog, seedCatalog } from './market/catalog';
 import { curated, UNIVERSE } from './market/universe';
+import { isStarter, STARTER_KEYS, STARTER_RANGES } from './market/starter';
 import { ASSET_ID } from './knowledge/policy';
 import { readKnowledge } from './knowledge/service';
 import { cancelOrder, openAccount, OrderError, placeOrder, processPendingOrders, setExitLevels, type TradingDeps } from './trading/engine';
@@ -107,6 +108,30 @@ export function createApp(deps: AppDeps) {
       trading: { currency: 'EUR', startingCash: cfg.trading.startingCash, fee: cfg.trading.feePerTrade, minOrderValue: cfg.trading.minOrderValue, maxQuoteAgeSec: cfg.trading.maxQuoteAgeSec, orderExpiryDays: cfg.trading.orderExpiryDays, marketOrderReserveBuffer: cfg.trading.marketOrderReserveBuffer },
     }),
   );
+
+  // Kurse ohne Konto: nur die feste Startliste, nur lesen. Die CDN von Vercel hält die Antworten kurz vor,
+  // damit viele Nutzer nicht viele Abrufe beim Datenanbieter auslösen.
+  app.get('/api/public/quotes', async (c) => {
+    const quotes = await market.getQuotes([...STARTER_KEYS], { priority: 'low' });
+    const fx = await market.fxToEur('USD', { priority: 'low' });
+    c.header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=900');
+    c.header('Access-Control-Allow-Origin', '*'); // nur öffentliche Kurse, keine Anmeldung: jede Web-Adresse darf lesen
+    return c.json({
+      quotes: Object.fromEntries(STARTER_KEYS.map((k) => [k, quoteJson(quotes[k])])),
+      usdToEur: fx.ok ? fx.rate.toDecimalPlaces(8).toFixed() : null,
+      at: now(),
+    });
+  });
+  app.get('/api/public/history/:key', async (c) => {
+    const key = decodeURIComponent(c.req.param('key') ?? '');
+    c.header('Access-Control-Allow-Origin', '*');
+    if (!isStarter(key)) return err(c, 404, 'not_found', 'Diesen Wert gibt es ohne Konto nicht.');
+    const range = (c.req.query('range') ?? '1M') as (typeof STARTER_RANGES)[number];
+    if (!STARTER_RANGES.includes(range)) return err(c, 422, 'invalid_range', 'Ungültiger Zeitraum.');
+    const h = await market.history(key, range); // Fehler des Anbieters beantwortet app.onError
+    c.header('Cache-Control', 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400');
+    return c.json({ ...h.value, fetchedAt: h.fetchedAt, fallback: h.stale });
+  });
 
   const creds = z.object({
     username: z.string().regex(USERNAME, 'Der Benutzername braucht 3 bis 20 Zeichen (Buchstaben, Zahlen, Punkt, Strich, Unterstrich).'),
@@ -539,6 +564,11 @@ export function createApp(deps: AppDeps) {
   });
   app.post('/api/learning/story', (c) => c.json(withStats(c, L.storyDone(lctx(c)))));
   app.post('/api/learning/reset', (c) => c.json(withStats(c, L.resetPath(lctx(c)))));
+  app.post('/api/dev/reset-all', (c) => c.json(withStats(c, L.resetAll(lctx(c)))));
+  app.post('/api/dev/grant', async (c) => {
+    const b = await body(c, z.object({ xp: z.number().int().min(0).max(5000), coins: z.number().int().min(0).max(5000) }));
+    return c.json(withStats(c, L.devGrant(lctx(c), b.xp, b.coins)));
+  });
   app.post('/api/shop/:item', (c) => c.json(withStats(c, L.shop(lctx(c), c.req.param('item')))));
   app.get('/api/sim', (c) => c.json({ data: L.loadSim(db, c.get('userId')) }));
   app.put('/api/sim', async (c) => {

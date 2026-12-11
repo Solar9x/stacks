@@ -4,10 +4,11 @@
 // expo-notifications wird erst geladen, wenn die Erinnerung gebraucht wird (kein Aufwand für alle anderen).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import { getMoved } from './oldKeys';
 
 export type Reminder = { on: boolean; h: number; m: number };
 
-const KEY = 'stacks:reminder:v1';
+const KEY = 'divito:reminder:v1';
 const CHANNEL = 'streak';
 const DAYS = 7; // so viele Tage im Voraus werden geplant
 
@@ -29,7 +30,7 @@ export const DEFAULT: Reminder = { on: false, h: 18, m: 0 };
 
 export async function getReminder(): Promise<Reminder> {
   try {
-    const j = await AsyncStorage.getItem(KEY);
+    const j = await getMoved(KEY, 'stacks:reminder:v1');
     return { ...DEFAULT, ...(j ? JSON.parse(j) : {}) };
   } catch {
     return { ...DEFAULT };

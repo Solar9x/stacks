@@ -25,23 +25,23 @@ export function createRuntime(options?: { background?: boolean }) {
   const universe = cfg.market.massiveKey
     ? new UniverseRunner({
         db, apiKey: cfg.market.massiveKey, requestsPerMinute: cfg.universe.requestsPerMinute, syncIntervalHours: cfg.universe.syncIntervalHours,
-        logoBackground: cfg.universe.logoBackground, log: (m) => console.log('[stacks] ' + m),
+        logoBackground: cfg.universe.logoBackground, log: (m) => console.log('[divito] ' + m),
       })
     : null;
   const accounts = supabaseAccounts(cfg.supabase.url, cfg.supabase.serviceRoleKey);
-  if ((cfg.supabase.url || cfg.supabase.serviceRoleKey) && !accounts) console.warn('[stacks] Supabase-Konten sind unvollständig oder die Adresse ist nicht https://….supabase.co. Konten bleiben in der lokalen Datenbank.');
-  else if (accounts) console.log('[stacks] accounts: Supabase');
+  if ((cfg.supabase.url || cfg.supabase.serviceRoleKey) && !accounts) console.warn('[divito] Supabase-Konten sind unvollständig oder die Adresse ist nicht https://….supabase.co. Konten bleiben in der lokalen Datenbank.');
+  else if (accounts) console.log('[divito] accounts: Supabase');
   const app = createApp({ db, market, cfg, universe, accounts });
-  if (!market.configured) console.warn('[stacks] MASSIVE_API_KEY or TWELVE_DATA_API_KEY is not set: market data and trading are disabled until one is configured.');
-  else if (cfg.market.massiveKey) console.log('[stacks] market data: Massive' + (finnhub ? ', US stock prices: Finnhub' : ''));
-  if (!finnhub) console.warn('[stacks] FINNHUB_API_KEY is not set: US stock prices, company profiles, market cap and news are unavailable.');
+  if (!market.configured) console.warn('[divito] MASSIVE_API_KEY or TWELVE_DATA_API_KEY is not set: market data and trading are disabled until one is configured.');
+  else if (cfg.market.massiveKey) console.log('[divito] market data: Massive' + (finnhub ? ', US stock prices: Finnhub' : ''));
+  if (!finnhub) console.warn('[divito] FINNHUB_API_KEY is not set: US stock prices, company profiles, market cap and news are unavailable.');
 
   let timer: ReturnType<typeof setInterval> | undefined;
   if (background) {
     if (universe && cfg.universe.scheduled) universe.start();
-    else if (!universe) console.warn('[stacks] MASSIVE_API_KEY is not set: the asset universe is not synchronized.');
+    else if (!universe) console.warn('[divito] MASSIVE_API_KEY is not set: the asset universe is not synchronized.');
     timer = setInterval(() => {
-      processPendingOrders({ db, market, cfg: cfg.trading, now: Date.now }).catch((e) => console.error('[stacks] order matcher', e));
+      processPendingOrders({ db, market, cfg: cfg.trading, now: Date.now }).catch((e) => console.error('[divito] order matcher', e));
     }, cfg.trading.matcherIntervalSec * 1000);
   }
 

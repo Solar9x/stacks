@@ -7,20 +7,24 @@ import Animated, { Easing, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue,
 import { C, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
 import { today } from '../lib/store';
 import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
+import { Hearts, MAX_HEARTS, view as heartsView } from '../lib/hearts';
+import { LOCAL_MODE } from '../lib/localMode';
+import { LEVELS, levelOf } from '../lib/levels';
+import { resetEverything } from '../lib/resetAll';
 import { DAILY_GOALS } from '../lib/profile';
 import { api, ApiError, type User } from '../lib/api';
 import { setToken } from '../lib/session';
 import { confirm, inform } from '../lib/confirm';
 import { SpringPressable } from './Spring';
 
-export const THEMES: Record<string, string> = { wald: '#0F5B43', nacht: '#1B2A4A', sunset: '#B5461B', neon: '#0A7D65', cyber: '#3A1C71', ocean: '#0B4F8A' };
-const THEME_ICON: Record<string, string> = { nacht: 'moon', sunset: 'sunny', neon: 'sparkles', cyber: 'hardware-chip', ocean: 'water' };
-const ICON_BADGES: Record<string, [string, string]> = { bolt: ['flash', '#F2B01E'], flame: ['flame', '#F26B3A'], trophy: ['trophy', '#D4A017'], diamond: ['diamond', '#3B9AE1'] };
+export const THEMES: Record<string, string> = { wald: '#0F5B43', nacht: '#1B2A4A', sunset: '#B5461B', neon: '#0A7D65', cyber: '#3A1C71', ocean: '#0B4F8A', berry: '#7C3AED', candy: '#D6336C', mint: '#0CA678', sky: '#1C7ED6', lava: '#E8590C', gold: '#B7791F' };
+const THEME_ICON: Record<string, string> = { nacht: 'moon', sunset: 'sunny', neon: 'sparkles', cyber: 'hardware-chip', ocean: 'water', berry: 'ice-cream', candy: 'heart', mint: 'leaf', sky: 'cloud', lava: 'flame', gold: 'trophy' };
+const ICON_BADGES: Record<string, [string, string]> = { bolt: ['flash', '#F2B01E'], flame: ['flame', '#F26B3A'], trophy: ['trophy', '#D4A017'], diamond: ['diamond', '#3B9AE1'], shield: ['shield-checkmark', '#1F9D6B'], leaf: ['leaf', '#16A34A'], sparkle: ['sparkles', '#EC4899'], bulb: ['bulb', '#EAB308'], medal: ['medal', '#F59E0B'], planet: ['planet', '#6366F1'] };
 
 // Runde Schrift (Nunito) für die ganze App
 export function Text({ style, ...p }: any) {
 const w = String(StyleSheet.flatten(style)?.fontWeight ?? '600');
-const f = w === '900' ? 'Outfit_700Bold' : w === '800' || w === '700' ? 'Outfit_600SemiBold' : Number(w) >= 600 ? 'Outfit_500Medium' : 'Outfit_400Regular';
+const f = w === '900' ? 'Nunito_900Black' : Number(w) >= 700 ? 'Nunito_800ExtraBold' : 'Nunito_600SemiBold'; // fette Headlines wie am Anfang
 return <RNText {...p} style={[{ fontFamily: f }, style, { fontWeight: 'normal' }]} />;
 }
 
@@ -157,38 +161,41 @@ return (
 
 // ---------- Shop ----------
 // Kaufen bucht der Server (Münzen werden dort geprüft und abgezogen). Schon gekaufte Items nur auswählen.
+const cons = (k: string) => k === 'freeze' || k === 'heart'; // Verbrauchsgüter: werden gekauft, nicht ausgerüstet
 function Shop({ P, upd, act }: any) {
 const [cat, setCat] = useState('all'); // Filter: all, avatar, theme, badge
 const [busy, setBusy] = useState<string | null>(null);
 const val = slotValue;
 const tap = async (it: ShopItem) => {
 const has = P.owned.includes(it.id) || FREE.has(it.id);
-if (it.k !== 'freeze' && has) { upd({ [it.k]: val(it) }); return; }
+if (!cons(it.k) && has) { upd({ [it.k]: val(it) }); return; }
+if (it.k === 'heart' && heartsView().hearts >= MAX_HEARTS) { sound('bad'); return; } // Leben sind schon voll
 if (P.coins < it.c) { sound('bad'); return; }
 setBusy(it.id);
 const r = await act.shop(it.id);
 setBusy(null);
+if (r && it.k === 'heart') Hearts.fill();
 sound(r ? 'coin' : 'bad');
 };
 return (
 <View>
 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Text style={x.p}>{P.coins} Münzen · {P.freezes} Freeze · Du:</Text><Avatar id={P.avatar} size={28} />{P.badge ? <Badge id={P.badge} size={24} /> : null}</View>
 <View style={x.tabs}>
-{[['all', 'Alle'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Badges']].map(([k, t]) => (
+{[['all', 'Alle'], ['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Badges']].map(([k, t]) => (
 <SpringPressable key={k} onPress={() => setCat(k)} style={[x.tab, cat === k && x.tabOn]}><Text style={[x.tabT, cat === k && { color: C.onAccent }]}>{t}</Text></SpringPressable>
 ))}
 </View>
 {[['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => (
 <View key={k}>
 {cat === 'all' && <Text style={x.shHead}>{t.toUpperCase()}</Text>}
-{ITEMS.filter((it) => it.k === k).map((it) => {
-const has = P.owned.includes(it.id) || FREE.has(it.id), on = norm(P[it.k]) === val(it);
+{ITEMS.filter((it) => (k === 'freeze' ? cons(it.k) : it.k === k)).map((it) => {
+const has = P.owned.includes(it.id) || FREE.has(it.id), on = !cons(it.k) && norm(P[it.k]) === val(it);
 return (
 <View key={it.id} style={x.row}>
-{it.k === 'freeze' ? <Ionicons name="snow" size={30} color="#3B9AE1" /> : it.k === 'theme' ? <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: THEMES[it.id], alignItems: 'center', justifyContent: 'center' }}><Ionicons name={THEME_ICON[it.id] as any} size={24} color="#fff" /></View> : (it.k === 'badge' ? <Badge id={it.e} size={40} /> : <Avatar id={it.e} size={44} />)}
+{it.k === 'freeze' ? <Ionicons name="snow" size={30} color="#3B9AE1" /> : it.k === 'heart' ? <Ionicons name="heart" size={30} color="#EF5A45" /> : it.k === 'theme' ? <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: THEMES[it.id], alignItems: 'center', justifyContent: 'center' }}><Ionicons name={THEME_ICON[it.id] as any} size={24} color="#fff" /></View> : (it.k === 'badge' ? <Badge id={it.e} size={40} /> : <Avatar id={it.e} size={44} />)}
 <View style={{ flex: 1 }}><Text style={x.rn}>{it.n}</Text><Text style={x.rd}>{it.d}</Text></View>
-<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, it.k !== 'freeze' && has && { backgroundColor: on ? C.mint : C.tile2 }, busy === it.id && { opacity: 0.5 }]}>
-<Text style={[x.buyT, it.k !== 'freeze' && has && !on && { color: C.ink }]}>{it.k !== 'freeze' && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
+<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, !cons(it.k) && has && { backgroundColor: on ? C.mint : C.tile2 }, busy === it.id && { opacity: 0.5 }]}>
+<Text style={[x.buyT, !cons(it.k) && has && !on && { color: C.ink }]}>{!cons(it.k) && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
 </SpringPressable>
 </View>
 );
@@ -455,7 +462,17 @@ inform('Export fehlgeschlagen', e?.message ?? String(e));
 }
 }
 
-function Account({ user, onLogout, heading = true }: { user: User | null; onLogout: () => void; heading?: boolean }) {
+// Ohne Konto gibt es nichts anzumelden: nur ein Hinweis
+function Account(p: { user: User | null; onLogout: () => void; heading?: boolean }) {
+  if (!LOCAL_MODE) return <AccountServer {...p} />;
+  return (
+    <View style={x.row}>
+      <Ionicons name="phone-portrait" size={24} color={C.green} />
+      <View style={{ flex: 1 }}><Text style={x.rn}>Ohne Konto</Text><Text style={x.rd}>Dein Lernstand liegt nur auf diesem Handy.</Text></View>
+    </View>
+  );
+}
+function AccountServer({ user, onLogout, heading = true }: { user: User | null; onLogout: () => void; heading?: boolean }) {
 const [del, setDel] = useState(false);
 const [pw, setPw] = useState('');
 const [err, setErr] = useState<string | null>(null);
@@ -505,22 +522,147 @@ return (
 );
 }
 
-function Settings({ P, upd, extra, onReset, cfg, user, onLogout }: any) {
+// "Mehr": persönliche Lern-Einstellungen (Name, Tagesziel, Erinnerung). Die App-Einstellungen stehen unter "Einstellungen".
+function More({ P, upd, extra, onSettings }: any) {
+  const [nm, setNm] = useState(P.name || '');
+  const saveName = () => {
+    const v = nm.replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (v && v !== P.name) upd({ name: v });
+    setNm(v || P.name || '');
+  };
+  return (
+    <View>
+      <View style={x.mCard}>
+        <Text style={x.mHead}>Dein Name</Text>
+        <Text style={x.mSub}>So begrüßen wir dich in der App.</Text>
+        <TextInput value={nm} onChangeText={setNm} onBlur={saveName} onSubmitEditing={saveName} maxLength={20} returnKeyType="done" placeholder="Dein Spitzname" placeholderTextColor={C.mute} style={x.mInput} accessibilityLabel="Dein Name" />
+      </View>
+      <View style={x.mCard}>
+        <Text style={x.mHead}>Tagesziel</Text>
+        <Text style={x.mSub}>Wie viele XP willst du pro Tag sammeln? Eine Lektion bringt 20 bis 40 XP.</Text>
+        <View style={x.goalRow}>
+          {DAILY_GOALS.map((g) => {
+            const on = P.dailyGoal === g;
+            return (
+              <SpringPressable key={g} onPress={() => upd({ dailyGoal: g })} style={[x.goalChip, on && x.goalOn]} accessibilityLabel={g + ' XP pro Tag'}>
+                <Text style={[x.goalN, on && { color: C.onAccent }]}>{g}</Text>
+                <Text style={[x.goalL, on && { color: C.onAccent }]}>XP/Tag</Text>
+              </SpringPressable>
+            );
+          })}
+        </View>
+        <Text style={x.mNote}>Wer sein Tagesziel schafft, bekommt 5 Münzen extra.</Text>
+      </View>
+      {extra ? <View style={x.mCard}>{extra}</View> : null}
+      <SpringPressable onPress={onSettings} style={x.row}>
+        <Ionicons name="settings" size={24} color={C.green} />
+        <View style={{ flex: 1 }}><Text style={x.rn}>Einstellungen</Text><Text style={x.rd}>Töne, Vibration, Dark Mode, Entwickler</Text></View>
+        <Ionicons name="chevron-forward" size={18} color={C.mute} />
+      </SpringPressable>
+    </View>
+  );
+}
+
+// Entwickler-Modus: alle Test-Funktionen als Liste. Ohne Konto ist der Bereich gleich offen, mit Konto braucht man das Entwickler-Passwort.
+function DevTools({ P, upd, act, onReset }: any) {
+  const off = prefs.dark ? '#4B5550' : '#B4B8BD';
+  const [devOn, setDevOn] = useState(LOCAL_MODE);
+  const [infH, setInfH] = useState(Hearts.isInf());
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const unlock = async () => {
+    setBusy(true); setErr(null);
+    try { await api('POST', '/api/dev/unlock', { password: pw }); setDevOn(true); setPw(''); }
+    catch (e) { setErr(e instanceof ApiError ? e.message : 'Das Entwickler-Passwort stimmt nicht.'); }
+    finally { setBusy(false); }
+  };
+  const resetPath = async () => {
+    if (!(await confirm('Lernpfad zurücksetzen?', 'Alle Lektionen, XP, Level und der Kapitel-Stand werden gelöscht. Du startest wieder bei Lektion 1. Münzen, Shop, Erfolge und Streak bleiben.', 'Zurücksetzen', true))) return;
+    if (await onReset()) inform('Erledigt', 'Der Lernpfad ist zurückgesetzt.');
+  };
+  const resetAllNow = async () => {
+    if (!(await confirm('Wirklich alles auf Null?', 'Name, XP, Level, Münzen, Streak, Leben, Depot, Lernfortschritt und alle gespeicherten Einstellungen werden gelöscht. Danach startet die App wie beim allerersten Mal.', 'Alles löschen', true))) return;
+    const r = await resetEverything(() => act.devResetAll());
+    if (r === 'failed') inform('Nicht möglich', 'Das Zurücksetzen hat nicht geklappt. Prüfe die Verbindung und versuche es nochmal.');
+    else if (r === 'manual') inform('Erledigt', 'Alles ist gelöscht. Schließe die App jetzt ganz und öffne sie neu, dann startet sie wie beim ersten Mal.');
+  };
+  if (!devOn) {
+    return (
+      <View style={[x.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
+        <Text style={x.rd}>Gib das Entwickler-Passwort ein, um die Test-Funktionen zu sehen.</Text>
+        <TextInput value={pw} onChangeText={(t) => { setPw(t); setErr(null); }} secureTextEntry placeholder="Entwickler-Passwort" placeholderTextColor={C.mute} style={x.pw} accessibilityLabel="Entwickler-Passwort" />
+        {err ? <Text style={[x.rd, { color: C.coral, marginTop: 6 }]}>{err}</Text> : null}
+        <SpringPressable onPress={unlock} disabled={!pw || busy} style={[x.delBtn, (!pw || busy) && { opacity: 0.45 }]}><Text style={[x.btnT, { color: '#fff' }]}>{busy ? 'Prüfe …' : 'Entwickler-Modus öffnen'}</Text></SpringPressable>
+      </View>
+    );
+  }
+  const item = (icon: any, color: string, t: string, d: string, go?: () => void, right?: any) => {
+    const body = (
+      <>
+        <Ionicons name={icon} size={24} color={color} />
+        <View style={{ flex: 1 }}><Text style={x.rn}>{t}</Text><Text style={x.rd}>{d}</Text></View>
+        {right}
+      </>
+    );
+    return go ? <SpringPressable key={t} onPress={go} style={x.row}>{body}</SpringPressable> : <View key={t} style={x.row}>{body}</View>;
+  };
+  return (
+    <View>
+      <Text style={x.p}>7 Test-Funktionen. Nur zum Entwickeln, nichts davon gehört in die fertige App.</Text>
+      <Text style={[x.setHead, { marginTop: 4 }]}>FREISCHALTEN</Text>
+      {item('lock-open', C.green, 'Alle Lektionen freischalten', 'Alle Schlösser im Lernpfad sind offen.', undefined,
+        <Switch value={!!P.unlockAll} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => upd({ unlockAll: v })} />)}
+      <Text style={x.setHead}>LEBEN</Text>
+      {item('heart', '#EF5A45', 'Unendlich Leben', 'Fehler kosten keine Leben.', undefined,
+        <Switch value={infH} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => { Hearts.setInf(v); setInfH(v); }} />)}
+      {item('heart-circle', C.green, 'Leben auffüllen', 'Setzt die Leben sofort wieder auf 5.', () => Hearts.fill())}
+      <Text style={x.setHead}>BELOHNUNGEN</Text>
+      {item('cash', '#E8A100', '100 Münzen erhalten', 'Zum Testen des Shops.', () => act.devGrant(0, 100))}
+      {item('flash', '#2F80ED', '100 XP erhalten', 'Zum Testen von Level und Tagesziel.', () => act.devGrant(100, 0))}
+      <Text style={x.setHead}>ZURÜCKSETZEN</Text>
+      {item('refresh', C.coral, 'Lernpfad zurücksetzen', 'Lektionen, XP und Level auf Anfang. Münzen, Shop, Erfolge und Streak bleiben.', resetPath)}
+      {item('trash', C.coral, 'Alles auf Null setzen', 'Löscht wirklich alles: Name, XP, Level, Münzen, Streak, Leben, Depot, Fortschritt und Einstellungen. Danach startet die App wie beim ersten Mal.', resetAllNow)}
+    </View>
+  );
+}
+
+// Profil: Name, Level, XP und ein paar Zahlen auf einen Blick
+function ProfileCard({ P, user }: any) {
+  const xl = levelOf(P.xp);
+  const cur = LEVELS[Math.max(1, Math.min(LEVELS.length, xl)) - 1], nxt = LEVELS[xl];
+  const pct = nxt ? Math.max(0, Math.min(1, (P.xp - cur.at) / Math.max(1, nxt.at - cur.at))) : 1;
+  const name = P.name || user?.displayName || user?.username || 'Du';
+  const stats: [string, string, string][] = [['school', String((P.lessons || []).length), 'Lektionen'], ['flame', String(P.streak || 0), 'Tage Serie'], ['cash', String(P.coins || 0), 'Münzen'], ['ribbon', String((P.ach || []).length), 'Erfolge']];
+  return (
+    <View style={x.mCard}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Avatar id={P.avatar} size={64} />
+        <View style={{ flex: 1 }}>
+          <Text style={x.mHead} numberOfLines={1}>{name}</Text>
+          <Text style={[x.rd, { marginTop: 2 }]}>Level {xl} · {cur.n}</Text>
+        </View>
+      </View>
+      <View style={{ height: 10, borderRadius: 5, backgroundColor: C.line, marginTop: 16, overflow: 'hidden' }}>
+        <View style={{ height: 10, width: (Math.round(pct * 100) + '%') as any, backgroundColor: C.green, borderRadius: 5 }} />
+      </View>
+      <Text style={[x.rd, { marginTop: 6 }]}>{nxt ? P.xp + ' / ' + nxt.at + ' XP bis Level ' + (xl + 1) : P.xp + ' XP, höchstes Level'}</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+        {stats.map(([ic, n, l]) => (
+          <View key={l} style={{ flex: 1, alignItems: 'center', backgroundColor: C.bg, borderRadius: 16, paddingVertical: 12 }}>
+            <Ionicons name={ic as any} size={20} color={C.green} />
+            <Text style={{ color: C.ink, fontSize: 20, fontWeight: '900', marginTop: 4 }}>{n}</Text>
+            <Text style={{ color: C.mute, fontSize: 11, fontWeight: '700' }}>{l}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Settings({ P, cfg, user, onLogout, onDev }: any) {
 const off = prefs.dark ? '#4B5550' : '#B4B8BD'; // Farbe der Schalter im Aus-Zustand (grau)
 const [s, setS] = useState({ sound: prefs.sound, haptics: prefs.haptics, dark: !!prefs.dark });
-const [devOn, setDevOn] = useState(false);
-const [devPw, setDevPw] = useState('');
-const [devErr, setDevErr] = useState<string | null>(null);
-const [devBusy, setDevBusy] = useState(false);
-const unlockDev = async () => {
-setDevBusy(true); setDevErr(null);
-try {
-await api('POST', '/api/dev/unlock', { password: devPw });
-setDevOn(true); setDevPw('');
-} catch (e) {
-setDevErr(e instanceof ApiError ? e.message : 'Das Entwickler-Passwort stimmt nicht.');
-} finally { setDevBusy(false); }
-};
 const row = (k: 'sound' | 'haptics' | 'dark', icon: any, t: string, d: string) => (
 <View style={x.row}>
 <Ionicons name={icon} size={24} color={C.green} />
@@ -528,55 +670,25 @@ const row = (k: 'sound' | 'haptics' | 'dark', icon: any, t: string, d: string) =
 <Switch value={s[k]} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => { if (k === 'dark') setDark(v); else setPref(k, v); setS({ ...s, [k]: v }); if (v && k === 'sound') sound('ok'); }} />
 </View>
 );
-const reset = async () => {
-if (!(await confirm('Lernpfad zurücksetzen?', 'Alle Lektionen, XP, Level und der Kapitel-Stand werden gelöscht. Du startest wieder bei Lektion 1. Münzen, Shop, Erfolge und Streak bleiben.', 'Zurücksetzen', true))) return;
-if (await onReset()) inform('Erledigt', 'Der Lernpfad ist zurückgesetzt.');
-};
 return (
 <View>
-<Text style={[x.setHead, { marginTop: 0 }]}>TAGESZIEL</Text>
-<View style={x.goalRow}>
-{DAILY_GOALS.map((g) => (
-<SpringPressable key={g} onPress={() => upd({ dailyGoal: g })} style={[x.goalChip, P.dailyGoal === g && x.goalOn]}>
-<Text style={[x.goalN, P.dailyGoal === g && { color: C.onAccent }]}>{g}</Text>
-<Text style={[x.goalL, P.dailyGoal === g && { color: C.onAccent }]}>XP/Tag</Text>
-</SpringPressable>
-))}
-</View>
-<Text style={[x.rd, { marginTop: 6 }]}>Eine Lektion bringt 20 bis 40 XP. Wer sein Tagesziel schafft, bekommt 5 Münzen extra.</Text>
-<Text style={x.setHead}>APP</Text>
+<Text style={[x.setHead, { marginTop: 0 }]}>APP</Text>
 {row('sound', 'volume-high', 'Töne', 'Sanfte Töne bei richtig, falsch und Belohnungen')}
 {row('haptics', 'phone-portrait', 'Vibration', 'Leichtes Feedback beim Tippen und bei Antworten')}
 {row('dark', 'moon', 'Dark Mode', 'Dunkles Design für den Abend')}
-{extra}
 <Text style={x.p}>Dein Handy muss nicht auf lautlos sein: Bei lautlos bleiben die Töne aus.</Text>
 <Account user={user} onLogout={onLogout} />
-<Text style={x.setHead}>ÜBER STACKS</Text>
+<Text style={x.setHead}>ÜBER DIVITO</Text>
 <View style={x.row}>
 <Ionicons name="shield-checkmark" size={24} color={C.green} />
-<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</Text>
+<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>{LOCAL_MODE ? 'Im Depot übst du mit Spielgeld und simulierten Kursen. Unter „Märkte“ siehst du echte Kurse von 15 bekannten Werten, handelst aber auch dort nur mit Spielgeld. Du kannst nichts verlieren. divito ist ein Lernspiel und keine Anlageberatung.' : <>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</>}</Text>
 </View>
 <Text style={x.setHead}>ENTWICKLER</Text>
-{!devOn ? (
-<View style={[x.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
-<Text style={x.rd}>Gib das Entwickler-Passwort ein, um die Testschalter zu sehen.</Text>
-<TextInput value={devPw} onChangeText={(t) => { setDevPw(t); setDevErr(null); }} secureTextEntry placeholder="Entwickler-Passwort" placeholderTextColor={C.mute} style={x.pw} accessibilityLabel="Entwickler-Passwort" onSubmitEditing={devPw && !devBusy ? unlockDev : undefined} />
-{devErr ? <Text style={[x.rd, { color: C.coral, marginTop: 6 }]}>{devErr}</Text> : null}
-<SpringPressable onPress={unlockDev} disabled={!devPw || devBusy} style={[x.delBtn, (!devPw || devBusy) && { opacity: 0.45 }]}><Text style={[x.btnT, { color: '#fff' }]}>{devBusy ? 'Prüfe …' : 'Entwicklermodus öffnen'}</Text></SpringPressable>
-</View>
-) : (
-<>
-<View style={x.row}>
-<Ionicons name="lock-open" size={24} color={C.green} />
-<View style={{ flex: 1 }}><Text style={x.rn}>Alle Lektionen freischalten</Text><Text style={x.rd}>Alle Schlösser sind offen. Nur zum Testen.</Text></View>
-<Switch value={!!P.unlockAll} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => upd({ unlockAll: v })} />
-</View>
-<SpringPressable onPress={reset} style={[x.row, { justifyContent: 'center' }]}>
-<Ionicons name="refresh" size={22} color={C.coral} />
-<Text style={[x.rn, { color: C.coral }]}>Lernpfad zurücksetzen</Text>
+<SpringPressable onPress={onDev} style={x.row}>
+<Ionicons name="construct" size={24} color={C.green} />
+<View style={{ flex: 1 }}><Text style={x.rn}>Entwickler-Modus</Text><Text style={x.rd}>Alle Test-Funktionen als Liste: Freischalten, Leben, Belohnungen, Zurücksetzen</Text></View>
+<Ionicons name="chevron-forward" size={18} color={C.mute} />
 </SpringPressable>
-</>
-)}
 </View>
 );
 }
@@ -589,12 +701,12 @@ const [sc, setSc] = useState<string | null>(null);
 useEffect(() => { if (request?.screen) setSc(request.screen); }, [request?.n]);
 useEffect(() => {
 if (request) return;
-setSc((c) => (c === 'story' || c === 'profile' || c === 'set' ? null : c));
+setSc((c) => (c === 'story' || c === 'profile' || c === 'set' || c === 'more' || c === 'dev' ? null : c));
 }, [request]);
 const close = () => { setSc(null); onCloseHub?.(); };
 const wide = useWindowDimensions().width >= 960;
-const T: [string, string, string][] = [['boss', 'flash', 'Boss'], ['shop', 'storefront', 'Shop'], ['liga', 'trophy', 'Ränge'], ['story', 'phone-portrait', 'Story'], ['set', 'options', 'Mehr']];
-const names: any = { boss: 'Boss-Fight', shop: 'Shop', liga: 'Ränge und Woche', story: 'Daily Story', set: 'Einstellungen', profile: 'Profil' };
+const T: [string, string, string][] = [['boss', 'flash', 'Boss'], ['shop', 'storefront', 'Shop'], ['liga', 'trophy', 'Ränge'], ['story', 'phone-portrait', 'Story'], ['more', 'apps', 'Mehr']];
+const names: any = { boss: 'Boss-Fight', shop: 'Shop', liga: 'Ränge und Woche', story: 'Daily Story', more: 'Mehr', set: 'Einstellungen', dev: 'Entwickler', profile: 'Profil' };
 return (
 <>
 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
@@ -612,8 +724,10 @@ return (
 {sc === 'shop' && <Shop P={P} upd={upd} act={act} />}
 {sc === 'liga' && <League P={P} />}
 {sc === 'story' && <Stories act={act} />}
-{sc === 'profile' && <Account user={user} heading={false} onLogout={() => { close(); onLogout(); }} />}
-{sc === 'set' && <Settings P={P} upd={upd} extra={settingsExtra} onReset={onReset} cfg={cfg} user={user} onLogout={() => { close(); onLogout(); }} />}
+{sc === 'profile' && (<><ProfileCard P={P} user={user} /><Account user={user} heading={false} onLogout={() => { close(); onLogout(); }} /></>)}
+{sc === 'more' && <More P={P} upd={upd} extra={settingsExtra} onSettings={() => setSc('set')} />}
+{sc === 'set' && <Settings P={P} cfg={cfg} user={user} onDev={() => setSc('dev')} onLogout={() => { close(); onLogout(); }} />}
+{sc === 'dev' && <DevTools P={P} upd={upd} act={act} onReset={onReset} />}
 </ScrollView>
 </View>
 </Modal>
@@ -681,12 +795,17 @@ tabOn: { backgroundColor: C.accent },
 tabT: { color: C.ink, fontWeight: '800', fontSize: 14 },
 shHead: { color: C.mute, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 18, marginBottom: 2 },
 setHead: { color: C.mute, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 24, marginBottom: 0 },
-goalRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-goalChip: { flex: 1, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, alignItems: 'center', paddingVertical: 10 },
+goalRow: { flexDirection: 'row', gap: 10 },
+goalChip: { flex: 1, minHeight: 76, backgroundColor: C.bg, borderRadius: 18, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center', paddingVertical: 12 },
+mCard: { backgroundColor: C.card, borderRadius: 24, borderWidth: 1, borderColor: C.line, padding: 16, marginBottom: 12 },
+mHead: { color: C.ink, fontSize: 20, fontWeight: '900', letterSpacing: -0.4 },
+mSub: { color: C.mute, fontSize: 14, lineHeight: 20, marginTop: 4, marginBottom: 12 },
+mInput: { backgroundColor: C.bg, borderRadius: 16, borderWidth: 2, borderColor: C.line, paddingHorizontal: 16, paddingVertical: 13, color: C.ink, fontSize: 18, fontFamily: 'Nunito_800ExtraBold' },
+mNote: { color: C.mute, fontSize: 13, marginTop: 12 },
 goalOn: { backgroundColor: C.accent, borderColor: C.accent },
-goalN: { color: C.ink, fontWeight: '900', fontSize: 20 },
-goalL: { color: C.mute, fontWeight: '700', fontSize: 11.5 },
-pw: { backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 10, marginTop: 8, color: C.ink, fontSize: 16, fontFamily: 'Outfit_500Medium' },
+goalN: { color: C.ink, fontWeight: '900', fontSize: 26, letterSpacing: -0.5 },
+goalL: { color: C.mute, fontWeight: '700', fontSize: 12, marginTop: 1 },
+pw: { backgroundColor: C.bg, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, paddingVertical: 10, marginTop: 8, color: C.ink, fontSize: 16, fontFamily: 'Nunito_600SemiBold' },
 delBtn: { backgroundColor: C.coral, borderRadius: 14, paddingVertical: 13, alignItems: 'center', marginTop: 10 },
 });
 

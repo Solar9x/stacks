@@ -65,13 +65,16 @@ export function ChapterBanner({ ch, n, stat }: { ch: Chapter; n: number; stat: C
 
 // ---------- Aussehen der Knoten ----------
 type Face = { bg: string; bc: string; edge: string; icon: string; ic: string; op: number; chip: number };
+// Farbe des gerade gezeigten Kapitels (wird von PathMap gesetzt)
+const PCOL = { c: '', e: '' };
 function face(nd: PNode): Face {
+  const col = PCOL.c || C.green, ed = PCOL.e || C.dark;
   const check = prefs.dark ? '#10201A' : '#fff'; // Häkchen: hell auf dunklem Grün, dunkel auf neon-grün
   const dim: Face = { bg: C.tile, bc: C.tile3, edge: C.tile3, icon: 'lock-closed', ic: C.mute, op: 0.8, chip: 0.6 };
   switch (nd.state) {
-    case 'done': return { bg: C.green, bc: C.green, edge: C.dark, icon: 'checkmark', ic: check, op: 1, chip: 1 };
-    case 'current': return { bg: C.lime, bc: C.lime, edge: '#B7D44A', icon: nd.icon, ic: '#10201A', op: 1, chip: 1 };
-    case 'open': return { bg: C.card, bc: C.green, edge: C.green, icon: nd.icon, ic: C.green, op: 1, chip: 1 };
+    case 'done': return { bg: col, bc: col, edge: ed, icon: 'checkmark', ic: '#fff', op: 1, chip: 1 };
+    case 'current': return { bg: col, bc: col, edge: ed, icon: nd.icon, ic: '#fff', op: 1, chip: 1 };
+    case 'open': return { bg: C.card, bc: col, edge: col, icon: nd.icon, ic: col, op: 1, chip: 1 };
     case 'soon': return { ...dim, icon: 'hourglass' };
     case 'ready': return nd.kind === 'boss'
       ? { bg: '#EF5A45', bc: '#EF5A45', edge: '#B8402F', icon: 'skull', ic: '#fff', op: 1, chip: 1 }
@@ -93,7 +96,7 @@ function Pulse({ size }: { size: number }) {
     <Animated.View
       pointerEvents="none"
       style={{
-        position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 4, borderColor: C.mint,
+        position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 4, borderColor: PCOL.c || C.mint,
         opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
         transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
       }}
@@ -138,7 +141,8 @@ function NodeView({ nd, onPress }: { nd: PNode; onPress: (n: PNode) => void }) {
 
 // ---------- Der Pfad: Knoten im Zickzack, verbunden durch Kurven ----------
 // Grün = schon erreicht, gepunktet = noch gesperrt
-export function PathMap({ nodes, onPress }: { nodes: PNode[]; onPress: (n: PNode) => void }) {
+export function PathMap({ nodes, onPress, color, edge }: { nodes: PNode[]; onPress: (n: PNode) => void; color?: string; edge?: string }) {
+  PCOL.c = color || ''; PCOL.e = edge || '';
   const [w, setW] = useState(Math.max(260, Dimensions.get('window').width - 40));
   const pts = centers(nodes.length, w);
   return (

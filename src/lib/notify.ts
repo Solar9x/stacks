@@ -2,7 +2,8 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, SchedulableTriggerInputTypes } from 'expo-notifications';
 
-const ID = 'stacks-streak-daily';
+const ID = 'divito-streak-daily';
+const OLD_ID = 'stacks-streak-daily'; // alter Name der App, wird mit abgemeldet, damit keine doppelte Erinnerung kommt
 const CHANNEL = 'streak';
 
 Notifications.setNotificationHandler({
@@ -35,6 +36,7 @@ export async function enableStreakReminder() {
   const ok = await ready();
   if (!ok) return false;
   await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
+  await Notifications.cancelScheduledNotificationAsync(OLD_ID).catch(() => {});
   await Notifications.scheduleNotificationAsync({
     identifier: ID,
     content: {
@@ -54,4 +56,5 @@ export async function enableStreakReminder() {
 
 export async function disableStreakReminder() {
   await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
+  await Notifications.cancelScheduledNotificationAsync(OLD_ID).catch(() => {});
 }

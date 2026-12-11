@@ -187,6 +187,7 @@ export function shop(c: Ctx, itemId: string) {
     if (it.k !== 'freeze' && has) return { ...p, [it.k]: slotValue(it) };
     if (p.coins < it.c) throw new LearningError(409, 'no_coins', 'Nicht genug Münzen.');
     c.db.prepare('INSERT INTO reward_events (user_id, ts, day, source, ref, xp, coins) VALUES (?, ?, ?, ?, ?, ?, ?)').run(c.userId, c.now, today(c), 'shop', it.id, 0, -it.c);
+    if (it.k === 'heart') return { ...p, coins: p.coins - it.c }; // Leben liegen auf dem Gerät; der Server zieht nur die Münzen ab
     if (it.k === 'freeze') return { ...p, coins: p.coins - it.c, freezes: p.freezes + 1 };
     return { ...p, coins: p.coins - it.c, owned: [...p.owned, it.id], [it.k]: slotValue(it) };
   });
@@ -219,6 +220,11 @@ export function patchProfile(c: Ctx, patch: Record<string, unknown>) {
       }
       n.prog = out;
     }
+    if (patch.name !== undefined) {
+      const nm = typeof patch.name === 'string' ? patch.name.replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim() : '';
+      if (nm.length < 1 || nm.length > 20) throw new LearningError(422, 'invalid', 'Der Name muss 1 bis 20 Zeichen lang sein.');
+      n.name = nm;
+    }
     if (patch.onboarded === true && !p.onboarded) {
       n.onboarded = true;
       const lv = patch.level;
@@ -236,11 +242,28 @@ export function patchProfile(c: Ctx, patch: Record<string, unknown>) {
   });
 }
 
+// Entwicklermodus: XP und Münzen zum Testen vergeben (nur mit Entwickler-Passwort)
+export function devGrant(c: Ctx, xp: number, coins: number) {
+  if (!c.devTools) throw new LearningError(403, 'dev_only', 'Nur im Entwicklermodus verfügbar.');
+  return action(c, (p, ev) => grant(c, p, ev, 'dev', null, xp, coins));
+}
+
 export function resetPath(c: Ctx) {
   if (!c.devTools) throw new LearningError(403, 'dev_only', 'Nur im Entwicklermodus verfügbar.');
   return action(c, (p) => {
     c.db.prepare('DELETE FROM lesson_completions WHERE user_id = ?').run(c.userId);
     return freshProfile(p);
+  });
+}
+
+// Entwicklermodus: wirklich alles auf Null (Profil, Lektionen, Belohnungen, Depot-Szenario)
+export function resetAll(c: Ctx) {
+  if (!c.devTools) throw new LearningError(403, 'dev_only', 'Nur im Entwicklermodus verfügbar.');
+  return action(c, () => {
+    c.db.prepare('DELETE FROM lesson_completions WHERE user_id = ?').run(c.userId);
+    c.db.prepare('DELETE FROM reward_events WHERE user_id = ?').run(c.userId);
+    c.db.prepare('DELETE FROM sim_games WHERE user_id = ?').run(c.userId);
+    return { ...emptyProfile };
   });
 }
 

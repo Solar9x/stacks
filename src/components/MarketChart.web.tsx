@@ -18,7 +18,7 @@ const fmt = (interval: MarketChartProps['interval']) => (t: number) => {
 function options(width: number, height: number) {
   return {
     width, height, autoSize: false,
-    layout: { background: { type: ColorType.Solid, color: C.card }, textColor: C.mute, fontFamily: 'Outfit, sans-serif' },
+    layout: { background: { type: ColorType.Solid, color: C.card }, textColor: C.mute, fontFamily: 'Nunito, sans-serif' },
     grid: { vertLines: { visible: false }, horzLines: { visible: false } },
     rightPriceScale: { borderVisible: false },
     leftPriceScale: { visible: false },

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { getMoved } from './oldKeys';
 
 // ---- Farben (hell und dunkel) ----
 const LIGHT: any = {
@@ -30,8 +31,8 @@ AsyncStorage.setItem(PKEY, JSON.stringify(prefs)).catch(() => {});
 
 // ---- Einstellungen (an/aus), werden gespeichert ----
 export const prefs: any = { sound: true, haptics: true, dark: true };
-const PKEY = 'stacks:prefs:v2';
-AsyncStorage.getItem(PKEY).then((j) => {
+const PKEY = 'divito:prefs:v2';
+getMoved(PKEY, 'stacks:prefs:v2').then((j) => {
   if (!j) return;
   Object.assign(prefs, JSON.parse(j));
   Object.assign(C, prefs.dark ? DARK : LIGHT);

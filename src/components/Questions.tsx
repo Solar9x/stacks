@@ -65,15 +65,21 @@ function FillBlanks({ q, onWrong, onSolved }: Props<Fill>) {
   const used = (k: number) => slots.includes(k);
   const full = slots.every((s) => s !== null);
 
+  const [sel, setSel] = useState<number | null>(null); // gewählte Lücke: das nächste Wort kommt dort hinein
   const put = (k: number) => {
-    const i = slots.indexOf(null);
-    if (res !== 'idle' || i < 0 || used(k)) return;
+    if (res !== 'idle') return;
+    if (used(k)) { setSlots(slots.map((s) => (s === k ? null : s))); return; } // Wort nochmal antippen: zurück in die Bank
+    let i = sel !== null ? sel : slots.indexOf(null);
+    if (i < 0) i = n - 1; // alle Lücken voll: die letzte Lücke tauschen
     setSlots(slots.map((s, j) => (j === i ? k : s)));
+    setSel(null);
   };
   const clear = (i: number) => {
-    if (res !== 'idle' || slots[i] === null) return;
+    if (res !== 'idle') return;
     feedback.tap();
+    if (slots[i] === null) { setSel(sel === i ? null : i); return; } // leere Lücke antippen = auswählen
     setSlots(slots.map((s, j) => (j === i ? null : s)));
+    setSel(i); // Wort tauschen: Lücke ist frei und gewählt, jetzt ein anderes Wort antippen
   };
   const check = () => {
     if (!full || res !== 'idle') return;
@@ -81,14 +87,14 @@ function FillBlanks({ q, onWrong, onSolved }: Props<Fill>) {
     if (!bad.some(Boolean)) { setRes('ok'); onSolved(); return; }
     setRes('bad'); setWrong(bad); onWrong();
     // Falsche Wörter springen kurz darauf zurück in die Bank, richtige bleiben stehen
-    setTimeout(() => { setSlots((cur) => cur.map((s, i) => (bad[i] ? null : s))); setRes('idle'); setWrong([]); }, 900);
+    setTimeout(() => { setSlots((cur) => cur.map((s, i) => (bad[i] ? null : s))); setSel(null); setRes('idle'); setWrong([]); }, 900);
   };
 
   const slot = (i: number) => {
     const filled = slots[i] !== null;
     const st = res === 'ok' ? 'ok' : res === 'bad' && wrong[i] ? 'bad' : '';
     return (
-      <Tap key={'s' + i} onPress={() => clear(i)} haptic={false} style={[Q.slot, filled && Q.slotOn, st === 'ok' && Q.slotOk, st === 'bad' && Q.slotBad]}>
+      <Tap key={'s' + i} onPress={() => clear(i)} haptic={false} style={[Q.slot, filled && Q.slotOn, sel === i && Q.slotSel, st === 'ok' && Q.slotOk, st === 'bad' && Q.slotBad]}>
         <Text style={[Q.slotT, st === 'ok' && { color: C.mint }, st === 'bad' && { color: C.coral }]}>{word(slots[i]) || ' '}</Text>
       </Tap>
     );
@@ -106,7 +112,7 @@ function FillBlanks({ q, onWrong, onSolved }: Props<Fill>) {
       </View>
       <View style={Q.bank}>
         {q.bank.map((b, k) => (
-          <Tap key={b} onPress={() => put(k)} disabled={used(k) || res !== 'idle'} style={[Q.chip, used(k) && { opacity: 0.3 }]}>
+          <Tap key={b} onPress={() => put(k)} disabled={res !== 'idle'} style={[Q.chip, used(k) && { opacity: 0.3 }]}>
             <Text style={Q.chipT}>{b}</Text>
           </Tap>
         ))}
@@ -192,6 +198,7 @@ const mkQ = () => StyleSheet.create({
   w: { color: C.ink, fontSize: 20, fontWeight: '800', lineHeight: 28 },
   slot: { minWidth: 100, height: 42, paddingHorizontal: 12, borderRadius: 12, borderWidth: 2, borderStyle: 'dashed', borderColor: C.mute, alignItems: 'center', justifyContent: 'center' },
   slotOn: { borderStyle: 'solid', borderColor: C.line, backgroundColor: C.tile },
+  slotSel: { borderStyle: 'solid', borderColor: C.green, backgroundColor: C.okBg },
   slotOk: { borderStyle: 'solid', borderColor: C.mint, backgroundColor: C.okBg },
   slotBad: { borderStyle: 'solid', borderColor: C.coral, backgroundColor: C.badBg },
   slotT: { color: C.ink, fontSize: 18, fontWeight: '800' },

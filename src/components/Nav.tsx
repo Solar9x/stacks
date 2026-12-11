@@ -3,10 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   Award, Bookmark, ChevronsLeft, ChevronsRight, LayoutDashboard, LineChart,
-  Menu, Receipt, Route, Settings, Sparkles, User, Wallet, X, type LucideIcon,
+  Map as MapIcon, Menu, Receipt, Route, Settings, Sparkles, TrendingUp, User, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
 import { Avatar, Text } from './Extras';
 import { C, onStyles } from '../lib/feedback';
+import { LOCAL_MODE } from '../lib/localMode';
+
+// Ohne Konto gibt es keine Merkliste und keinen Order-Verlauf. Echte Kurse zeigt „Märkte“ mit der festen Startliste.
+const LOCAL_HIDE = new Set<string>(LOCAL_MODE ? ['watch', 'history'] : []);
 
 export type NavId = 'home' | 'path' | 'story' | 'ach' | 'markets' | 'watch' | 'depot' | 'history' | 'profile' | 'settings';
 
@@ -70,7 +74,7 @@ function Item({ id, label, icon: Icon, active, collapsed, onSelect, onTip }: {
 function Groups({ collapsed, active, onSelect, onTip }: { collapsed: boolean; active: NavId | null; onSelect: (id: NavId) => void; onTip?: (label: string | null, pageY?: number) => void }) {
   return (
     <View>
-      {GROUPS.map((g) => (
+      {GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !LOCAL_HIDE.has(i.id)) })).filter((g) => g.items.length).map((g) => (
         <View key={g.label} style={n.group}>
           {!collapsed && <Text style={n.groupL}>{g.label}</Text>}
           {g.items.map((it) => (
@@ -140,6 +144,30 @@ export function Sidebar({ collapsed, onToggle, active, onSelect, name, avatar, l
         <View pointerEvents="none" style={[n.tip, { top: tip.top }]}><Text style={n.tipT}>{tip.label}</Text></View>
       )}
     </Animated.View>
+  );
+}
+
+// Untere Leiste auf dem Handy: Lernen und Depot (dunkle Pille, aktiver Reiter in Limette)
+export function BottomTabs({ active, onSelect }: { active: 'learn' | 'depot'; onSelect: (id: 'home' | 'depot') => void }) {
+  const items = [
+    { k: 'learn', id: 'home', label: 'Lernen', Icon: MapIcon },
+    { k: 'depot', id: 'depot', label: 'Depot', Icon: TrendingUp },
+  ] as const;
+  return (
+    <View style={n.bottomWrap}>
+      <View style={n.bottom}>
+        {items.map(({ k, id, label, Icon }) => {
+          const on = active === k;
+          const col = on ? '#10201A' : 'rgba(255,255,255,0.62)';
+          return (
+            <Pressable key={k} onPress={() => onSelect(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} style={[n.bTab, on && n.bTabOn]}>
+              <Icon size={24} color={col} strokeWidth={2.25} />
+              <Text style={[n.bTxt, { color: col }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -234,6 +262,11 @@ const mkN = () => StyleSheet.create({
   tip: { position: 'absolute', left: RAIL + 8, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10, zIndex: 40 },
   tipT: { color: C.ink, fontSize: 13, fontWeight: '600' },
   mobile: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg },
+  bottomWrap: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10, backgroundColor: C.bg },
+  bottom: { flexDirection: 'row', backgroundColor: C.pill, borderRadius: 99, padding: 8, gap: 6 },
+  bTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 52, borderRadius: 99 },
+  bTabOn: { backgroundColor: C.lime },
+  bTxt: { fontSize: 17, fontWeight: '800', letterSpacing: -0.2 },
   mobileT: { color: C.ink, fontSize: 16, fontWeight: '700', flex: 1 },
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' },
   drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, backgroundColor: C.card, borderRightWidth: 1, borderRightColor: C.line, paddingTop: 8 },

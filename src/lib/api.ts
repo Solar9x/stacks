@@ -1,9 +1,14 @@
 import { Platform } from 'react-native';
 import type { TradeStats } from './achievements';
 import type { Profile } from './profile';
+import { ApiError } from './apiError';
+import { LOCAL_MODE } from './localMode';
+import { localApi } from './localApi';
 import { getToken, setToken } from './session';
 
-// HTTP client for the stacks API server. All financial state lives on the server; the app only renders it.
+export { ApiError };
+
+// HTTP client for the divito API server. All financial state lives on the server; the app only renders it.
 const fromEnv = process.env.EXPO_PUBLIC_API_URL;
 function defaultApiUrl() {
   if (fromEnv) return fromEnv;
@@ -16,16 +21,11 @@ function defaultApiUrl() {
 }
 export const API_URL = defaultApiUrl().replace(/\/$/, '');
 
-export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string) {
-    super(message);
-  }
-}
-
 let onUnauthorized: (() => void) | null = null;
 export const setUnauthorizedHandler = (f: (() => void) | null) => { onUnauthorized = f; };
 
 export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
+  if (LOCAL_MODE) return localApi(method, path, body) as Promise<T>; // ohne Konto: lokaler Ersatz für den Server
   const token = await getToken();
   let res: Response;
   try {

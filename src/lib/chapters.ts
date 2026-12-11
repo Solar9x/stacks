@@ -6,119 +6,69 @@ export type Chapter = { id: string; n: string; sub: string; icon: string; color:
 
 export const CHAPTERS: Chapter[] = [
   {
-    id: 'k1', n: 'Preise und Aktien', sub: 'Anfänger', icon: 'rocket', color: '#1F9D6B', edge: '#157A52',
-    lessons: ['inflation', 'aktie'],
+    id: 'k1', n: 'Erste Schritte', sub: 'Inflation, Aktien und Börse', icon: 'rocket', color: '#1F9D6B', edge: '#187A53',
+    lessons: ['inflation', 'aktie', 'boerse'],
     miles: [{ id: 'k1-kiste', kind: 'chest', after: 'aktie', coins: 15 }],
   },
   {
-    id: 'k2', n: 'Börse und Chart', sub: 'Anfänger', icon: 'stats-chart', color: '#1F9D6B', edge: '#157A52',
-    lessons: ['boerse', 'chart'],
-    miles: [{ id: 'k1-boss', kind: 'boss', after: 'chart' }],
-  },
-  {
-    id: 'k3', n: 'Risiko verstehen', sub: 'Anfänger', icon: 'shield-checkmark', color: '#2F80ED', edge: '#1F5FB8',
-    lessons: ['wege', 'risiko'],
+    id: 'k2', n: 'Kurse lesen', sub: 'Charts, Gewinn und Risiko', icon: 'stats-chart', color: '#2F80ED', edge: '#2463B8',
+    lessons: ['chart', 'wege', 'risiko'],
     miles: [{ id: 'k2-kiste', kind: 'chest', after: 'risiko', coins: 20 }],
   },
   {
-    id: 'k4', n: 'ETF und Zinsen', sub: 'Anfänger', icon: 'layers', color: '#2F80ED', edge: '#1F5FB8',
-    lessons: ['etf', 'zins'],
-    miles: [{ id: 'k2-boss', kind: 'boss', after: 'etf' }],
+    id: 'k3', n: 'ETF und Sparplan', sub: 'Streuen, Zinsen und regelmäßig anlegen', icon: 'layers', color: '#8B5CF6', edge: '#6C47BF',
+    lessons: ['etf', 'zins', 'panik', 'sparplan'],
+    miles: [{ id: 'k3-kiste', kind: 'chest', after: 'panik', coins: 25 }],
   },
   {
-    id: 'k5', n: 'Ruhe und Sparplan', sub: 'Anfänger', icon: 'trophy', color: '#8B5CF6', edge: '#6A3FD0',
-    lessons: ['panik', 'sparplan'],
-    miles: [{ id: 'k3-kiste', kind: 'chest', after: 'panik', coins: 25 }, { id: 'k3-boss', kind: 'boss', after: 'sparplan' }],
+    id: 'k4', n: 'So funktioniert Handel', sub: 'Orders, Handelszeiten und Kosten', icon: 'swap-horizontal', color: '#F59E0B', edge: '#BF7B08',
+    lessons: ['orderarten', 'handelszeiten', 'liquiditaet', 'gebuehren'],
+    miles: [{ id: 'k4-kiste', kind: 'chest', after: 'liquiditaet', coins: 30 }],
   },
   {
-    id: 'm1', n: 'Orders und Kosten', sub: 'Mittelstufe', icon: 'swap-horizontal', color: '#1F9D6B', edge: '#157A52',
-    lessons: ['orderarten', 'gebuehren'],
-    miles: [{ id: 'm1-boss', kind: 'boss', after: 'gebuehren' }],
+    id: 'k5', n: 'Fonds und Indizes', sub: 'Index, Factsheet, aktiv oder passiv', icon: 'pie-chart', color: '#EC4899', edge: '#B83877',
+    lessons: ['index', 'factsheet', 'thesaurierend', 'aktivfond'],
+    miles: [{ id: 'k5-boss', kind: 'boss', after: 'aktivfond' }],
   },
   {
-    id: 'm2', n: 'Fonds lesen', sub: 'Mittelstufe', icon: 'document-text', color: '#1F9D6B', edge: '#157A52',
-    lessons: ['factsheet', 'index'],
-    miles: [{ id: 'm2-kiste', kind: 'chest', after: 'index', coins: 20 }],
+    id: 'k6', n: 'Streuung und Portfolio', sub: 'Risiko verteilen, Gleichgewicht halten', icon: 'shield-checkmark', color: '#14B8A6', edge: '#0F8F81',
+    lessons: ['streuung', 'korrelation', 'rebalance'],
+    miles: [{ id: 'k6-kiste', kind: 'chest', after: 'korrelation', coins: 35 }],
   },
   {
-    id: 'm3', n: 'Nachrichten und Streuung', sub: 'Mittelstufe', icon: 'newspaper', color: '#2F80ED', edge: '#1F5FB8',
-    lessons: ['schlagzeile', 'streuung'],
-    miles: [{ id: 'm3-boss', kind: 'boss', after: 'streuung' }],
+    id: 'k7', n: 'Nachrichten und Schutz', sub: 'Quellen prüfen, Betrug erkennen', icon: 'newspaper', color: '#EF4444', edge: '#BA3535',
+    lessons: ['schlagzeile', 'quellen', 'betrug', 'einlage'],
+    miles: [{ id: 'k7-kiste', kind: 'chest', after: 'betrug', coins: 40 }],
   },
   {
-    id: 'm4', n: 'Krypto-Grundlagen', sub: 'Mittelstufe', icon: 'link', color: '#2F80ED', edge: '#1F5FB8',
-    lessons: ['blockchain', 'wallet'],
-    miles: [{ id: 'm4-kiste', kind: 'chest', after: 'wallet', coins: 20 }],
+    id: 'k8', n: 'Zinsen und Anleihen', sub: 'Kaufkraft, Puffer und feste Zinsen', icon: 'cash', color: '#0EA5E9', edge: '#0A80B5',
+    lessons: ['realzins', 'notgroschen', 'anleihe', 'zinsrisiko'],
+    miles: [{ id: 'k8-kiste', kind: 'chest', after: 'notgroschen', coins: 45 }],
   },
   {
-    id: 'm5', n: 'Krypto-Risiken', sub: 'Mittelstufe', icon: 'warning', color: '#C47B2B', edge: '#8C5718',
-    lessons: ['kryptorisiko', 'stablecoin'],
-    miles: [{ id: 'm5-boss', kind: 'boss', after: 'stablecoin' }],
+    id: 'k9', n: 'Aktien genauer ansehen', sub: 'Arten, Kennzahlen und Berichte', icon: 'business', color: '#84CC16', edge: '#669F11',
+    lessons: ['aktienarten', 'rueckkauf', 'kennzahlen', 'bericht'],
+    miles: [{ id: 'k9-kiste', kind: 'chest', after: 'kennzahlen', coins: 50 }],
   },
   {
-    id: 'a1', n: 'Berichte lesen', sub: 'Fortgeschritten', icon: 'calculator', color: '#8B5CF6', edge: '#6A3FD0',
-    lessons: ['kennzahlen', 'bericht'],
-    miles: [{ id: 'a1-boss', kind: 'boss', after: 'bericht' }],
+    id: 'k10', n: 'Rendite und Zeit', sub: 'Rechnen mit Prozent, Reihenfolge und Betrag', icon: 'calculator', color: '#6366F1', edge: '#4D4FBB',
+    lessons: ['renditerechnen', 'reihenfolge', 'betrag'],
+    miles: [{ id: 'k10-boss', kind: 'boss', after: 'betrag' }],
   },
   {
-    id: 'a2', n: 'Portfolio', sub: 'Fortgeschritten', icon: 'git-compare', color: '#8B5CF6', edge: '#6A3FD0',
-    lessons: ['korrelation', 'rebalance'],
-    miles: [{ id: 'a2-kiste', kind: 'chest', after: 'rebalance', coins: 30 }],
+    id: 'k11', n: 'Währungen und Sachwerte', sub: 'Wechselkurse, Immobilien, Rohstoffe', icon: 'earth', color: '#F97316', edge: '#C25911',
+    lessons: ['wechselkurs', 'waehrungsrisiko', 'immobilie', 'rohstoff'],
+    miles: [{ id: 'k11-kiste', kind: 'chest', after: 'waehrungsrisiko', coins: 55 }],
   },
   {
-    id: 'a3', n: 'Quellen und Zeithorizont', sub: 'Fortgeschritten', icon: 'library', color: '#C47B2B', edge: '#8C5718',
-    lessons: ['quellen', 'betrag'],
-    miles: [{ id: 'a3-boss', kind: 'boss', after: 'betrag' }],
+    id: 'k12', n: 'Krypto verstehen', sub: 'Blockchain, Wallet und Risiko', icon: 'logo-bitcoin', color: '#EAB308', edge: '#B68B06',
+    lessons: ['blockchain', 'wallet', 'kryptorisiko', 'stablecoin'],
+    miles: [{ id: 'k12-kiste', kind: 'chest', after: 'wallet', coins: 60 }],
   },
   {
-    id: 'b1', n: 'Kaufkraft und Puffer', sub: 'Aufbau', icon: 'wallet', color: '#1F9D6B', edge: '#157A52',
-    lessons: ['realzins', 'notgroschen'],
-    miles: [{ id: 'b1-kiste', kind: 'chest', after: 'notgroschen', coins: 20 }],
-  },
-  {
-    id: 'b2', n: 'Anleihen', sub: 'Aufbau', icon: 'document-text', color: '#1F9D6B', edge: '#157A52',
-    lessons: ['anleihe', 'zinsrisiko'],
-    miles: [{ id: 'b2-boss', kind: 'boss', after: 'zinsrisiko' }],
-  },
-  {
-    id: 'b3', n: 'Fonds im Detail', sub: 'Aufbau', icon: 'layers', color: '#2F80ED', edge: '#1F5FB8',
-    lessons: ['thesaurierend', 'aktivfond'],
-    miles: [{ id: 'b3-kiste', kind: 'chest', after: 'aktivfond', coins: 25 }],
-  },
-  {
-    id: 'b4', n: 'Aktien im Detail', sub: 'Aufbau', icon: 'git-compare', color: '#2F80ED', edge: '#1F5FB8',
-    lessons: ['aktienarten', 'rueckkauf'],
-    miles: [{ id: 'b4-boss', kind: 'boss', after: 'rueckkauf' }],
-  },
-  {
-    id: 'b5', n: 'Währungen', sub: 'Aufbau', icon: 'swap-horizontal', color: '#8B5CF6', edge: '#6A3FD0',
-    lessons: ['wechselkurs', 'waehrungsrisiko'],
-    miles: [{ id: 'b5-kiste', kind: 'chest', after: 'waehrungsrisiko', coins: 25 }],
-  },
-  {
-    id: 'b6', n: 'Kopf und Muster', sub: 'Aufbau', icon: 'eye', color: '#8B5CF6', edge: '#6A3FD0',
+    id: 'k13', n: 'Kopf und Gefühle', sub: 'FOMO und Denkfehler erkennen', icon: 'bulb', color: '#D946EF', edge: '#A936BA',
     lessons: ['fomo', 'verzerrung'],
-    miles: [{ id: 'b6-boss', kind: 'boss', after: 'verzerrung' }],
-  },
-  {
-    id: 'b7', n: 'Schutz und Betrug', sub: 'Aufbau', icon: 'warning', color: '#C47B2B', edge: '#8C5718',
-    lessons: ['betrug', 'einlage'],
-    miles: [{ id: 'b7-kiste', kind: 'chest', after: 'einlage', coins: 30 }],
-  },
-  {
-    id: 'b8', n: 'Rendite rechnen', sub: 'Aufbau', icon: 'calculator', color: '#C47B2B', edge: '#8C5718',
-    lessons: ['renditerechnen', 'reihenfolge'],
-    miles: [{ id: 'b8-boss', kind: 'boss', after: 'reihenfolge' }],
-  },
-  {
-    id: 'b9', n: 'Handel', sub: 'Aufbau', icon: 'time', color: '#1F9D6B', edge: '#157A52',
-    lessons: ['handelszeiten', 'liquiditaet'],
-    miles: [{ id: 'b9-kiste', kind: 'chest', after: 'liquiditaet', coins: 25 }],
-  },
-  {
-    id: 'b10', n: 'Sachwerte', sub: 'Aufbau', icon: 'business', color: '#2F80ED', edge: '#1F5FB8',
-    lessons: ['immobilie', 'rohstoff'],
-    miles: [{ id: 'b10-boss', kind: 'boss', after: 'rohstoff' }],
+    miles: [{ id: 'k13-kiste', kind: 'chest', after: 'verzerrung', coins: 70 }],
   },
 ];
 
@@ -188,14 +138,24 @@ export function currentChapter(chs: Chapter[], lessons: { id: string }[], nextK:
   return chs.find((c) => c.lessons.includes(id)) || chs[chs.length - 1];
 }
 
-// ---------- Freischalten (streng der Reihe nach) ----------
-// Eine geschaffte Lektion bleibt immer offen. Sonst ist nur die erste Lektion offen, jede weitere erst,
-// wenn die Lektion davor geschafft ist. Das gilt auch von Kapitel zu Kapitel. XP schalten nichts mehr frei.
+// Reihenfolge des Lernpfads (Kapitel für Kapitel). Danach richtet sich das Freischalten.
+let _pk = '', _po: string[] = [];
+export function pathOrder(ids: string[]): string[] {
+  const key = ids.join(',');
+  if (key !== _pk) { _pk = key; _po = buildChapters(ids).flatMap((c) => c.lessons); }
+  return _po;
+}
+
+// Eine geschaffte Lektion bleibt immer offen. Sonst ist nur die erste Lektion des Pfads offen, jede weitere erst,
+// wenn die Lektion davor im Pfad geschafft ist. Das gilt auch von Kapitel zu Kapitel.
 // all = Entwickler-Schalter "Alle Lektionen freischalten"
 export function unlocked(k: number, lessons: { id: string; soon?: boolean }[], isDone: (id: string) => boolean, all = false): boolean {
   const l = lessons[k];
   if (!l || l.soon) return false;
-  return all || isDone(l.id) || k === 0 || isDone(lessons[k - 1].id);
+  if (all || isDone(l.id)) return true;
+  const order = pathOrder(lessons.map((x) => x.id));
+  const pos = order.indexOf(l.id);
+  return pos <= 0 || isDone(order[pos - 1]);
 }
 
 // ---------- Form des Pfads ----------

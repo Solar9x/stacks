@@ -1,5 +1,6 @@
 import { EXTRA_LESSONS } from '../content/extraLessons';
 import { MORE_LESSONS } from '../content/moreLessons';
+import { CHAPTERS } from '../lib/chapters';
 
 // Hier stehen ALLE Lektionen der App, in der Reihenfolge des Lernpfads.
 // Eine Lektion wird erst frei, wenn die davor geschafft ist (Schloss-Logik in MainApp).
@@ -204,6 +205,10 @@ export const LESSONS: Lesson[] = [
   ...MORE_LESSONS,
   ...EXTRA_LESSONS,
 ];
+
+// Die Lektionen stehen in der Reihenfolge des Lernpfads (Kapitel für Kapitel), nicht in der Reihenfolge der Dateien.
+const RANK = new Map(CHAPTERS.flatMap((c) => c.lessons).map((id, i) => [id, i] as [string, number]));
+LESSONS.sort((a, b) => (RANK.get(a.id) ?? 999) - (RANK.get(b.id) ?? 999));
 
 // Bei Mehrfachauswahl werden die Antworten pro Frage fest durchgedreht, damit die richtige Antwort nicht immer an der gleichen Stelle steht.
 LESSONS.forEach((l, li) =>

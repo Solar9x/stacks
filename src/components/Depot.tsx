@@ -344,7 +344,7 @@ const mkD = () => StyleSheet.create({
   timeT: { color: C.ink, fontSize: 16, fontWeight: '800' },
   timeS: { color: C.mute, fontSize: 13.5, fontWeight: '600', lineHeight: 19, marginTop: 1 },
   inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, marginTop: 8 },
-  input: { flex: 1, fontSize: 24, fontWeight: '600', color: C.ink, paddingVertical: 12, fontFamily: 'Outfit_600SemiBold' },
+  input: { flex: 1, fontSize: 24, fontWeight: '600', color: C.ink, paddingVertical: 12, fontFamily: 'Nunito_600SemiBold' },
   inputU: { fontSize: 22, fontWeight: '900', color: C.mute },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 99, backgroundColor: C.tile },

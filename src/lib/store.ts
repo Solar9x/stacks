@@ -9,7 +9,7 @@ export type { Profile } from './profile';
 export const today = () => dayNumber(Date.now(), new Date().getTimezoneOffset());
 
 // Fields the app may change directly. Everything earned (XP, coins, lessons, ...) only changes through actions.
-const PATCHABLE = new Set(['avatar', 'badge', 'theme', 'terms', 'prog', 'onboarded', 'level', 'dailyGoal', 'unlockAll']);
+const PATCHABLE = new Set(['name', 'avatar', 'badge', 'theme', 'terms', 'prog', 'onboarded', 'level', 'dailyGoal', 'unlockAll']);
 
 export type ProfileStore = ReturnType<typeof useProfile>;
 
@@ -85,6 +85,8 @@ export function useProfile(enabled: boolean) {
     story: () => run('POST', '/api/learning/story'),
     shop: (item: string) => run('POST', '/api/shop/' + encodeURIComponent(item)),
     resetPath: () => run('POST', '/api/learning/reset'),
+    devResetAll: () => run('POST', '/api/dev/reset-all'), // nur Entwicklermodus: wirklich alles auf Null
+    devGrant: (xp: number, coins: number) => run('POST', '/api/dev/grant', { xp, coins }), // nur Entwicklermodus
     // Server responses from other areas (trading, watchlist) also carry achievement events.
     apply,
     reload: load,

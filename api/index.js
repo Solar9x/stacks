@@ -16,7 +16,7 @@ var __copyProps = (to, from, except, desc) => {
   return to;
 };
 var __toCommonJS = (mod2) => __copyProps(__defProp({}, "__esModule", { value: true }), mod2);
-var __toBinaryNode = (base643) => new Uint8Array(Buffer.from(base643, "base64"));
+var __toBinaryNode = Uint8Array.fromBase64 || ((base643) => new Uint8Array(Buffer.from(base643, "base64")));
 
 // server/vercel-entry.ts
 var vercel_entry_exports = {};
@@ -35,6 +35,8 @@ var AccountError = class extends Error {
     this.status = status;
     this.code = code;
   }
+  status;
+  code;
 };
 var HOST = /^[a-z0-9]{8,40}\.supabase\.co$/;
 var ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -196,7 +198,7 @@ var HTTPException = class extends Error {
 };
 
 // server/node_modules/hono/dist/request/constants.js
-var GET_MATCH_RESULT = Symbol();
+var GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
 
 // server/node_modules/hono/dist/utils/buffer.js
 var bufferToFormData = (arrayBuffer, contentType) => {
@@ -1567,7 +1569,7 @@ function match(method, path) {
 var LABEL_REG_EXP_STR = "[^/]+";
 var ONLY_WILDCARD_REG_EXP_STR = "[^]*";
 var TAIL_WILDCARD_REG_EXP_STR = "(?:|/[^]*)";
-var PATH_ERROR = Symbol();
+var PATH_ERROR = /* @__PURE__ */ Symbol();
 var regExpMetaChars = /* @__PURE__ */ new Set(".\\+*[^]$()");
 function compareKey(a, b) {
   if (a.length === 1) return b.length === 1 ? a < b ? -1 : 1 : -1;
@@ -15169,8 +15171,8 @@ function registry() {
 var globalRegistry = globalThis.__zod_globalRegistry;
 
 // server/node_modules/zod/v4/core/compile.js
-var INVALID = Symbol.for("zod.compile.invalid");
-var FALLBACK_FLAG = Symbol.for("zod.compile.fallback");
+var INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
+var FALLBACK_FLAG = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
 var ZodCompileAsyncError = class extends Error {
   constructor(message = "z.compile does not support async refinements, transforms, or checks") {
     super(message);
@@ -18958,7 +18960,7 @@ var nonoptionalProcessor = (schema, ctx, _json, params) => {
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
-var UNREPRESENTABLE_DEFAULT = Symbol();
+var UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
 function serializeDefaultValue(value, schema, ctx, json2, params) {
   let unrepresentable = false;
   const serialized = JSON.stringify(value, (_, val2) => {
@@ -21722,7 +21724,7 @@ function fromJSONSchema(schema, params) {
 }
 
 // server/node_modules/zod/v4/core/visit.js
-var RESOLVING = Symbol("z.visit/resolving");
+var RESOLVING = /* @__PURE__ */ Symbol("z.visit/resolving");
 function visit(schema, fnOrHandlers) {
   const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
     const h = fnOrHandlers[node2._zod.def.type];
@@ -22026,6 +22028,8 @@ var LoginThrottle = class {
     this.max = max2;
     this.windowMs = windowMs;
   }
+  max;
+  windowMs;
   fails = /* @__PURE__ */ new Map();
   blocked(k, now) {
     const f = (this.fails.get(k) ?? []).filter((t) => now - t < this.windowMs);
@@ -23420,6 +23424,167 @@ var MORE_LESSONS = [
   }
 ];
 
+// src/lib/chapters.ts
+var CHAPTERS = [
+  {
+    id: "k1",
+    n: "Erste Schritte",
+    sub: "Inflation, Aktien und B\xF6rse",
+    icon: "rocket",
+    color: "#1F9D6B",
+    edge: "#187A53",
+    lessons: ["inflation", "aktie", "boerse"],
+    miles: [{ id: "k1-kiste", kind: "chest", after: "aktie", coins: 15 }]
+  },
+  {
+    id: "k2",
+    n: "Kurse lesen",
+    sub: "Charts, Gewinn und Risiko",
+    icon: "stats-chart",
+    color: "#2F80ED",
+    edge: "#2463B8",
+    lessons: ["chart", "wege", "risiko"],
+    miles: [{ id: "k2-kiste", kind: "chest", after: "risiko", coins: 20 }]
+  },
+  {
+    id: "k3",
+    n: "ETF und Sparplan",
+    sub: "Streuen, Zinsen und regelm\xE4\xDFig anlegen",
+    icon: "layers",
+    color: "#8B5CF6",
+    edge: "#6C47BF",
+    lessons: ["etf", "zins", "panik", "sparplan"],
+    miles: [{ id: "k3-kiste", kind: "chest", after: "panik", coins: 25 }]
+  },
+  {
+    id: "k4",
+    n: "So funktioniert Handel",
+    sub: "Orders, Handelszeiten und Kosten",
+    icon: "swap-horizontal",
+    color: "#F59E0B",
+    edge: "#BF7B08",
+    lessons: ["orderarten", "handelszeiten", "liquiditaet", "gebuehren"],
+    miles: [{ id: "k4-kiste", kind: "chest", after: "liquiditaet", coins: 30 }]
+  },
+  {
+    id: "k5",
+    n: "Fonds und Indizes",
+    sub: "Index, Factsheet, aktiv oder passiv",
+    icon: "pie-chart",
+    color: "#EC4899",
+    edge: "#B83877",
+    lessons: ["index", "factsheet", "thesaurierend", "aktivfond"],
+    miles: [{ id: "k5-boss", kind: "boss", after: "aktivfond" }]
+  },
+  {
+    id: "k6",
+    n: "Streuung und Portfolio",
+    sub: "Risiko verteilen, Gleichgewicht halten",
+    icon: "shield-checkmark",
+    color: "#14B8A6",
+    edge: "#0F8F81",
+    lessons: ["streuung", "korrelation", "rebalance"],
+    miles: [{ id: "k6-kiste", kind: "chest", after: "korrelation", coins: 35 }]
+  },
+  {
+    id: "k7",
+    n: "Nachrichten und Schutz",
+    sub: "Quellen pr\xFCfen, Betrug erkennen",
+    icon: "newspaper",
+    color: "#EF4444",
+    edge: "#BA3535",
+    lessons: ["schlagzeile", "quellen", "betrug", "einlage"],
+    miles: [{ id: "k7-kiste", kind: "chest", after: "betrug", coins: 40 }]
+  },
+  {
+    id: "k8",
+    n: "Zinsen und Anleihen",
+    sub: "Kaufkraft, Puffer und feste Zinsen",
+    icon: "cash",
+    color: "#0EA5E9",
+    edge: "#0A80B5",
+    lessons: ["realzins", "notgroschen", "anleihe", "zinsrisiko"],
+    miles: [{ id: "k8-kiste", kind: "chest", after: "notgroschen", coins: 45 }]
+  },
+  {
+    id: "k9",
+    n: "Aktien genauer ansehen",
+    sub: "Arten, Kennzahlen und Berichte",
+    icon: "business",
+    color: "#84CC16",
+    edge: "#669F11",
+    lessons: ["aktienarten", "rueckkauf", "kennzahlen", "bericht"],
+    miles: [{ id: "k9-kiste", kind: "chest", after: "kennzahlen", coins: 50 }]
+  },
+  {
+    id: "k10",
+    n: "Rendite und Zeit",
+    sub: "Rechnen mit Prozent, Reihenfolge und Betrag",
+    icon: "calculator",
+    color: "#6366F1",
+    edge: "#4D4FBB",
+    lessons: ["renditerechnen", "reihenfolge", "betrag"],
+    miles: [{ id: "k10-boss", kind: "boss", after: "betrag" }]
+  },
+  {
+    id: "k11",
+    n: "W\xE4hrungen und Sachwerte",
+    sub: "Wechselkurse, Immobilien, Rohstoffe",
+    icon: "earth",
+    color: "#F97316",
+    edge: "#C25911",
+    lessons: ["wechselkurs", "waehrungsrisiko", "immobilie", "rohstoff"],
+    miles: [{ id: "k11-kiste", kind: "chest", after: "waehrungsrisiko", coins: 55 }]
+  },
+  {
+    id: "k12",
+    n: "Krypto verstehen",
+    sub: "Blockchain, Wallet und Risiko",
+    icon: "logo-bitcoin",
+    color: "#EAB308",
+    edge: "#B68B06",
+    lessons: ["blockchain", "wallet", "kryptorisiko", "stablecoin"],
+    miles: [{ id: "k12-kiste", kind: "chest", after: "wallet", coins: 60 }]
+  },
+  {
+    id: "k13",
+    n: "Kopf und Gef\xFChle",
+    sub: "FOMO und Denkfehler erkennen",
+    icon: "bulb",
+    color: "#D946EF",
+    edge: "#A936BA",
+    lessons: ["fomo", "verzerrung"],
+    miles: [{ id: "k13-kiste", kind: "chest", after: "verzerrung", coins: 70 }]
+  }
+];
+function buildChapters(ids, base = CHAPTERS) {
+  const known = new Set(ids);
+  const list = base.map((c) => ({ ...c, lessons: c.lessons.filter((id) => known.has(id)), miles: c.miles.filter((m) => known.has(m.after)) })).filter((c) => c.lessons.length > 0);
+  if (!list.length) return ids.length ? [{ id: "k0", n: "Lektionen", sub: "Alle Lektionen", icon: "book", color: "#1F9D6B", edge: "#157A52", lessons: ids, miles: [] }] : [];
+  const used = new Set(list.flatMap((c) => c.lessons));
+  const extra = ids.filter((id) => !used.has(id));
+  if (extra.length) list[list.length - 1] = { ...list[list.length - 1], lessons: [...list[list.length - 1].lessons, ...extra] };
+  return list;
+}
+var _pk = "";
+var _po = [];
+function pathOrder(ids) {
+  const key = ids.join(",");
+  if (key !== _pk) {
+    _pk = key;
+    _po = buildChapters(ids).flatMap((c) => c.lessons);
+  }
+  return _po;
+}
+function unlocked(k, lessons, isDone2, all = false) {
+  const l = lessons[k];
+  if (!l || l.soon) return false;
+  if (all || isDone2(l.id)) return true;
+  const order2 = pathOrder(lessons.map((x) => x.id));
+  const pos = order2.indexOf(l.id);
+  return pos <= 0 || isDone2(order2[pos - 1]);
+}
+
 // src/components/Lessons.ts
 var LESSONS = [
   // 1 ------------------------------------------------------------
@@ -23645,6 +23810,8 @@ var LESSONS = [
   ...MORE_LESSONS,
   ...EXTRA_LESSONS
 ];
+var RANK = new Map(CHAPTERS.flatMap((c) => c.lessons).map((id, i) => [id, i]));
+LESSONS.sort((a, b) => (RANK.get(a.id) ?? 999) - (RANK.get(b.id) ?? 999));
 LESSONS.forEach(
   (l, li) => l.quiz.forEach((q) => {
     if (q.type && q.type !== "mc") return;
@@ -24147,245 +24314,6 @@ var BOSS_HEARTS = 3;
 var winReward = (hearts, best) => ({ xp: 25 + hearts * 5, coins: 20 + hearts * 5 + Math.min(best, 6) * 3 });
 var loseReward = (hits) => ({ xp: Math.min(hits, 7) * 2, coins: hits * 3 });
 
-// src/lib/chapters.ts
-var CHAPTERS = [
-  {
-    id: "k1",
-    n: "Preise und Aktien",
-    sub: "Anf\xE4nger",
-    icon: "rocket",
-    color: "#1F9D6B",
-    edge: "#157A52",
-    lessons: ["inflation", "aktie"],
-    miles: [{ id: "k1-kiste", kind: "chest", after: "aktie", coins: 15 }]
-  },
-  {
-    id: "k2",
-    n: "B\xF6rse und Chart",
-    sub: "Anf\xE4nger",
-    icon: "stats-chart",
-    color: "#1F9D6B",
-    edge: "#157A52",
-    lessons: ["boerse", "chart"],
-    miles: [{ id: "k1-boss", kind: "boss", after: "chart" }]
-  },
-  {
-    id: "k3",
-    n: "Risiko verstehen",
-    sub: "Anf\xE4nger",
-    icon: "shield-checkmark",
-    color: "#2F80ED",
-    edge: "#1F5FB8",
-    lessons: ["wege", "risiko"],
-    miles: [{ id: "k2-kiste", kind: "chest", after: "risiko", coins: 20 }]
-  },
-  {
-    id: "k4",
-    n: "ETF und Zinsen",
-    sub: "Anf\xE4nger",
-    icon: "layers",
-    color: "#2F80ED",
-    edge: "#1F5FB8",
-    lessons: ["etf", "zins"],
-    miles: [{ id: "k2-boss", kind: "boss", after: "etf" }]
-  },
-  {
-    id: "k5",
-    n: "Ruhe und Sparplan",
-    sub: "Anf\xE4nger",
-    icon: "trophy",
-    color: "#8B5CF6",
-    edge: "#6A3FD0",
-    lessons: ["panik", "sparplan"],
-    miles: [{ id: "k3-kiste", kind: "chest", after: "panik", coins: 25 }, { id: "k3-boss", kind: "boss", after: "sparplan" }]
-  },
-  {
-    id: "m1",
-    n: "Orders und Kosten",
-    sub: "Mittelstufe",
-    icon: "swap-horizontal",
-    color: "#1F9D6B",
-    edge: "#157A52",
-    lessons: ["orderarten", "gebuehren"],
-    miles: [{ id: "m1-boss", kind: "boss", after: "gebuehren" }]
-  },
-  {
-    id: "m2",
-    n: "Fonds lesen",
-    sub: "Mittelstufe",
-    icon: "document-text",
-    color: "#1F9D6B",
-    edge: "#157A52",
-    lessons: ["factsheet", "index"],
-    miles: [{ id: "m2-kiste", kind: "chest", after: "index", coins: 20 }]
-  },
-  {
-    id: "m3",
-    n: "Nachrichten und Streuung",
-    sub: "Mittelstufe",
-    icon: "newspaper",
-    color: "#2F80ED",
-    edge: "#1F5FB8",
-    lessons: ["schlagzeile", "streuung"],
-    miles: [{ id: "m3-boss", kind: "boss", after: "streuung" }]
-  },
-  {
-    id: "m4",
-    n: "Krypto-Grundlagen",
-    sub: "Mittelstufe",
-    icon: "link",
-    color: "#2F80ED",
-    edge: "#1F5FB8",
-    lessons: ["blockchain", "wallet"],
-    miles: [{ id: "m4-kiste", kind: "chest", after: "wallet", coins: 20 }]
-  },
-  {
-    id: "m5",
-    n: "Krypto-Risiken",
-    sub: "Mittelstufe",
-    icon: "warning",
-    color: "#C47B2B",
-    edge: "#8C5718",
-    lessons: ["kryptorisiko", "stablecoin"],
-    miles: [{ id: "m5-boss", kind: "boss", after: "stablecoin" }]
-  },
-  {
-    id: "a1",
-    n: "Berichte lesen",
-    sub: "Fortgeschritten",
-    icon: "calculator",
-    color: "#8B5CF6",
-    edge: "#6A3FD0",
-    lessons: ["kennzahlen", "bericht"],
-    miles: [{ id: "a1-boss", kind: "boss", after: "bericht" }]
-  },
-  {
-    id: "a2",
-    n: "Portfolio",
-    sub: "Fortgeschritten",
-    icon: "git-compare",
-    color: "#8B5CF6",
-    edge: "#6A3FD0",
-    lessons: ["korrelation", "rebalance"],
-    miles: [{ id: "a2-kiste", kind: "chest", after: "rebalance", coins: 30 }]
-  },
-  {
-    id: "a3",
-    n: "Quellen und Zeithorizont",
-    sub: "Fortgeschritten",
-    icon: "library",
-    color: "#C47B2B",
-    edge: "#8C5718",
-    lessons: ["quellen", "betrag"],
-    miles: [{ id: "a3-boss", kind: "boss", after: "betrag" }]
-  },
-  {
-    id: "b1",
-    n: "Kaufkraft und Puffer",
-    sub: "Aufbau",
-    icon: "wallet",
-    color: "#1F9D6B",
-    edge: "#157A52",
-    lessons: ["realzins", "notgroschen"],
-    miles: [{ id: "b1-kiste", kind: "chest", after: "notgroschen", coins: 20 }]
-  },
-  {
-    id: "b2",
-    n: "Anleihen",
-    sub: "Aufbau",
-    icon: "document-text",
-    color: "#1F9D6B",
-    edge: "#157A52",
-    lessons: ["anleihe", "zinsrisiko"],
-    miles: [{ id: "b2-boss", kind: "boss", after: "zinsrisiko" }]
-  },
-  {
-    id: "b3",
-    n: "Fonds im Detail",
-    sub: "Aufbau",
-    icon: "layers",
-    color: "#2F80ED",
-    edge: "#1F5FB8",
-    lessons: ["thesaurierend", "aktivfond"],
-    miles: [{ id: "b3-kiste", kind: "chest", after: "aktivfond", coins: 25 }]
-  },
-  {
-    id: "b4",
-    n: "Aktien im Detail",
-    sub: "Aufbau",
-    icon: "git-compare",
-    color: "#2F80ED",
-    edge: "#1F5FB8",
-    lessons: ["aktienarten", "rueckkauf"],
-    miles: [{ id: "b4-boss", kind: "boss", after: "rueckkauf" }]
-  },
-  {
-    id: "b5",
-    n: "W\xE4hrungen",
-    sub: "Aufbau",
-    icon: "swap-horizontal",
-    color: "#8B5CF6",
-    edge: "#6A3FD0",
-    lessons: ["wechselkurs", "waehrungsrisiko"],
-    miles: [{ id: "b5-kiste", kind: "chest", after: "waehrungsrisiko", coins: 25 }]
-  },
-  {
-    id: "b6",
-    n: "Kopf und Muster",
-    sub: "Aufbau",
-    icon: "eye",
-    color: "#8B5CF6",
-    edge: "#6A3FD0",
-    lessons: ["fomo", "verzerrung"],
-    miles: [{ id: "b6-boss", kind: "boss", after: "verzerrung" }]
-  },
-  {
-    id: "b7",
-    n: "Schutz und Betrug",
-    sub: "Aufbau",
-    icon: "warning",
-    color: "#C47B2B",
-    edge: "#8C5718",
-    lessons: ["betrug", "einlage"],
-    miles: [{ id: "b7-kiste", kind: "chest", after: "einlage", coins: 30 }]
-  },
-  {
-    id: "b8",
-    n: "Rendite rechnen",
-    sub: "Aufbau",
-    icon: "calculator",
-    color: "#C47B2B",
-    edge: "#8C5718",
-    lessons: ["renditerechnen", "reihenfolge"],
-    miles: [{ id: "b8-boss", kind: "boss", after: "reihenfolge" }]
-  },
-  {
-    id: "b9",
-    n: "Handel",
-    sub: "Aufbau",
-    icon: "time",
-    color: "#1F9D6B",
-    edge: "#157A52",
-    lessons: ["handelszeiten", "liquiditaet"],
-    miles: [{ id: "b9-kiste", kind: "chest", after: "liquiditaet", coins: 25 }]
-  },
-  {
-    id: "b10",
-    n: "Sachwerte",
-    sub: "Aufbau",
-    icon: "business",
-    color: "#2F80ED",
-    edge: "#1F5FB8",
-    lessons: ["immobilie", "rohstoff"],
-    miles: [{ id: "b10-boss", kind: "boss", after: "rohstoff" }]
-  }
-];
-function unlocked(k, lessons, isDone2, all = false) {
-  const l = lessons[k];
-  if (!l || l.soon) return false;
-  return all || isDone2(l.id) || k === 0 || isDone2(lessons[k - 1].id);
-}
-
 // src/lib/levels.ts
 var LEVELS = [
   { n: "B\xF6rsen-Azubi", at: 0, icon: "leaf", color: "#1F9D6B", coins: 0 },
@@ -24405,11 +24333,12 @@ var levelOf = (xp) => {
 
 // src/lib/profile.ts
 var DAILY_GOALS = [10, 20, 30, 50];
-var emptyProfile = { onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: "robot", badge: "", theme: "wald", owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0 };
+var emptyProfile = { name: "", onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: "robot", badge: "", theme: "wald", owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0 };
 var dayNumber = (ms, tzOffsetMin = 0) => Math.floor((ms - tzOffsetMin * 6e4) / 864e5);
 var weekNumber = (day2) => Math.floor((day2 + 3) / 7);
 var freshProfile = (o) => ({
   ...emptyProfile,
+  name: o.name,
   onboarded: true,
   level: 1,
   coins: o.coins,
@@ -24458,6 +24387,7 @@ function markActive(p, today2) {
 // src/lib/shop.ts
 var ITEMS = [
   { id: "freeze", k: "freeze", e: "freeze", n: "Streak-Freeze", d: "Rettet deine Serie 1 Tag", c: 50 },
+  { id: "herzen", k: "heart", e: "heart", n: "Leben auff\xFCllen", d: "Alle Leben sofort wieder voll", c: 25 },
   { id: "robot", k: "avatar", e: "robot", n: "Robo", d: "Avatar", c: 0 },
   { id: "bear", k: "avatar", e: "bear", n: "B\xE4r", d: "Avatar", c: 40 },
   { id: "cat", k: "avatar", e: "cat", n: "Katze", d: "Avatar", c: 40 },
@@ -24471,12 +24401,24 @@ var ITEMS = [
   { id: "neon", k: "theme", e: "neon", n: "Neon Mint", d: "Theme", c: 70 },
   { id: "cyber", k: "theme", e: "cyber", n: "Cyberpunk", d: "Theme", c: 90 },
   { id: "ocean", k: "theme", e: "ocean", n: "Ocean Blue", d: "Theme", c: 70 },
+  { id: "berry", k: "theme", e: "berry", n: "Beere", d: "Theme", c: 60 },
+  { id: "candy", k: "theme", e: "candy", n: "Candy", d: "Theme", c: 60 },
+  { id: "mint", k: "theme", e: "mint", n: "Minze", d: "Theme", c: 70 },
+  { id: "sky", k: "theme", e: "sky", n: "Himmel", d: "Theme", c: 70 },
+  { id: "lava", k: "theme", e: "lava", n: "Lava", d: "Theme", c: 80 },
+  { id: "gold", k: "theme", e: "gold", n: "Gold", d: "Theme", c: 100 },
   { id: "star", k: "badge", e: "star", n: "Star", d: "Profil-Badge", c: 40 },
   { id: "bolt", k: "badge", e: "bolt", n: "Blitz", d: "Profil-Badge", c: 50 },
   { id: "flame", k: "badge", e: "flame", n: "Flamme", d: "Profil-Badge", c: 60 },
   { id: "trophy", k: "badge", e: "trophy", n: "Pokal", d: "Profil-Badge", c: 80 },
   { id: "crown", k: "badge", e: "crown", n: "Krone", d: "Profil-Badge", c: 100 },
-  { id: "diamond", k: "badge", e: "diamond", n: "Diamant", d: "Profil-Badge", c: 120 }
+  { id: "diamond", k: "badge", e: "diamond", n: "Diamant", d: "Profil-Badge", c: 120 },
+  { id: "shield", k: "badge", e: "shield", n: "Schild", d: "Profil-Badge", c: 60 },
+  { id: "leaf", k: "badge", e: "leaf", n: "Blatt", d: "Profil-Badge", c: 60 },
+  { id: "sparkle", k: "badge", e: "sparkle", n: "Funke", d: "Profil-Badge", c: 70 },
+  { id: "bulb", k: "badge", e: "bulb", n: "Idee", d: "Profil-Badge", c: 70 },
+  { id: "medal", k: "badge", e: "medal", n: "Medaille", d: "Profil-Badge", c: 90 },
+  { id: "planet", k: "badge", e: "planet", n: "Planet", d: "Profil-Badge", c: 110 }
 ];
 var slotValue = (it) => it.k === "theme" ? it.id : it.e;
 var FREE = /* @__PURE__ */ new Set(["robot", "wald"]);
@@ -24493,6 +24435,8 @@ var LearningError = class extends Error {
     this.status = status;
     this.code = code;
   }
+  status;
+  code;
 };
 var today = (c) => dayNumber(c.now, c.tzOffset);
 var lessonIndex = (id) => LESSONS.findIndex((l) => l.id === id);
@@ -24640,6 +24584,7 @@ function shop(c, itemId) {
     if (it.k !== "freeze" && has) return { ...p, [it.k]: slotValue(it) };
     if (p.coins < it.c) throw new LearningError(409, "no_coins", "Nicht genug M\xFCnzen.");
     c.db.prepare("INSERT INTO reward_events (user_id, ts, day, source, ref, xp, coins) VALUES (?, ?, ?, ?, ?, ?, ?)").run(c.userId, c.now, today(c), "shop", it.id, 0, -it.c);
+    if (it.k === "heart") return { ...p, coins: p.coins - it.c };
     if (it.k === "freeze") return { ...p, coins: p.coins - it.c, freezes: p.freezes + 1 };
     return { ...p, coins: p.coins - it.c, owned: [...p.owned, it.id], [it.k]: slotValue(it) };
   });
@@ -24668,6 +24613,11 @@ function patchProfile(c, patch) {
       }
       n.prog = out;
     }
+    if (patch.name !== void 0) {
+      const nm = typeof patch.name === "string" ? patch.name.replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim() : "";
+      if (nm.length < 1 || nm.length > 20) throw new LearningError(422, "invalid", "Der Name muss 1 bis 20 Zeichen lang sein.");
+      n.name = nm;
+    }
     if (patch.onboarded === true && !p.onboarded) {
       n.onboarded = true;
       const lv = patch.level;
@@ -24684,11 +24634,24 @@ function patchProfile(c, patch) {
     return n;
   });
 }
+function devGrant(c, xp, coins) {
+  if (!c.devTools) throw new LearningError(403, "dev_only", "Nur im Entwicklermodus verf\xFCgbar.");
+  return action(c, (p, ev) => grant(c, p, ev, "dev", null, xp, coins));
+}
 function resetPath(c) {
   if (!c.devTools) throw new LearningError(403, "dev_only", "Nur im Entwicklermodus verf\xFCgbar.");
   return action(c, (p) => {
     c.db.prepare("DELETE FROM lesson_completions WHERE user_id = ?").run(c.userId);
     return freshProfile(p);
+  });
+}
+function resetAll(c) {
+  if (!c.devTools) throw new LearningError(403, "dev_only", "Nur im Entwicklermodus verf\xFCgbar.");
+  return action(c, () => {
+    c.db.prepare("DELETE FROM lesson_completions WHERE user_id = ?").run(c.userId);
+    c.db.prepare("DELETE FROM reward_events WHERE user_id = ?").run(c.userId);
+    c.db.prepare("DELETE FROM sim_games WHERE user_id = ?").run(c.userId);
+    return { ...emptyProfile };
   });
 }
 function saveSim(c, data) {
@@ -24721,6 +24684,7 @@ var MarketDataError = class extends Error {
     super(message);
     this.code = code;
   }
+  code;
 };
 var splitKey = (key) => {
   const [symbol2, mic] = key.split(":");
@@ -24845,6 +24809,28 @@ function seedCatalog(db, now) {
 var UNIVERSE = CATALOG.map((asset) => ({ key: asset.key, name: asset.name, group: asset.group, about: "" }));
 var curated = (key) => UNIVERSE.find((item) => item.key === key) ?? null;
 var curatedType = (key) => catalogByKey(key)?.instrumentType ?? null;
+
+// server/src/market/starter.ts
+var STARTER_KEYS = [
+  "AAPL:NASDAQ",
+  "SONY:NYSE",
+  "NKE:NYSE",
+  "SPOT:NYSE",
+  "KO:NYSE",
+  "MCD:NYSE",
+  "DIS:NYSE",
+  "NFLX:NASDAQ",
+  "NVDA:NASDAQ",
+  "TSLA:NASDAQ",
+  "GOOGL:NASDAQ",
+  "SAP:NYSE",
+  "VOO:NYSE ARCA",
+  "URTH:NYSE ARCA",
+  "BTC:CRYPTO"
+];
+var SET = new Set(STARTER_KEYS);
+var isStarter = (key) => SET.has(key);
+var STARTER_RANGES = ["1M", "6M", "1Y"];
 
 // server/src/knowledge/policy.ts
 var FIELD_LABEL = {
@@ -27080,7 +27066,7 @@ function tanh(x) {
 function trunc(x) {
   return finalise(x = new this(x), x.e + 1, 1);
 }
-P[Symbol.for("nodejs.util.inspect.custom")] = P.toString;
+P[/* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom")] = P.toString;
 P[Symbol.toStringTag] = "Decimal";
 var Decimal = P.constructor = clone2(DEFAULTS);
 LN10 = new Decimal(LN10);
@@ -27265,6 +27251,7 @@ var SettlementError = class extends Error {
     super(code);
     this.code = code;
   }
+  code;
 };
 function averageFillPrices(orders) {
   const pos = /* @__PURE__ */ new Map();
@@ -27308,6 +27295,8 @@ var OrderError = class extends Error {
     this.status = status;
     this.code = code;
   }
+  status;
+  code;
 };
 function orderView(o) {
   const total2 = o.gross_amount && o.fee ? o.side === "buy" ? new D(o.gross_amount).add(o.fee) : new D(o.gross_amount).sub(o.fee) : null;
@@ -28082,6 +28071,9 @@ var RateGate = class {
     this.now = now;
     this.sleep = sleep;
   }
+  perMinute;
+  now;
+  sleep;
   next = 0;
   chain = Promise.resolve();
   take() {
@@ -28104,6 +28096,8 @@ var UpstreamError = class extends Error {
     this.status = status;
     this.kind = kind;
   }
+  status;
+  kind;
 };
 var redact = (url2) => url2.replace(/([?&](apiKey|apikey|api_key)=)[^&]+/g, "$1***");
 async function getJson(deps, url2, headers, opts = {}) {
@@ -29080,6 +29074,27 @@ function createApp(deps) {
       trading: { currency: "EUR", startingCash: cfg.trading.startingCash, fee: cfg.trading.feePerTrade, minOrderValue: cfg.trading.minOrderValue, maxQuoteAgeSec: cfg.trading.maxQuoteAgeSec, orderExpiryDays: cfg.trading.orderExpiryDays, marketOrderReserveBuffer: cfg.trading.marketOrderReserveBuffer }
     })
   );
+  app2.get("/api/public/quotes", async (c) => {
+    const quotes = await market.getQuotes([...STARTER_KEYS], { priority: "low" });
+    const fx = await market.fxToEur("USD", { priority: "low" });
+    c.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=900");
+    c.header("Access-Control-Allow-Origin", "*");
+    return c.json({
+      quotes: Object.fromEntries(STARTER_KEYS.map((k) => [k, quoteJson(quotes[k])])),
+      usdToEur: fx.ok ? fx.rate.toDecimalPlaces(8).toFixed() : null,
+      at: now()
+    });
+  });
+  app2.get("/api/public/history/:key", async (c) => {
+    const key = decodeURIComponent(c.req.param("key") ?? "");
+    c.header("Access-Control-Allow-Origin", "*");
+    if (!isStarter(key)) return err(c, 404, "not_found", "Diesen Wert gibt es ohne Konto nicht.");
+    const range = c.req.query("range") ?? "1M";
+    if (!STARTER_RANGES.includes(range)) return err(c, 422, "invalid_range", "Ung\xFCltiger Zeitraum.");
+    const h = await market.history(key, range);
+    c.header("Cache-Control", "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400");
+    return c.json({ ...h.value, fetchedAt: h.fetchedAt, fallback: h.stale });
+  });
   const creds = external_exports.object({
     username: external_exports.string().regex(USERNAME, "Der Benutzername braucht 3 bis 20 Zeichen (Buchstaben, Zahlen, Punkt, Strich, Unterstrich)."),
     password: external_exports.string().min(8, "Das Passwort braucht mindestens 8 Zeichen.").max(200)
@@ -29510,6 +29525,11 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
   });
   app2.post("/api/learning/story", (c) => c.json(withStats(c, storyDone(lctx(c)))));
   app2.post("/api/learning/reset", (c) => c.json(withStats(c, resetPath(lctx(c)))));
+  app2.post("/api/dev/reset-all", (c) => c.json(withStats(c, resetAll(lctx(c)))));
+  app2.post("/api/dev/grant", async (c) => {
+    const b = await body(c, external_exports.object({ xp: external_exports.number().int().min(0).max(5e3), coins: external_exports.number().int().min(0).max(5e3) }));
+    return c.json(withStats(c, devGrant(lctx(c), b.xp, b.coins)));
+  });
   app2.post("/api/shop/:item", (c) => c.json(withStats(c, shop(lctx(c), c.req.param("item")))));
   app2.get("/api/sim", (c) => c.json({ data: loadSim(db, c.get("userId")) }));
   app2.put("/api/sim", async (c) => {
@@ -29727,7 +29747,7 @@ function loadConfig() {
   return {
     env,
     port: num("PORT", 8787),
-    databasePath: str("DATABASE_PATH", "./data/stacks.db"),
+    databasePath: str("DATABASE_PATH", "./data/divito.db"),
     corsOrigins: str("CORS_ORIGINS", "http://localhost:8081,http://localhost:19006").split(",").map((s) => s.trim()).filter(Boolean),
     sessionDays: num("SESSION_DAYS", 30),
     supabase: { url: str("SUPABASE_URL"), serviceRoleKey: str("SUPABASE_SERVICE_ROLE_KEY") },
@@ -29856,6 +29876,9 @@ var FinnhubProvider = class {
     this.fetchImpl = fetchImpl;
     this.now = now;
   }
+  apiKey;
+  fetchImpl;
+  now;
   id = "finnhub";
   calls = [];
   quoteCache = /* @__PURE__ */ new Map();
@@ -30062,6 +30085,9 @@ var CreditLimiter = class {
     this.perDay = perDay;
     this.now = now;
   }
+  perMinute;
+  perDay;
+  now;
   window = [];
   day = "";
   dayUsed = 0;
@@ -30097,6 +30123,9 @@ var MarketService = class {
     this.now = opts.now ?? Date.now;
     this.limiter = new CreditLimiter(opts.creditsPerMinute, opts.creditsPerDay, this.now);
   }
+  provider;
+  fundamentals;
+  opts;
   quotes = /* @__PURE__ */ new Map();
   inflight = /* @__PURE__ */ new Map();
   misc = /* @__PURE__ */ new Map();
@@ -30415,6 +30444,9 @@ var MassiveProvider = class {
     this.fetchImpl = fetchImpl;
     this.now = now;
   }
+  apiKey;
+  fetchImpl;
+  now;
   id = "massive";
   days = /* @__PURE__ */ new Map();
   dayFlight = /* @__PURE__ */ new Map();
@@ -30670,6 +30702,8 @@ var SplitQuotes = class {
     this.us = us;
     this.id = base.id + "+finnhub";
   }
+  base;
+  us;
   id;
   cost(kind, n = 1) {
     return this.base.cost(kind, n);
@@ -30799,6 +30833,8 @@ var TwelveDataProvider = class {
     this.apiKey = apiKey;
     this.fetchImpl = fetchImpl;
   }
+  apiKey;
+  fetchImpl;
   id = "twelvedata";
   cost(kind, n = 1) {
     return kind === "quote" ? n : 1;
@@ -30907,6 +30943,7 @@ var UniverseRunner = class {
     this.sync = { db: o.db, apiKey: o.apiKey, now, fetch: f, gate: this.gate };
     this.logos = { db: o.db, now, fetch: f, massive: { apiKey: o.apiKey, gate: this.gate } };
   }
+  o;
   gate;
   sync;
   logos;
@@ -30998,21 +31035,21 @@ function createRuntime(options) {
     requestsPerMinute: cfg.universe.requestsPerMinute,
     syncIntervalHours: cfg.universe.syncIntervalHours,
     logoBackground: cfg.universe.logoBackground,
-    log: (m) => console.log("[stacks] " + m)
+    log: (m) => console.log("[divito] " + m)
   }) : null;
   const accounts = supabaseAccounts(cfg.supabase.url, cfg.supabase.serviceRoleKey);
-  if ((cfg.supabase.url || cfg.supabase.serviceRoleKey) && !accounts) console.warn("[stacks] Supabase-Konten sind unvollst\xE4ndig oder die Adresse ist nicht https://\u2026.supabase.co. Konten bleiben in der lokalen Datenbank.");
-  else if (accounts) console.log("[stacks] accounts: Supabase");
+  if ((cfg.supabase.url || cfg.supabase.serviceRoleKey) && !accounts) console.warn("[divito] Supabase-Konten sind unvollst\xE4ndig oder die Adresse ist nicht https://\u2026.supabase.co. Konten bleiben in der lokalen Datenbank.");
+  else if (accounts) console.log("[divito] accounts: Supabase");
   const app2 = createApp({ db, market, cfg, universe, accounts });
-  if (!market.configured) console.warn("[stacks] MASSIVE_API_KEY or TWELVE_DATA_API_KEY is not set: market data and trading are disabled until one is configured.");
-  else if (cfg.market.massiveKey) console.log("[stacks] market data: Massive" + (finnhub ? ", US stock prices: Finnhub" : ""));
-  if (!finnhub) console.warn("[stacks] FINNHUB_API_KEY is not set: US stock prices, company profiles, market cap and news are unavailable.");
+  if (!market.configured) console.warn("[divito] MASSIVE_API_KEY or TWELVE_DATA_API_KEY is not set: market data and trading are disabled until one is configured.");
+  else if (cfg.market.massiveKey) console.log("[divito] market data: Massive" + (finnhub ? ", US stock prices: Finnhub" : ""));
+  if (!finnhub) console.warn("[divito] FINNHUB_API_KEY is not set: US stock prices, company profiles, market cap and news are unavailable.");
   let timer;
   if (background) {
     if (universe && cfg.universe.scheduled) universe.start();
-    else if (!universe) console.warn("[stacks] MASSIVE_API_KEY is not set: the asset universe is not synchronized.");
+    else if (!universe) console.warn("[divito] MASSIVE_API_KEY is not set: the asset universe is not synchronized.");
     timer = setInterval(() => {
-      processPendingOrders({ db, market, cfg: cfg.trading, now: Date.now }).catch((e) => console.error("[stacks] order matcher", e));
+      processPendingOrders({ db, market, cfg: cfg.trading, now: Date.now }).catch((e) => console.error("[divito] order matcher", e));
     }, cfg.trading.matcherIntervalSec * 1e3);
   }
   return {

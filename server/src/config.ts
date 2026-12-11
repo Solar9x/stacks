@@ -17,7 +17,7 @@ export function loadConfig() {
   return {
     env,
     port: num('PORT', 8787),
-    databasePath: str('DATABASE_PATH', './data/stacks.db'),
+    databasePath: str('DATABASE_PATH', './data/divito.db'),
     corsOrigins: str('CORS_ORIGINS', 'http://localhost:8081,http://localhost:19006')
       .split(',')
       .map((s) => s.trim())

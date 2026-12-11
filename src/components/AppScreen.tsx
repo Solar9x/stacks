@@ -1,5 +1,5 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
-import { Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold, useFonts } from '@expo-google-fonts/outfit';
+import { Nunito_600SemiBold, Nunito_800ExtraBold, Nunito_900Black, useFonts } from '@expo-google-fonts/nunito';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StatusBar, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { Text } from './Extras';
 import MainApp from './MainApp';
 import Onboarding from './Onboarding';
 import { Btn } from './ui';
+import { LOCAL_MODE } from '../lib/localMode';
 import { api, API_URL, getConfig, setUnauthorizedHandler, type ServerConfig } from '../lib/api';
 import { C, prefs, themeBus } from '../lib/feedback';
 import { getToken, setToken } from '../lib/session';
@@ -35,7 +36,7 @@ function Offline({ msg, retry }: { msg: string; retry: () => void }) {
 }
 
 export default function AppScreen() {
-const [fontsOk] = useFonts({ Outfit_400Regular, Outfit_500Medium, Outfit_600SemiBold, Outfit_700Bold });
+const [fontsOk] = useFonts({ Nunito_600SemiBold, Nunito_800ExtraBold, Nunito_900Black });
 const [authed, setAuthed] = useState<boolean | null>(null);
 const [cfg, setCfg] = useState<ServerConfig | null>(null);
 const [cfgErr, setCfgErr] = useState<string | null>(null);
@@ -55,6 +56,7 @@ useEffect(() => {
   setUnauthorizedHandler(() => setAuthed(false));
   let stop = false;
   (async () => {
+    if (LOCAL_MODE) { if (!stop) setAuthed(true); return; } // ohne Konto: direkt in die App
     if (Platform.OS === 'web' && location.hash.length > 1) {
       const hash = new URLSearchParams(location.hash.slice(1));
       const token = hash.get('auth');
@@ -93,8 +95,8 @@ if (!store.profile) {
   if (store.error) return <Frame>{bar}<Offline msg={store.error} retry={store.act.reload} /></Frame>;
   return spinner;
 }
-if (!store.profile.onboarded) {
-return <Frame>{bar}<Onboarding onDone={(level) => store.update({ onboarded: true, level })} /></Frame>;
+if (!store.profile.onboarded || !store.profile.name) { // erster Start oder noch kein Name: zuerst fragen, wie wir dich nennen sollen
+return <Frame>{bar}<Onboarding onDone={(name) => store.update({ onboarded: true, level: 1, name })} /></Frame>;
 }
 return <Frame>{bar}<MainApp store={store} cfg={cfg} onLogout={logout} /></Frame>;
 }
