@@ -45,5 +45,7 @@ app-example
 # local env and data
 .env
 .vercel
+# local editor settings (Cursor). Each person keeps their own.
+.cursor/
 server/data/
 server/node_modules/
