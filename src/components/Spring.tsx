@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Animated as RNAnimated, Easing as RNEasing, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { feedback } from '../lib/feedback';
 
 const pressIn = { damping: 22, stiffness: 520, mass: 0.35 };
@@ -36,7 +36,6 @@ export function SpringPressable({ onPress, style, children, disabled, haptic = t
   );
 }
 
-// XP-Balken, der flüssig zum neuen Wert läuft
 // Sanftes Einblenden von unten, gestaffelt über i (wie die Kacheln auf der Übersicht).
 // Nutzt den nativen Animations-Treiber, damit es auch auf älteren Handys flüssig bleibt.
 export function FadeUp({ i = 0, children, style }: { i?: number; children: any; style?: any }) {
@@ -47,6 +46,33 @@ export function FadeUp({ i = 0, children, style }: { i?: number; children: any; 
   return <RNAnimated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>{children}</RNAnimated.View>;
 }
 
+// Feedback für eine Antwort. state: 'ok' = richtig, 'bad' = falsch, 'dim' = nicht gewählt, '' = neutral.
+// Richtig: kurzes weiches Aufspringen und ein grüner Ring, der ausleuchtet.
+// Falsch: weiches Wackeln mit abklingendem Ausschlag und ein roter Ring, ohne hektisches Ruckeln.
+export function FeedbackFx({ state, children, radius = 16, style }: { state?: string; children: any; radius?: number; style?: any }) {
+  const pop = useSharedValue(1), sx = useSharedValue(0), glow = useSharedValue(0), dim = useSharedValue(1);
+  useEffect(() => {
+    if (state === 'ok') {
+      pop.value = withSequence(withTiming(1.045, { duration: 150, easing: Easing.out(Easing.cubic) }), withSpring(1, { damping: 10, stiffness: 230, mass: 0.6 }));
+      glow.value = withSequence(withTiming(1, { duration: 170, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 950, easing: Easing.out(Easing.quad) }));
+    } else if (state === 'bad') {
+      sx.value = withSequence(...[9, -7, 5, -3, 1.5, 0].map((v) => withTiming(v, { duration: 62, easing: Easing.inOut(Easing.sin) })));
+      glow.value = withSequence(withTiming(1, { duration: 120 }), withTiming(0, { duration: 700, easing: Easing.out(Easing.quad) }));
+    }
+    dim.value = withTiming(state === 'dim' ? 0.4 : 1, { duration: 260, easing: Easing.out(Easing.cubic) });
+  }, [state]);
+  const body = useAnimatedStyle(() => ({ opacity: dim.value, transform: [{ translateX: sx.value }, { scale: pop.value }] }));
+  const ring = useAnimatedStyle(() => ({ opacity: glow.value, transform: [{ scale: 1.06 - glow.value * 0.06 }] }));
+  const col = state === 'bad' ? '#FF7A6E' : '#5DDE9A';
+  return (
+    <Animated.View style={[style, body]}>
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: radius + 4, borderWidth: 3, borderColor: col }, ring]} />
+      {children}
+    </Animated.View>
+  );
+}
+
+// XP-Balken, der flüssig zum neuen Wert läuft
 export function XPBar({ value, max = 100, dark }: { value: number; max?: number; dark?: boolean }) {
   const p = useSharedValue(0);
   useEffect(() => {

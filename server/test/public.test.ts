@@ -41,6 +41,30 @@ describe('Kurse ohne Konto', () => {
     expect((await get('/api/public/history/' + encodeURIComponent('AAPL:NASDAQ') + '?range=1Y')).status).toBe(200);
   });
 
+  it('liefert für Sony, Nike und Spotify ein geprüftes Ersatz-Logo', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>';
+    const calls: string[] = [];
+    const logoFetch = (async (url: string) => {
+      calls.push(url);
+      if (url.includes('spotify')) return new Response(svg, { status: 200, headers: { 'content-type': 'image/svg+xml', 'x-logo-fallback': 'tile' } }); // nur eine Buchstaben-Kachel
+      if (url.includes('nike')) return new Response('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', { status: 200, headers: { 'content-type': 'image/svg+xml' } });
+      return new Response(svg, { status: 200, headers: { 'content-type': 'image/svg+xml' } });
+    }) as unknown as typeof fetch;
+    app = createApp({ db: s.db, market: s.market, cfg: s.cfg, now: s.clock.now, logoFetch });
+    const q = await get('/api/public/quotes');
+    expect(q.json.logos['SONY:NYSE']).toBe('/api/public/logo/' + encodeURIComponent('SONY:NYSE'));
+    const sony = await app.request('/api/public/logo/' + encodeURIComponent('SONY:NYSE'));
+    expect(sony.status).toBe(200);
+    expect(sony.headers.get('Content-Type')).toContain('svg');
+    expect(sony.headers.get('Cross-Origin-Resource-Policy')).toBe('cross-origin');
+    expect(calls[0]).toBe('https://logoapi.sh/icon/sony.com.svg');
+    await app.request('/api/public/logo/' + encodeURIComponent('SONY:NYSE'));
+    expect(calls.filter((u) => u.includes('sony'))).toHaveLength(1); // zweiter Abruf aus dem Speicher
+    expect((await app.request('/api/public/logo/' + encodeURIComponent('SPOT:NYSE'))).status).toBe(404); // Kachel abgelehnt
+    expect((await app.request('/api/public/logo/' + encodeURIComponent('NKE:NYSE'))).status).toBe(404); // Skript abgelehnt
+    expect((await app.request('/api/public/logo/' + encodeURIComponent('AMD:NASDAQ'))).status).toBe(404); // nicht in der Liste
+  });
+
   it('lässt alle anderen Kursabfragen hinter der Anmeldung', async () => {
     expect((await get('/api/market/quotes?keys=AAPL:NASDAQ')).status).toBe(401);
   });

@@ -40,7 +40,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'inflation', title: 'Warum nicht einfach Sparbuch?', icon: 'wallet', min: 2, xp: 40, coins: 20,
     cards: [
-      { e: 'pricetag', t: 'Dein Eis wird teurer', x: 'Heute kostet ein Eis 2 €. In ein paar Jahren vielleicht 3 €. Alles wird mit der Zeit etwas teurer. Das nennt man Inflation.', fact: 'Inflation = alles wird nach und nach teurer.' },
+      { e: 'pricetag', t: 'Dein Eis wird teurer', x: 'Heute kostet ein Eis 2 €, in ein paar Jahren vielleicht 3 €. Alles wird mit der Zeit etwas teurer. Das nennt man Inflation.', fact: 'Inflation = alles wird nach und nach teurer.' },
       { e: 'wallet', t: 'Dein Geld wird weniger wert', x: 'Du hast 100 € im Schrank. Die Preise steigen, also kannst du später weniger dafür kaufen. Die Zahl bleibt gleich, aber der Wert schrumpft.', fact: 'Rumliegendes Geld verliert langsam an Kaufkraft.' },
       { e: 'trending-down', t: 'Das Sparbuch hinkt hinterher', x: 'Aufs Sparbuch gibt es oft nur wenig Zinsen. Steigen die Preise schneller, ist dein Geld am Ende trotzdem weniger wert. Es fühlt sich sicher an, kann aber still verlieren.', fact: 'Zu wenig Zinsen: Die Preise laufen davon.' },
       { e: 'rocket', t: 'Darum investieren Leute', x: 'Mit Aktien kann dein Geld mitwachsen, denn Firmen verkaufen ihre Sachen auch teurer. Sicher ist das nie, aber auf lange Sicht oft besser als nur rumliegen.', fact: 'Investieren kann helfen, mit den Preisen mitzuwachsen.' },
@@ -90,10 +90,10 @@ export const LESSONS: Lesson[] = [
   {
     id: 'chart', title: 'Wie lese ich einen Chart?', icon: 'stats-chart', min: 3, xp: 60, coins: 30,
     cards: [
-      { e: 'stats-chart', t: 'Ein Chart ist ein Kurs-Tagebuch', x: 'Ein Chart zeigt, wie sich der Kurs einer Aktie über die Zeit verändert. Unten läuft die Zeit von links nach rechts, an der Seite steht der Preis. Steigt die Linie, wird die Aktie teurer. Fällt sie, wird sie billiger.', fact: 'Chart = der Kurs im Zeitverlauf.' },
-      { e: 'analytics', t: 'Kerzen zeigen mehr', x: 'Statt einer Linie gibt es auch Kerzen-Charts. Jede Kerze steht für einen Zeitabschnitt, zum Beispiel einen Tag. Sie zeigt, wo der Kurs gestartet und geendet hat und wie hoch und tief er dazwischen war. Oft sind steigende Kerzen grün und fallende rot.', fact: 'Eine Kerze = Start, Ende, Hoch und Tief eines Zeitraums.' },
-      { e: 'trending-up', t: 'Zeitraum und Trend', x: 'Über eine Woche wirkt ein Kurs oft wild, über zehn Jahre meist ruhiger. Geht die Linie über längere Zeit nach oben, nennt man das Aufwärtstrend. Geht sie nach unten, ist es ein Abwärtstrend. Kleine Zacken dazwischen sind normal.', fact: 'Trend = die Richtung über längere Zeit.' },
-      { e: 'pulse', t: 'Schwankung und Vorsicht', x: 'Wie stark der Kurs hin und her springt, nennt man Schwankung. Ein Chart zeigt aber nur, was schon passiert ist. Er kann dir Muster zeigen, doch die Zukunft verrät er nicht. Auch ein langer Aufwärtstrend kann drehen.', fact: 'Ein Chart zeigt die Vergangenheit, keine Garantie.' },
+      { e: 'stats-chart', t: 'Ein Chart ist ein Kurs-Tagebuch', x: 'Ein Chart zeigt, wie sich der Kurs einer Aktie über die Zeit verändert. Unten läuft die Zeit von links nach rechts, an der Seite steht der Preis. Steigt die Linie, wird die Aktie teurer, fällt sie, wird sie billiger.', fact: 'Chart = der Kurs im Zeitverlauf.' },
+      { e: 'analytics', t: 'Kerzen zeigen mehr', x: 'Statt einer Linie gibt es auch Kerzen-Charts, bei denen jede Kerze für einen Zeitraum steht, zum Beispiel einen Tag. Sie zeigt Start, Ende, Hoch und Tief des Kurses. Steigende Kerzen sind oft grün, fallende rot.', fact: 'Eine Kerze = Start, Ende, Hoch und Tief eines Zeitraums.' },
+      { e: 'trending-up', t: 'Zeitraum und Trend', x: 'Über eine Woche wirkt ein Kurs oft wild, über zehn Jahre meist ruhiger. Geht die Linie lange nach oben, ist das ein Aufwärtstrend, geht sie lange nach unten, ein Abwärtstrend. Kleine Zacken dazwischen sind normal.', fact: 'Trend = die Richtung über längere Zeit.' },
+      { e: 'pulse', t: 'Schwankung und Vorsicht', x: 'Wie stark der Kurs hin und her springt, nennt man Schwankung. Ein Chart zeigt nur, was schon passiert ist, die Zukunft verrät er nicht. Auch ein langer Aufwärtstrend kann drehen.', fact: 'Ein Chart zeigt die Vergangenheit, keine Garantie.' },
     ],
     quiz: [
       { q: 'Was zeigt ein Chart?', o: ['Wie sich ein Kurs über die Zeit verändert', 'Wie viele Leute in einer Firma arbeiten', 'Was ein Unternehmen herstellt'], a: 0, why: 'Ein Chart zeigt den Kurs im Zeitverlauf.', hint: 'Denk an das Kurs-Tagebuch.', drill: 'chart' },
@@ -160,7 +160,7 @@ export const LESSONS: Lesson[] = [
     cards: [
       { e: 'leaf', t: 'Dein Geld macht Babys', x: 'Auf dein Geld kannst du Zinsen oder Gewinne bekommen. Das ist wie ein Samen, der wächst. Und jetzt kommt der Trick ...', fact: 'Zinsen sind Geld auf dein Geld.' },
       { e: 'snow', t: 'Der Schneeball-Effekt', x: 'Das Geld, das du bekommst, bleibt im Depot. Nächstes Jahr bringt auch dieses Geld wieder Geld. Wie ein Schneeball, der beim Rollen immer größer wird.', fact: 'Zinseszins = Zinsen auf deine Zinsen.' },
-      { e: 'calculator', t: 'Ein Rechenbeispiel', x: '100 € mit 10 % Plus pro Jahr: nach 1 Jahr 110 €, nach 2 Jahren 121 €, nach 3 Jahren 133 €. Jedes Jahr kommt mehr dazu als im Jahr davor. Das ist nur ein Beispiel, keine Garantie.', fact: 'Jedes Jahr wächst es ein Stück schneller.' },
+      { e: 'calculator', t: 'Ein Rechenbeispiel', x: 'Mit 10 % Plus pro Jahr werden aus 100 € erst 110 €, dann 121 €, dann 133 €. Jedes Jahr kommt mehr dazu als im Jahr davor. Das ist nur ein Beispiel, keine Garantie.', fact: 'Jedes Jahr wächst es ein Stück schneller.' },
       { e: 'hourglass', t: 'Zeit ist dein Turbo', x: 'Je früher du startest, desto länger rollt der Schneeball. Auch kleine Beträge können über viele Jahre groß werden. Aber: Kurse schwanken und Gewinne sind nie sicher.', fact: 'Früh anfangen und Geduld haben.' },
     ],
     quiz: [
@@ -175,10 +175,10 @@ export const LESSONS: Lesson[] = [
   {
     id: 'panik', title: 'Warum Panik teuer wird', icon: 'alert-circle', min: 3, xp: 70, coins: 35,
     cards: [
-      { e: 'rainy', t: 'Plötzlich fallen die Kurse', x: 'Manchmal fallen die Kurse schnell, zum Beispiel in einer Krise. Im Frühjahr 2020 verloren viele Börsen innerhalb weniger Wochen rund ein Drittel an Wert. Sein Depot im Minus zu sehen, fühlt sich schlimm an. Das ist ganz normal.', fact: 'Kursrutsche gehören zur Börse dazu.' },
+      { e: 'rainy', t: 'Plötzlich fallen die Kurse', x: 'Manchmal fallen die Kurse schnell, zum Beispiel in einer Krise. Im Frühjahr 2020 verloren viele Börsen in wenigen Wochen rund ein Drittel an Wert. Das fühlt sich schlimm an, gehört aber zur Börse dazu.', fact: 'Kursrutsche gehören zur Börse dazu.' },
       { e: 'flash', t: 'Panik: Alle wollen raus', x: 'Bekommen viele gleichzeitig Angst, verkaufen sie hektisch. Zu viele Verkäufer drücken die Kurse noch tiefer. Wer dabei verkauft, macht aus einem Verlust auf dem Papier einen echten Verlust.', fact: 'Panikverkauf = der Verlust wird echt.' },
       { e: 'calculator', t: 'Die gemeine Rechnung', x: 'Fällt dein Depot um 50 %, brauchst du danach 100 % Plus, um wieder beim Startwert zu landen. Aus 100 € werden erst 50 €, und diese 50 € müssen sich verdoppeln. Je tiefer der Absturz, desto länger der Weg zurück.', fact: 'Minus 50 % braucht Plus 100 % zum Ausgleich.' },
-      { e: 'shield-checkmark', t: 'Ruhe bewahren hilft', x: '2020 erholten sich viele große Märkte nach einigen Monaten. Nach anderen Krisen dauerte es Jahre. Sicher ist nur: Wer in der Panik verkauft, verpasst jede Erholung. Hilfreich sind ein Plan vor dem Kauf, Streuung und nur Geld, das du lange nicht brauchst.', fact: 'Plan, Streuung und Geduld helfen gegen Panik.' },
+      { e: 'shield-checkmark', t: 'Ruhe bewahren hilft', x: '2020 erholten sich viele große Märkte nach einigen Monaten, nach anderen Krisen dauerte es Jahre. Sicher ist nur: Wer in der Panik verkauft, verpasst jede Erholung. Es hilft, vorher einen Plan zu haben, zu streuen und nur Geld anzulegen, das du lange nicht brauchst.', fact: 'Plan, Streuung und Geduld helfen gegen Panik.' },
     ],
     quiz: [
       { q: 'Dein Depot ist um 50 % gefallen. Wie viel Plus brauchst du, um wieder auf den Startwert zu kommen?', o: ['50 %', '75 %', '100 %'], a: 2, why: 'Aus 50 € brauchst du 100 % Plus, damit wieder 100 € daraus werden.', hint: 'Rechne: Aus 100 € werden 50 €. Wie viel muss dazukommen, um wieder 100 € zu haben?' },
@@ -194,8 +194,8 @@ export const LESSONS: Lesson[] = [
     cards: [
       { e: 'calendar', t: 'Klein anfangen, dranbleiben', x: 'Bei einem Sparplan legst du jeden Monat einen festen Betrag an, zum Beispiel 25 €. Das läuft automatisch, wie ein Abo für deine Zukunft. Du musst nicht auf den perfekten Moment warten.', fact: 'Sparplan = fester Betrag, regelmäßig, automatisch.' },
       { e: 'layers', t: 'Am besten mit einem ETF', x: 'Viele Sparpläne laufen in einen Welt-ETF. Mit jeder Rate kaufst du ein kleines Stück vom ganzen Paket. Die Streuung ist schon eingebaut und du musst keine einzelne Firma aussuchen.', fact: 'Sparplan + ETF = einfach und gestreut.' },
-      { e: 'swap-horizontal', t: 'Mal teuer, mal günstig', x: 'Für 25 € bekommst du bei hohen Kursen weniger Anteile und bei niedrigen mehr. Über die Zeit mittelt sich das zu einem Durchschnittspreis. Das ist der Durchschnittskosten-Effekt. Er nimmt dir den Druck, den perfekten Zeitpunkt zu finden.', fact: 'Mal teuer, mal günstig gekauft: Der Preis mittelt sich.' },
-      { e: 'calculator', t: 'Was kleine Beträge schaffen', x: '50 € im Monat sind in 10 Jahren 6.000 €. Bei angenommenen 5 % Plus pro Jahr könnten daraus etwa 7.700 € werden. Das ist nur ein Rechenbeispiel, keine Garantie. Je früher du startest, desto mehr hilft dir der Zinseszins.', fact: 'Früh starten, regelmäßig sparen, Geduld haben.' },
+      { e: 'swap-horizontal', t: 'Mal teuer, mal günstig', x: 'Für 25 € bekommst du bei hohen Kursen weniger Anteile und bei niedrigen mehr. So kaufst du mit der Zeit zu einem Durchschnittspreis, das ist der Durchschnittskosten-Effekt. Du musst also nicht den perfekten Zeitpunkt finden.', fact: 'Mal teuer, mal günstig gekauft: Der Preis mittelt sich.' },
+      { e: 'calculator', t: 'Was kleine Beträge schaffen', x: '50 € im Monat sind in 10 Jahren 6.000 €. Bei angenommenen 5 % Plus pro Jahr könnten daraus etwa 7.700 € werden, aber das ist nur ein Rechenbeispiel. Je früher du startest, desto mehr hilft dir der Zinseszins.', fact: 'Früh starten, regelmäßig sparen, Geduld haben.' },
       { e: 'shield-checkmark', t: 'Das solltest du vorher wissen', x: 'Für ein echtes Depot brauchst du unter 18 deine Eltern. Vergleiche vorher die Gebühren und lege nur Geld an, das du lange nicht brauchst. Diese App ist ein Lernspiel und keine Anlageberatung.', fact: 'Gebühren prüfen und nur Geld anlegen, das du lange nicht brauchst.' },
     ],
     quiz: [

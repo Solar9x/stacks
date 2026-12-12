@@ -59,7 +59,8 @@ async function getJson(path: string): Promise<any> {
 }
 
 export type Quotes = { quotes: Record<string, QuoteResult>; usdToEur: number | null; logos?: Record<string, string | null>; savedAt: number };
-export const logoUrl = (path: string | null | undefined) => (path && path.startsWith('/api/logo/') ? baseUrl() + path : null);
+// Nur Logo-Adressen des eigenen Servers: geprüfte Datenbank-Logos oder geprüfte Ersatz-Logos der Startliste
+export const logoUrl = (path: string | null | undefined) => (path && (path.startsWith('/api/logo/') || path.startsWith('/api/public/logo/')) ? baseUrl() + path : null);
 export type Loaded<T> = { data: T | null; source: 'live' | 'saved' | 'none' };
 const QKEY = 'divito:kurse:v1';
 

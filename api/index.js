@@ -16,7 +16,7 @@ var __copyProps = (to, from, except, desc) => {
   return to;
 };
 var __toCommonJS = (mod2) => __copyProps(__defProp({}, "__esModule", { value: true }), mod2);
-var __toBinaryNode = (base643) => new Uint8Array(Buffer.from(base643, "base64"));
+var __toBinaryNode = Uint8Array.fromBase64 || ((base643) => new Uint8Array(Buffer.from(base643, "base64")));
 
 // server/vercel-entry.ts
 var vercel_entry_exports = {};
@@ -35,6 +35,8 @@ var AccountError = class extends Error {
     this.status = status;
     this.code = code;
   }
+  status;
+  code;
 };
 var HOST = /^[a-z0-9]{8,40}\.supabase\.co$/;
 var ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -196,7 +198,7 @@ var HTTPException = class extends Error {
 };
 
 // server/node_modules/hono/dist/request/constants.js
-var GET_MATCH_RESULT = Symbol();
+var GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
 
 // server/node_modules/hono/dist/utils/buffer.js
 var bufferToFormData = (arrayBuffer, contentType) => {
@@ -1567,7 +1569,7 @@ function match(method, path) {
 var LABEL_REG_EXP_STR = "[^/]+";
 var ONLY_WILDCARD_REG_EXP_STR = "[^]*";
 var TAIL_WILDCARD_REG_EXP_STR = "(?:|/[^]*)";
-var PATH_ERROR = Symbol();
+var PATH_ERROR = /* @__PURE__ */ Symbol();
 var regExpMetaChars = /* @__PURE__ */ new Set(".\\+*[^]$()");
 function compareKey(a, b) {
   if (a.length === 1) return b.length === 1 ? a < b ? -1 : 1 : -1;
@@ -15169,8 +15171,8 @@ function registry() {
 var globalRegistry = globalThis.__zod_globalRegistry;
 
 // server/node_modules/zod/v4/core/compile.js
-var INVALID = Symbol.for("zod.compile.invalid");
-var FALLBACK_FLAG = Symbol.for("zod.compile.fallback");
+var INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
+var FALLBACK_FLAG = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
 var ZodCompileAsyncError = class extends Error {
   constructor(message = "z.compile does not support async refinements, transforms, or checks") {
     super(message);
@@ -18958,7 +18960,7 @@ var nonoptionalProcessor = (schema, ctx, _json, params) => {
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
-var UNREPRESENTABLE_DEFAULT = Symbol();
+var UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
 function serializeDefaultValue(value, schema, ctx, json2, params) {
   let unrepresentable = false;
   const serialized = JSON.stringify(value, (_, val2) => {
@@ -21722,7 +21724,7 @@ function fromJSONSchema(schema, params) {
 }
 
 // server/node_modules/zod/v4/core/visit.js
-var RESOLVING = Symbol("z.visit/resolving");
+var RESOLVING = /* @__PURE__ */ Symbol("z.visit/resolving");
 function visit(schema, fnOrHandlers) {
   const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
     const h = fnOrHandlers[node2._zod.def.type];
@@ -22027,6 +22029,8 @@ var LoginThrottle = class {
     this.max = max2;
     this.windowMs = windowMs;
   }
+  max;
+  windowMs;
   fails = /* @__PURE__ */ new Map();
   blocked(k, now) {
     const f = (this.fails.get(k) ?? []).filter((t) => now - t < this.windowMs);
@@ -22739,8 +22743,8 @@ var EXTRA_LESSONS = [
     xp: 55,
     coins: 25,
     cards: [
-      { e: "pricetag", t: "Mehr Euro, weniger Eis", x: "Auf dem Konto k\xF6nnen mehr Euro stehen und du kannst dir trotzdem weniger kaufen. Das passiert, wenn die Preise schneller steigen als der Zins. Die Zahl auf dem Konto ist der Nominalwert. Was du dir daf\xFCr kaufen kannst, ist die Kaufkraft.", fact: "Mehr Euro hei\xDFen nicht automatisch mehr Kaufkraft." },
-      { e: "calculator", t: "Die Rechnung", x: "N\xE4herung: Zins minus Inflationsrate. Genauer rechnest du (1 + Zins) geteilt durch (1 + Inflation), minus 1. Beispiel: 2 % Zins und 5 % Inflation ergeben (1,02 / 1,05) \u2212 1, also rund 2,9 % weniger Kaufkraft. Das ist eine Rechnung, keine Prognose f\xFCr n\xE4chstes Jahr.", fact: "Realzins = was nach den gestiegenen Preisen \xFCbrig bleibt." },
+      { e: "pricetag", t: "Mehr Euro, weniger Eis", x: "Auf dem Konto k\xF6nnen mehr Euro stehen, und trotzdem kannst du dir weniger kaufen. Das passiert, wenn die Preise schneller steigen als der Zins. Die Zahl auf dem Konto hei\xDFt Nominalwert, was du daf\xFCr kaufen kannst, ist die Kaufkraft.", fact: "Mehr Euro hei\xDFen nicht automatisch mehr Kaufkraft." },
+      { e: "calculator", t: "Die Rechnung", x: "Grob gilt: Zins minus Inflation. Ganz genau rechnet man mit einem Bruch: (1 + Zins) geteilt durch (1 + Inflation), minus 1. Bei 2 % Zins und 5 % Inflation sind das rund 2,9 % weniger Kaufkraft.", fact: "Realzins = was nach den gestiegenen Preisen \xFCbrig bleibt." },
       { e: "alert-circle", t: "Positiv ist nicht genug", x: "Ein Zins \xFCber null kann die Kaufkraft trotzdem senken. Umgekehrt ist ein hoher Zins kein Grund, alles in ein Produkt zu stecken, dessen Kurs stark schwankt. Erst die Preise, dann die Frage, wie lange du das Geld nicht brauchst.", fact: "Ein Plus auf dem Konto kann real ein Minus sein." }
     ],
     quiz: [
@@ -22759,7 +22763,7 @@ var EXTRA_LESSONS = [
     coins: 25,
     cards: [
       { e: "home", t: "Erst das, was bald f\xE4llig ist", x: "Miete, Essen und eine Reparatur haben ein nahes Datum. Geld daf\xFCr geh\xF6rt nicht in einen Fonds, der um 20 % fallen kann. Ein Notgroschen ist die R\xFCcklage, die du in Tagen erreichen kannst, nicht in einem guten B\xF6rsenjahr.", fact: "Bald f\xE4lliges Geld bleibt erreichbar." },
-      { e: "layers", t: "Drei T\xF6pfe", x: "Alltag auf dem Konto. Notgroschen getrennt und langweilig. Nur der Rest hat Jahre Zeit und darf schwanken. Wie viele Monatsausgaben in den Notgroschen geh\xF6ren, ist eine Faustregel und h\xE4ngt an deinem Job, deiner Familie und deinen Fixkosten. Diese App legt das nicht f\xFCr dich fest.", fact: "Drei Fristen, drei T\xF6pfe." },
+      { e: "layers", t: "Drei T\xF6pfe", x: "Alltagsgeld aufs Konto, der Notgroschen getrennt und langweilig, und nur der Rest darf schwanken. Wie viele Monatsausgaben in den Notgroschen geh\xF6ren, ist nur eine Faustregel. Sie h\xE4ngt von deiner Lage ab, die App legt das nicht f\xFCr dich fest.", fact: "Drei Fristen, drei T\xF6pfe." },
       { e: "hand-left", t: "Nicht der B\xF6rsenplan", x: "Wer den Notgroschen in einen gerade gestiegenen Kurs schiebt, hat bei der n\xE4chsten Rechnung kein Polster. Der Lernpfad ist kein Auftrag, echtes Geld umzuschichten. Unter 18 brauchst du f\xFCr ein echtes Depot die Eltern.", fact: "Ein Notgroschen ist kein ungenutztes Investment." }
     ],
     quiz: [
@@ -22777,7 +22781,7 @@ var EXTRA_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "cash", t: "Du leihst, du besitzt nicht", x: "Eine Aktie ist ein St\xFCck der Firma. Eine Anleihe ist ein Kredit an einen Staat oder eine Firma, den Emittenten. Du bekommst vereinbarte Zahlungen, den Kupon, und am Ende meist den Nennwert zur\xFCck. Das gilt nur, wenn der Emittent zahlt.", fact: "Anleihe = Kredit, Aktie = Anteil." },
+      { e: "cash", t: "Du leihst, du besitzt nicht", x: "Eine Aktie ist ein St\xFCck einer Firma, eine Anleihe ist ein Kredit an einen Staat oder eine Firma, den Emittenten. Daf\xFCr bekommst du feste Zahlungen, den Kupon, und am Ende meist den Nennwert zur\xFCck. Das klappt aber nur, wenn der Emittent auch zahlt.", fact: "Anleihe = Kredit, Aktie = Anteil." },
       { e: "warning", t: "Auch Staaten und Firmen k\xF6nnen ausfallen", x: "Zahlt der Emittent nicht, ist der Kredit weniger wert oder verloren. Eine h\xF6here versprochene Zahlung ist oft der Preis f\xFCr ein h\xF6heres Ausfallrisiko. Der Name \u201Esicher\u201C auf einer Werbung ersetzt keine Pr\xFCfung, wer zahlen soll.", fact: "Der Kupon ist ein Versprechen, keine Garantie." },
       { e: "swap-horizontal", t: "Der Kurs schwankt trotzdem", x: "Bis zum Laufzeitende wird die Anleihe gehandelt. Ihr Kurs kann steigen oder fallen, auch wenn der Kupon gleich bleibt. Verkaufst du vorher, z\xE4hlt der Marktpreis, nicht nur der Nennwert am Ende.", fact: "Vor dem Ende z\xE4hlt der Kurs, nicht nur der Nennwert." }
     ],
@@ -22796,7 +22800,7 @@ var EXTRA_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "git-compare", t: "Alt gegen neu", x: "Eine laufende Anleihe zahlt 1 %. Neue Anleihen gleicher Art zahlen pl\xF6tzlich 3 %. Die alte Anleihe ist dann weniger begehrt. Ihr Kurs f\xE4llt so weit, dass ein K\xE4ufer \xFCber Kurs und restliche Kupons ungef\xE4hr auf die neue Marktrendite kommt. Der alte Kupon selbst \xE4ndert sich dadurch nicht.", fact: "Steigende Marktzinsen dr\xFCcken oft die Kurse alter Anleihen." },
+      { e: "git-compare", t: "Alt gegen neu", x: "Deine alte Anleihe zahlt 1 % Zinsen, neue Anleihen derselben Art zahlen pl\xF6tzlich 3 %. Dann will kaum jemand deine alte haben, und ihr Kurs f\xE4llt. Der Kupon deiner Anleihe bleibt dabei gleich.", fact: "Steigende Marktzinsen dr\xFCcken oft die Kurse alter Anleihen." },
       { e: "hourglass", t: "Lange Laufzeit, st\xE4rkerer Ausschlag", x: "Eine Anleihe, die noch viele Jahre den niedrigen Kupon zahlt, reagiert st\xE4rker auf eine Zins\xE4nderung als eine, die bald endet. Das ist eine Richtung, keine feste Prozentzahl f\xFCr ein bestimmtes Papier. Die genaue Empfindlichkeit steht in den Konditionen, nicht in dieser Lektion.", fact: "Mehr Restlaufzeit hei\xDFt meist mehr Kursbewegung." },
       { e: "shield-checkmark", t: "Halten ist nicht dasselbe wie verkaufen", x: "F\xE4llt der Kurs und du verkaufst, ist der niedrigere Preis dein Ergebnis. H\xE4ltst du bis zum Ende und der Emittent zahlt Nennwert und Kupons, bekommst du die vereinbarten Betr\xE4ge, unabh\xE4ngig vom Zwischenkurs. Ausfall und ein Verkauf davor bleiben die beiden anderen Ausg\xE4nge.", fact: "Der Zwischenkurs trifft dich, wenn du vor dem Ende verkaufst." }
     ],
@@ -22815,9 +22819,9 @@ var EXTRA_LESSONS = [
     xp: 55,
     coins: 25,
     cards: [
-      { e: "gift", t: "Zwei Arten, derselbe Topf", x: "Ein aussch\xFCttender Fonds zahlt Ertr\xE4ge auf dein Verrechnungskonto. Ein thesaurierender Fonds beh\xE4lt sie und legt sie im Fonds wieder an. Die Firmen im Topf k\xF6nnen dieselben sein. Unterschiedlich ist, ob Geld zu dir flie\xDFt oder im Anteil liegen bleibt.", fact: "Aussch\xFCtten und Thesaurieren sind zwei Wege f\xFCr denselben Ertrag." },
-      { e: "calculator", t: "Der Anteilswert", x: "Beispiel, kein echtes Produkt: Der Fonds h\xE4lt Aktien im Wert von 100. Eine Dividende von 2 kommt an. Beim Aussch\xFCtten werden 2 ausgezahlt, der Anteil steht danach bei 100. Beim Thesaurieren bleibt das Geld im Fonds, der Anteil steht bei 102. Kosten und Steuern sind in diesem Beispiel nicht enthalten.", fact: "Thesaurieren erh\xF6ht den Anteil, Aussch\xFCtten zahlt aus." },
-      { e: "document-text", t: "Steuer ist ein eigenes Thema", x: "Auch ohne Auszahlung kann in Deutschland Steuer anfallen. Wie viel, h\xE4ngt vom Fonds, vom Jahr und von deiner Situation ab. Diese App ist ein Lernspiel und rechnet keine Steuer. Im Factsheet steht, welche Anteilsklasse du vor dir hast.", fact: "Keine Auszahlung hei\xDFt nicht automatisch keine Steuer." }
+      { e: "gift", t: "Zwei Arten, derselbe Topf", x: "Ein aussch\xFCttender Fonds zahlt seine Ertr\xE4ge auf dein Konto. Ein thesaurierender Fonds beh\xE4lt sie und legt sie im Fonds wieder an. Die Firmen im Fonds k\xF6nnen dieselben sein, nur das Geld flie\xDFt anders.", fact: "Aussch\xFCtten und Thesaurieren sind zwei Wege f\xFCr denselben Ertrag." },
+      { e: "calculator", t: "Der Anteilswert", x: "Ein Beispiel ohne Kosten und Steuern: Ein Fondsanteil ist 100 wert, und es kommt eine Dividende von 2 rein. Beim Aussch\xFCtten bekommst du 2 aufs Konto, und der Anteil steht bei 100. Beim Thesaurieren bleibt das Geld im Fonds, und der Anteil steht bei 102.", fact: "Thesaurieren erh\xF6ht den Anteil, Aussch\xFCtten zahlt aus." },
+      { e: "document-text", t: "Steuer ist ein eigenes Thema", x: "Auch ohne Auszahlung kann in Deutschland Steuer anfallen, je nach Fonds und deiner Lage. Diese App ist ein Lernspiel und rechnet keine Steuer. Welche Art von Fonds du vor dir hast, steht im Factsheet.", fact: "Keine Auszahlung hei\xDFt nicht automatisch keine Steuer." }
     ],
     quiz: [
       { q: "Im Beispiel kommt eine Dividende von 2 auf einen Anteil von 100. Was passt zum thesaurierenden Fonds, ohne Kosten und Steuer?", o: ["Der Anteil steht bei 102, es flie\xDFt kein Geld aufs Konto", "Du bekommst 2 aufs Konto und der Anteil bleibt 102", "Der Anteil f\xE4llt auf 98"], a: 0, why: "Das Geld bleibt im Fonds. Der Anteilswert steigt, das Konto bekommt in diesem Beispiel nichts.", hint: "Wohin geht die 2, wenn nichts ausgesch\xFCttet wird?" },
@@ -22834,9 +22838,9 @@ var EXTRA_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "search", t: "Jemand w\xE4hlt aus", x: "Ein aktiver Fonds bezahlt ein Team, das Titel kauft und verkauft, um besser als ein Vergleichsindex zu sein. Ein ETF, der einen Index nachbildet, folgt dessen Regel. Beide k\xF6nnen fallen. Der Unterschied ist, wer die Auswahl trifft und was das kostet.", fact: "Aktiv hei\xDFt Auswahl. Passiv hei\xDFt der Indexregel folgen." },
-      { e: "receipt", t: "Die Kosten zuerst verdienen", x: "Kostet der aktive Fonds jedes Jahr mehr als der Indexfonds, muss die Auswahl diesen Abstand erst aufholen, bevor du vorn liegst. Eine h\xF6here Geb\xFChr ist kein Beweis, dass das Team besser ausw\xE4hlt. Sie ist eine H\xFCrde, die jedes Jahr wieder da ist.", fact: "Mehr Geb\xFChr ist eine H\xFCrde, kein Qualit\xE4tsstempel." },
-      { e: "podium", t: "Vergangene Sieger", x: "Ein Fonds, der f\xFCnf Jahre vorn lag, kann die n\xE4chsten f\xFCnf zur\xFCckliegen. Der Vergleich gilt nur gegen den Index, den der Fonds selbst nennt, \xFCber denselben Zeitraum und nach Kosten. Ein anderer Index macht aus demselben Fonds ein anderes Rennen.", fact: "Ein guter Zeitraum ist kein Anspruch auf den n\xE4chsten." }
+      { e: "search", t: "Jemand w\xE4hlt aus", x: "Bei einem aktiven Fonds sucht ein Team die Aktien aus und will damit besser sein als ein Vergleichsindex. Ein ETF folgt dagegen einfach der Regel seines Index. Beide k\xF6nnen fallen, aber der aktive Fonds kostet meist mehr.", fact: "Aktiv hei\xDFt Auswahl. Passiv hei\xDFt der Indexregel folgen." },
+      { e: "receipt", t: "Die Kosten zuerst verdienen", x: "Ein aktiver Fonds kostet meist mehr als ein Indexfonds. Diesen Abstand muss das Team jedes Jahr erst aufholen, bevor du vorne liegst. Eine h\xF6here Geb\xFChr ist also eine H\xFCrde und kein Beweis f\xFCr eine bessere Auswahl.", fact: "Mehr Geb\xFChr ist eine H\xFCrde, kein Qualit\xE4tsstempel." },
+      { e: "podium", t: "Vergangene Sieger", x: "Ein Fonds, der f\xFCnf Jahre vorn lag, kann die n\xE4chsten f\xFCnf zur\xFCckliegen. Fair ist nur der Vergleich mit seinem eigenen Index, im selben Zeitraum und nach Kosten.", fact: "Ein guter Zeitraum ist kein Anspruch auf den n\xE4chsten." }
     ],
     quiz: [
       { q: "Was muss ein teurerer aktiver Fonds schaffen, damit du nach Kosten vor einem billigeren Indexfonds liegst?", o: ["Die Auswahl muss den Kostenabstand erst verdienen", "Nichts, die h\xF6here Geb\xFChr bringt das bessere Ergebnis von allein", "Er muss denselben Index exakt kopieren"], a: 0, why: "Die Geb\xFChr geht jedes Jahr ab. Erst danach z\xE4hlt, ob die Auswahl mehr eingebracht hat.", hint: "Wer zahlt die h\xF6here Geb\xFChr?" },
@@ -22854,7 +22858,7 @@ var EXTRA_LESSONS = [
     coins: 25,
     cards: [
       { e: "people", t: "Nicht jede Aktie stimmt mit", x: "Dieselbe Firma kann Stammaktien und Vorzugsaktien haben. Vorzugsaktien haben oft ein Vorrecht auf die Dividende und oft kein Stimmrecht. \u201EOft\u201C reicht nicht zum Kauf: Die Satzung und die ISIN sagen, welche Rechte dieses St\xFCck hat.", fact: "Der Name Vorzug ersetzt nicht die Satzung." },
-      { e: "cut", t: "Ein Split teilt, er vermehrt nicht", x: "Beispiel: Du hast 1 Aktie zu 100 \u20AC. Ein Split im Verh\xE4ltnis 2 zu 1 macht daraus 2 Aktien zu 50 \u20AC. Dein Anteil an der Firma bleibt gleich, der Preis je St\xFCck ist niedriger. Die Firma ist durch den Split allein nicht 200 \u20AC wert geworden.", fact: "Mehr St\xFCcke, kleinerer Preis, gleicher Anteil." },
+      { e: "cut", t: "Ein Split teilt, er vermehrt nicht", x: "Ein Beispiel: Du hast 1 Aktie zu 100 \u20AC, nach einem Split 2 zu 1 hast du 2 Aktien zu je 50 \u20AC. Dein Anteil an der Firma bleibt gleich, nur der Preis pro St\xFCck ist kleiner. Mehr wert ist dadurch nichts geworden.", fact: "Mehr St\xFCcke, kleinerer Preis, gleicher Anteil." },
       { e: "git-merge", t: "Der umgekehrte Weg", x: "Bei einer Zusammenlegung werden mehrere Aktien zu weniger St\xFCcken, der Preis je St\xFCck steigt entsprechend. Auch hier \xE4ndert sich der Anteil an der Firma nicht von allein. Wer nur auf den h\xF6heren St\xFCckpreis schaut, sieht eine Teuerung, die keine ist.", fact: "Ein h\xF6herer St\xFCckpreis nach einer Zusammenlegung ist kein Gewinn." }
     ],
     quiz: [
@@ -22872,9 +22876,9 @@ var EXTRA_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "gift", t: "Geld aufs Konto", x: "Eine Dividende ist eine Zahlung an die Aktion\xE4re. Du bekommst Geld, der Kurs wird am Ex-Tag oft ungef\xE4hr um die Zahlung niedriger gehandelt, bevor der Markt weiterl\xE4uft. Die Zahlung kann gek\xFCrzt oder gestrichen werden. Sie ist kein Lohn.", fact: "Dividende ist eine Zahlung, kein Gehalt." },
-      { e: "repeat", t: "Die Firma kauft sich selbst", x: "Beim Aktienr\xFCckkauf kauft die Firma eigene Aktien. Zieht sie die St\xFCcke ein, verteilt sich die Firma auf weniger Aktien. Wer bleibt, h\xE4lt einen gr\xF6\xDFeren Anteil. Auf dein Konto flie\xDFt dabei nichts, anders als bei der Dividende.", fact: "R\xFCckkauf verkleinert die St\xFCckzahl, er zahlt dir nichts aus." },
-      { e: "pricetag", t: "Der Preis des R\xFCckkaufs z\xE4hlt", x: "Kauft die Firma teuer zur\xFCck, gibt sie viel Geld f\xFCr wenig Anteil aus. Das kann die verbleibenden Aktion\xE4re schlechter stellen als ein g\xFCnstiger R\xFCckkauf. \u201EDie Firma kauft zur\xFCck\u201C ist deshalb keine gute Nachricht f\xFCr sich. Es fehlt der Preis und was mit den St\xFCcken passiert.", fact: "Ein R\xFCckkauf ist nur so gut wie sein Preis." }
+      { e: "gift", t: "Geld aufs Konto", x: "Eine Dividende ist eine Zahlung der Firma an ihre Aktion\xE4re. Danach f\xE4llt der Kurs oft ungef\xE4hr um diesen Betrag. Die Firma kann die Dividende auch k\xFCrzen oder streichen.", fact: "Dividende ist eine Zahlung, kein Gehalt." },
+      { e: "repeat", t: "Die Firma kauft sich selbst", x: "Beim Aktienr\xFCckkauf kauft die Firma eigene Aktien zur\xFCck und zieht sie oft ein. Dann gibt es weniger Aktien, und jede \xFCbrige ist ein etwas gr\xF6\xDFeres St\xFCck der Firma. Auf dein Konto flie\xDFt dabei aber kein Geld.", fact: "R\xFCckkauf verkleinert die St\xFCckzahl, er zahlt dir nichts aus." },
+      { e: "pricetag", t: "Der Preis des R\xFCckkaufs z\xE4hlt", x: "Kauft die Firma ihre Aktien sehr teuer zur\xFCck, gibt sie viel Geld f\xFCr wenig aus. Das kann f\xFCr die \xFCbrigen Aktion\xE4re schlechter sein als ein g\xFCnstiger R\xFCckkauf. Ein R\xFCckkauf ist also nur so gut wie sein Preis.", fact: "Ein R\xFCckkauf ist nur so gut wie sein Preis." }
     ],
     quiz: [
       { q: "Die Firma zieht zur\xFCckgekaufte Aktien ein. Was \xE4ndert sich f\xFCr dich, wenn du nicht verkauft hast?", o: ["Dein Anteil an der Firma wird gr\xF6\xDFer, Geld flie\xDFt keines aufs Konto", "Du bekommst dieselbe Zahlung wie bei einer Dividende", "Deine Aktien werden gel\xF6scht"], a: 0, why: "Weniger Aktien tragen dieselbe Firma. Dein Konto sieht die Dividende, nicht den R\xFCckkauf.", hint: "Kommt Geld an, oder \xE4ndert sich die St\xFCckzahl?" },
@@ -22891,9 +22895,9 @@ var EXTRA_LESSONS = [
     xp: 55,
     coins: 25,
     cards: [
-      { e: "globe", t: "Welche W\xE4hrung vorn steht", x: "Beim Paar EURUSD ist der Euro die Basis und der Dollar die Preisw\xE4hrung. Ein Kurs von 1,10 bedeutet: 1 Euro entspricht 1,10 US-Dollar. Steigt dieser Kurs, bekommst du mehr Dollar f\xFCr einen Euro. Andere Paare schreiben die W\xE4hrungen anders herum. Die Reihenfolge im Namen ist die halbe Aussage.", fact: "EURUSD 1,10 hei\xDFt: 1 Euro entspricht 1,10 Dollar." },
-      { e: "swap-vertical", t: "Steigen und fallen", x: "F\xE4llt EURUSD von 1,10 auf 1,00, bekommst du f\xFCr 1 Euro nur noch 1 Dollar. Der Euro ist in dieser Schreibweise schw\xE4cher geworden, der Dollar st\xE4rker. Dieselbe Bewegung l\xE4sst sich auch als \u201EDollar je Euro\u201C oder \u201EEuro je Dollar\u201C erz\xE4hlen. Ohne die Schreibweise ist \u201Eder Euro steigt\u201C mehrdeutig.", fact: "Ohne die Reihenfolge im Paar ist die Richtung unklar." },
-      { e: "cash", t: "Ein Beispiel, zwei Richtungen", x: "Du wechselst 100 \u20AC bei einem Kurs von 1,10 in 110 $. Sp\xE4ter liegt der Kurs bei 1,00 und du wechselst zur\xFCck: Aus 110 $ werden 110 \u20AC. Der Dollar-Betrag war zwischendurch gleich viel wert in Dollar, in Euro ist mehr daraus geworden. Geb\xFChren einer Wechselstube sind hier nicht eingerechnet.", fact: "Derselbe Fremdw\xE4hrungsbetrag kann in Euro mehr oder weniger sein." }
+      { e: "globe", t: "Welche W\xE4hrung vorn steht", x: "Beim Paar EURUSD ist der Euro die Basis und der Dollar die Preisw\xE4hrung. Ein Kurs von 1,10 hei\xDFt: 1 Euro ist 1,10 US-Dollar wert. Steigt der Kurs, bekommst du mehr Dollar f\xFCr einen Euro.", fact: "EURUSD 1,10 hei\xDFt: 1 Euro entspricht 1,10 Dollar." },
+      { e: "swap-vertical", t: "Steigen und fallen", x: "F\xE4llt EURUSD von 1,10 auf 1,00, bekommst du f\xFCr 1 Euro nur noch 1 Dollar. Der Euro ist also schw\xE4cher geworden, der Dollar st\xE4rker. Achte deshalb immer darauf, welche W\xE4hrung vorne steht.", fact: "Ohne die Reihenfolge im Paar ist die Richtung unklar." },
+      { e: "cash", t: "Ein Beispiel, zwei Richtungen", x: "Du tauschst 100 \u20AC bei einem Kurs von 1,10 in 110 $. Sp\xE4ter steht der Kurs bei 1,00, und du tauschst zur\xFCck: Aus 110 $ werden 110 \u20AC. In Dollar hat sich nichts getan, in Euro hast du 10 \u20AC mehr, noch ohne Geb\xFChren.", fact: "Derselbe Fremdw\xE4hrungsbetrag kann in Euro mehr oder weniger sein." }
     ],
     quiz: [
       { q: "EURUSD steht bei 1,10. Was bedeutet das in dieser Schreibweise?", o: ["1 Euro entspricht 1,10 US-Dollar", "1 Dollar entspricht 1,10 Euro", "Der Kurs ist eine Geb\xFChr von 1,10 \u20AC"], a: 0, why: "Die erste W\xE4hrung ist die Basis. Der Kurs sagt, wie viele Einheiten der zweiten W\xE4hrung sie kostet.", hint: "Welche W\xE4hrung steht im Namen vorn?" },
@@ -22910,9 +22914,9 @@ var EXTRA_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "trending-up", t: "Zwei Bewegungen zugleich", x: "Kaufst du etwas, das in Dollar notiert, h\xE4ngt dein Euro-Ergebnis von zwei Dingen ab: dem Preis in Dollar und dem Wechselkurs. Der Preis kann steigen und dein Euro-Ergebnis trotzdem sinken, wenn der Dollar st\xE4rker f\xE4llt.", fact: "Preis in Fremdw\xE4hrung und Wechselkurs rechnen beide mit." },
-      { e: "calculator", t: "Ein sauberes Beispiel", x: "Eine Aktie bleibt bei 100 Dollar. Der Dollar f\xE4llt so, dass 100 Dollar danach 10 % weniger Euro kaufen. Dein Euro-Wert sinkt um etwa 10 %, obwohl sich an der Firma in Dollar nichts ge\xE4ndert hat. Umgekehrt kann ein schwacher Euro ein Dollar-Investment in Euro teurer aussehen lassen, auch ohne Kursplus der Aktie.", fact: "Ein stiller Dollar-Kurs kann in Euro ein Minus sein." },
-      { e: "shield-checkmark", t: "Absichern ist eine eigene Entscheidung", x: "Man kann W\xE4hrungsbewegungen mit weiteren Vertr\xE4gen d\xE4mpfen. Das kostet Geld und ist ein zweites Produkt mit eigenen Regeln. Ein Welt-ETF in Euro ist dadurch nicht automatisch frei von Dollar, Yen oder Pfund. Welche W\xE4hrungen drinstecken, steht in der Zusammensetzung, nicht im Handelsplatz.", fact: "Ein Euro-Handelsplatz l\xF6scht die Fremdw\xE4hrungen im Fonds nicht." }
+      { e: "trending-up", t: "Zwei Bewegungen zugleich", x: "Kaufst du eine Aktie in Dollar, h\xE4ngt dein Ergebnis in Euro von zwei Dingen ab: vom Preis in Dollar und vom Wechselkurs. Der Preis kann steigen, und du hast in Euro trotzdem weniger, wenn der Dollar st\xE4rker f\xE4llt.", fact: "Preis in Fremdw\xE4hrung und Wechselkurs rechnen beide mit." },
+      { e: "calculator", t: "Ein sauberes Beispiel", x: "Eine Aktie bleibt bei 100 Dollar, aber f\xFCr 100 Dollar bekommst du jetzt 10 % weniger Euro. Dein Wert in Euro sinkt dann um etwa 10 %, obwohl sich an der Firma nichts ge\xE4ndert hat. Umgekehrt kann ein schwacher Euro dein Dollar-Investment in Euro mehr wert machen.", fact: "Ein stiller Dollar-Kurs kann in Euro ein Minus sein." },
+      { e: "shield-checkmark", t: "Absichern ist eine eigene Entscheidung", x: "Man kann W\xE4hrungsschwankungen mit Zusatzvertr\xE4gen abfedern, das kostet aber Geld. Ein Welt-ETF, den du in Euro kaufst, steckt trotzdem in Firmen aus vielen W\xE4hrungen. Welche das sind, zeigt die Zusammensetzung des Fonds, nicht der Handelsplatz.", fact: "Ein Euro-Handelsplatz l\xF6scht die Fremdw\xE4hrungen im Fonds nicht." }
     ],
     quiz: [
       { q: "Die Aktie bleibt bei 100 Dollar, der Dollar kauft 10 % weniger Euro. Was gilt f\xFCr deinen Euro-Wert ungef\xE4hr?", o: ["Er sinkt um etwa 10 %", "Er bleibt gleich, weil die Aktie nicht gefallen ist", "Er steigt um 10 %, weil Dollar und Euro sich ausgleichen"], a: 0, why: "Der Dollar-Preis ist still. Die Umrechnung in Euro ist schlechter geworden.", hint: "Was kaufen die 100 Dollar noch in Euro?" },
@@ -22929,9 +22933,9 @@ var EXTRA_LESSONS = [
     xp: 55,
     coins: 25,
     cards: [
-      { e: "megaphone", t: "Alle reden davon", x: "FOMO ist die Angst, einen Anstieg zu verpassen. Der Kurs ist schon gestiegen, Freunde posten Gewinne, und der Kauf f\xFChlt sich dringend an. Dringlichkeit ist kein Beleg. Der bisherige Anstieg steht schon im Preis, den du heute zahlst.", fact: "Ein schon geschehener Anstieg ist kein Beweis f\xFCr den n\xE4chsten." },
+      { e: "megaphone", t: "Alle reden davon", x: "FOMO ist die Angst, einen Anstieg zu verpassen. Freunde posten Gewinne, und der Kauf f\xFChlt sich pl\xF6tzlich dringend an. Aber der bisherige Anstieg steckt schon im Preis, den du heute zahlst.", fact: "Ein schon geschehener Anstieg ist kein Beweis f\xFCr den n\xE4chsten." },
       { e: "hourglass", t: "Wer fr\xFCh verkauft, postet selten", x: "Gewinne sind lauter als Verluste. Du siehst die Leute, die verkauft haben, w\xE4hrend es hochging, und nicht alle, die danach gekauft haben. Eine Auswahl an Erz\xE4hlungen ist keine Rendite-Statistik.", fact: "Laute Gewinne sind eine Auswahl, keine Statistik." },
-      { e: "calendar", t: "Ein Satz vor dem Kauf", x: "Hilfreich ist ein Satz, den du aufschreibst, bevor du kaufst: warum, wie lange, und was dich zum Verkauf bringen w\xFCrde. \u201EWeil es gerade alle kaufen\u201C erf\xFCllt keinen der drei Teile. In dieser App ist das Geld gespielt. Bei echtem Geld gilt derselbe Satz.", fact: "Ohne Grund, Frist und Ausstieg ist es ein Impuls." }
+      { e: "calendar", t: "Ein Satz vor dem Kauf", x: "Schreib dir vor jedem Kauf einen Satz auf: warum, wie lange, und wann du verkaufen w\xFCrdest. \u201EWeil es gerade alle kaufen\u201C erf\xFCllt keinen der drei Teile. Das gilt beim Spielgeld genauso wie bei echtem Geld.", fact: "Ohne Grund, Frist und Ausstieg ist es ein Impuls." }
     ],
     quiz: [
       { q: "Ein Kurs hat sich verdoppelt und alle reden davon. Was folgt daraus f\xFCr den n\xE4chsten Kauf?", o: ["Nichts automatisch: Der Anstieg kann schon im Preis stecken", "Der Kurs muss weiter steigen", "Du bist zu sp\xE4t, also ist der Kauf besonders sicher"], a: 0, why: "Du zahlst den Preis von heute. Die Verdopplung davor geh\xF6rt dem, der vorher gekauft hat.", hint: "Wem geh\xF6rt der Anstieg, der schon passiert ist?" },
@@ -22949,7 +22953,7 @@ var EXTRA_LESSONS = [
     coins: 30,
     cards: [
       { e: "search", t: "Nur die passende Quelle", x: "Der Best\xE4tigungsfehler sucht Artikel, die die eigene Meinung st\xFCtzen, und \xFCbergeht den Rest. Die Aktie wird dadurch nicht besser. Eine Quelle, die widerspricht, geh\xF6rt in dieselbe Liste wie das Lob.", fact: "Zustimmung ist kein Beleg." },
-      { e: "pricetag", t: "Der erste Preis klebt", x: "Der Anker ist die erste Zahl, die du siehst. Stand die Aktie vor einem Jahr bei 200 \u20AC und heute bei 80 \u20AC, f\xFChlt sich 80 \u20AC billig an. Billig wogegen? Gegen 200 \u20AC, nicht gegen den Gewinn oder das Gesch\xE4ft von heute. Der alte Kurs ist eine Erinnerung, keine Bewertung.", fact: "Ein fr\xFCherer Kurs ist kein fairer Preis." },
+      { e: "pricetag", t: "Der erste Preis klebt", x: "Der Anker ist die erste Zahl, die du siehst. Stand eine Aktie fr\xFCher bei 200 \u20AC und heute bei 80 \u20AC, wirken 80 \u20AC billig. Aber der alte Kurs ist nur eine Erinnerung und sagt nichts dar\xFCber, was die Firma heute wert ist.", fact: "Ein fr\xFCherer Kurs ist kein fairer Preis." },
       { e: "refresh", t: "Neu anfangen ist erlaubt", x: "\u201EIch habe schon so viel verloren, jetzt muss ich bleiben\u201C h\xE4lt an einem Beschluss fest, nur weil er alt ist. Die Frage von heute ist, ob du dieses Geld zu diesem Preis noch anlegen w\xFCrdest. Der bereits entstandene Verlust kommt durch Abwarten nicht zur\xFCck.", fact: "Ein alter Verlust ist kein Grund, die Frage von heute zu \xFCberspringen." }
     ],
     quiz: [
@@ -22969,7 +22973,7 @@ var EXTRA_LESSONS = [
     cards: [
       { e: "ban", t: "Garantierter Gewinn", x: "Eine Zusage von festem, hohem Gewinn ohne Verlustchance passt nicht zu Aktien, Fonds oder Krypto. Wer das verspricht und gleichzeitig zur Eile dr\xE4ngt, will die Pr\xFCfung abk\xFCrzen. Seri\xF6se Risiken stehen im Dokument, nicht nur im Chat.", fact: "Garantiert und hoch und eilig ist ein Warnmuster." },
       { e: "person", t: "Falsche Absender", x: "Ein bekannter Name auf einer Website beweist nicht, dass die Firma dahintersteckt. Die Adresse, die Lizenz und das Zahlungsziel m\xFCssen zur echten Firma geh\xF6ren. Ein Zeichen Unterschied in der Domain oder in einer Wallet-Adresse f\xFChrt woanders hin.", fact: "Der bekannte Name ist kein Ausweis." },
-      { e: "lock-closed", t: "Druck und Vorauskasse", x: "\u201ENur heute\u201C, \u201Eschick erst Krypto, dann schalten wir das Konto frei\u201C oder \u201Esag niemandem Bescheid\u201C sind Muster, keine Details eines Produkts. Geld, das an eine fremde Wallet geht, holt in der Regel niemand zur\xFCck. Diese App nimmt kein echtes Geld an.", fact: "Vorauskasse an eine fremde Wallet ist meist weg." }
+      { e: "lock-closed", t: "Druck und Vorauskasse", x: "S\xE4tze wie \u201ENur heute\u201C, \u201ESchick erst Krypto, dann schalten wir dein Konto frei\u201C oder \u201ESag niemandem Bescheid\u201C sind typische Betrugsmuster. Geld, das an eine fremde Wallet geht, holt meist niemand zur\xFCck. Diese App nimmt nie echtes Geld an.", fact: "Vorauskasse an eine fremde Wallet ist meist weg." }
     ],
     quiz: [
       { q: "Jemand verspricht 5 % Gewinn pro Woche, garantiert, und will heute Krypto von dir. Was ist der vorsichtige Schluss?", o: ["Das Muster passt zu Betrug, nicht zu einem normalen Investment", "Eine Garantie macht das Angebot sicher", "Prominente Namen auf der Seite beweisen die Firma"], a: 0, why: "Hoher fester Gewinn, Eile und eine Zahlung an eine fremde Adresse sind Warnzeichen. Eine Garantie ersetzt sie nicht.", hint: "Was wird versprochen, und wohin soll das Geld?" },
@@ -22988,7 +22992,7 @@ var EXTRA_LESSONS = [
     cards: [
       { e: "business", t: "Einlagen sind Guthaben", x: "Die gesetzliche Einlagensicherung in der EU sch\xFCtzt berechtigte Einlagen in der Regel bis 100.000 \u20AC pro Person und Bank. Das betrifft zum Beispiel Guthaben auf Giro- und Sparkonten, die unter die Regeln fallen. Ein h\xF6herer Betrag bei derselben Bank ist \xFCber dieser Grenze nicht durch diese gesetzliche Sicherung gedeckt.", fact: "Gesetzlich in der Regel bis 100.000 \u20AC pro Person und Bank." },
       { e: "trending-down", t: "Kurse sind keine Einlagen", x: "Aktien, ETF-Anteile und Krypto sind keine Bankeinlage. F\xE4llt der Kurs um 30 %, ersetzt die Einlagensicherung diese 30 % nicht. Sie ist ein Schutz f\xFCr den Ausfall der Bank bei Einlagen, kein Schutz vor dem Markt.", fact: "Kursverlust zahlt die Einlagensicherung nicht." },
-      { e: "file-tray", t: "Depot und Bank", x: "Wertpapiere im Depot geh\xF6ren in Deutschland grunds\xE4tzlich dir und nicht zur Insolvenzmasse der Bank. Das ist eine andere Frage als der Kurs. Geht die Bank insolvent, ist der Kurs deiner Aktien damit nicht gerettet, und die Abwicklung kann dauern. Der einzelne Fall kann abweichen. Diese Lektion ist keine Rechtsberatung.", fact: "Dein Papier zu besitzen hei\xDFt nicht, dass der Kurs h\xE4lt." }
+      { e: "file-tray", t: "Depot und Bank", x: "Deine Wertpapiere im Depot geh\xF6ren in Deutschland grunds\xE4tzlich dir, nicht der Bank. Geht die Bank pleite, sind sie also nicht einfach weg, aber die Abwicklung kann dauern. Vor fallenden Kursen sch\xFCtzt dich das trotzdem nicht.", fact: "Dein Papier zu besitzen hei\xDFt nicht, dass der Kurs h\xE4lt." }
     ],
     quiz: [
       { q: "Du hast 40.000 \u20AC auf dem Konto und einen ETF, der um 10.000 \u20AC im Minus liegt. Was kann die gesetzliche Einlagensicherung h\xF6chstens betreffen?", o: ["Das Kontoguthaben, nicht den Kursverlust des ETF", "Beides, Konto und ETF-Minus", "Nur den ETF, weil er gr\xF6\xDFer schwankt"], a: 0, why: "Die Sicherung gilt f\xFCr berechtigte Einlagen. Der gefallene Fonds ist kein Guthaben, das sie auff\xFCllt.", hint: "Was ist eine Einlage, was ist ein Kurs?" },
@@ -23005,9 +23009,9 @@ var EXTRA_LESSONS = [
     xp: 55,
     coins: 25,
     cards: [
-      { e: "division", t: "Ende gegen Anfang", x: "Die einfache Rendite ist (Endwert \u2212 Startwert) geteilt durch den Startwert. Aus 100 \u20AC werden 110 \u20AC: (110 \u2212 100) / 100 = 0,10, also 10 %. Aus 100 \u20AC werden 80 \u20AC: (80 \u2212 100) / 100 = \u221220 %. Das Minus geh\xF6rt in die Rechnung, nicht nur das Wort Verlust.", fact: "Rendite = (Ende \u2212 Start) / Start." },
-      { e: "gift", t: "Mit oder ohne Zahlung", x: "Sch\xFCttet ein Wert 5 \u20AC aus und der Kurs geht von 100 \u20AC auf 100 \u20AC, ist die Kursrendite 0 % und die Rendite inklusive Zahlung 5 %, bevor Kosten und Steuern abgehen. Wer die 5 \u20AC wegl\xE4sst, beschreibt einen anderen Vorgang. Sag dazu, was in der Zahl steckt.", fact: "Kursrendite und Rendite mit Zahlung sind zwei Zahlen." },
-      { e: "calendar", t: "Ein Monat ist kein Jahr", x: "10 % in einem Monat sind 10 % in diesem Monat. Mal zw\xF6lf gerechnet w\xE4ren das 120 %, aber nur wenn jeder weitere Monat wieder exakt 10 % bringt. Das ist eine Hochrechnung unter einer Annahme, keine Messung. F\xFCr den Vergleich von Zeitr\xE4umen braucht jede Zahl denselben Zeitraum.", fact: "Einen Monat nicht still zum Jahr multiplizieren." }
+      { e: "division", t: "Ende gegen Anfang", x: "Die Rendite ist die Ver\xE4nderung geteilt durch den Startwert. Aus 100 \u20AC werden 110 \u20AC: 10 geteilt durch 100 sind 10 %. Aus 100 \u20AC werden 80 \u20AC: minus 20 geteilt durch 100 sind \u221220 %.", fact: "Rendite = (Ende \u2212 Start) / Start." },
+      { e: "gift", t: "Mit oder ohne Zahlung", x: "Zahlt eine Aktie 5 \u20AC Dividende und der Kurs bleibt bei 100 \u20AC, ist die Kursrendite 0 %. Mit der Zahlung sind es 5 %, noch ohne Kosten und Steuern. Sag also immer dazu, was in deiner Zahl steckt.", fact: "Kursrendite und Rendite mit Zahlung sind zwei Zahlen." },
+      { e: "calendar", t: "Ein Monat ist kein Jahr", x: "10 % Plus in einem Monat sind erst einmal nur 10 % in diesem Monat. Mal zw\xF6lf w\xE4ren es 120 %, aber nur, wenn jeder Monat genau so l\xE4uft. Das ist eine Annahme, keine echte Messung.", fact: "Einen Monat nicht still zum Jahr multiplizieren." }
     ],
     quiz: [
       { q: "Start 100 \u20AC, Ende 80 \u20AC, keine Zahlung. Wie hoch ist die Rendite?", o: ["\u221220 %", "\u221280 %", "20 %"], a: 0, why: "(80 \u2212 100) / 100 = \u22120,20. Das sind \u221220 %.", hint: "Ziehe den Start vom Ende ab und teile durch den Start." },
@@ -23024,8 +23028,8 @@ var EXTRA_LESSONS = [
     xp: 65,
     coins: 30,
     cards: [
-      { e: "analytics", t: "Derselbe Schnitt, anderer Weg", x: "Zwei Depots k\xF6nnen im Schnitt dieselbe Rendite haben und trotzdem verschieden enden, wenn du zwischendurch Geld entnimmst. Ein fr\xFChes Minus trifft den gro\xDFen Betrag. Ein sp\xE4tes Minus trifft das, was nach den Entnahmen noch da ist. Der Durchschnitt versteckt diese Reihenfolge.", fact: "Der Durchschnitt sagt nicht, in welchem Jahr das Minus kam." },
-      { e: "wallet", t: "Ein Zahlenbeispiel", x: "Start 100 \u20AC, jedes Jahr entnimmst du 10 \u20AC nach der Kursbewegung. Pfad A: erst \u221250 %, dann +50 %. Aus 100 werden 50, minus 10 bleiben 40, plus 50 % sind 60, minus 10 bleiben 50. Pfad B dreht die Jahre: erst +50 % sind 150, minus 10 bleiben 140, dann \u221250 % sind 70, minus 10 bleiben 60. Gleicher Schnitt der beiden Jahre, am Ende 50 gegen 60. Kosten sind nicht dabei.", fact: "Erst das Minus, dann die Entnahme, trifft h\xE4rter." },
+      { e: "analytics", t: "Derselbe Schnitt, anderer Weg", x: "Zwei Depots k\xF6nnen im Schnitt gleich gut laufen und trotzdem verschieden enden, wenn du zwischendurch Geld herausnimmst. Ein fr\xFChes Minus trifft den gro\xDFen Betrag, ein sp\xE4tes Minus nur den Rest. Der Durchschnitt versteckt diese Reihenfolge.", fact: "Der Durchschnitt sagt nicht, in welchem Jahr das Minus kam." },
+      { e: "wallet", t: "Ein Zahlenbeispiel", x: "Du startest mit 100 \u20AC und nimmst nach jedem Jahr 10 \u20AC heraus. Pfad A: erst \u221250 %, dann +50 %, am Ende bleiben 50 \u20AC. Pfad B: erst +50 %, dann \u221250 %, am Ende bleiben 60 \u20AC.", fact: "Erst das Minus, dann die Entnahme, trifft h\xE4rter." },
       { e: "hand-left", t: "Was daraus folgt", x: "Wer in den n\xE4chsten Jahren Geld aus dem Depot braucht, plant die Entnahme ein und nicht nur die durchschnittliche Rendite. Wer nichts entnimmt, sp\xFCrt dieselbe Reihenfolge weniger, weil kein Geld im schlechten Jahr fehlt. Das Beispiel ist keine Prognose und keine Produktwahl.", fact: "Entnahmen machen die Reihenfolge wichtig." }
     ],
     quiz: [
@@ -23044,8 +23048,8 @@ var EXTRA_LESSONS = [
     coins: 25,
     cards: [
       { e: "time", t: "Nicht jede B\xF6rse, nicht jeder Tag", x: "Aktienb\xF6rsen haben Handelszeiten und Feiertage. Xetra und die New York Stock Exchange sind nicht rund um die Uhr offen, und sie liegen in verschiedenen Zeitzonen. Die Uhrzeit von heute steht im B\xF6rsenkalender, nicht in einer Lektion, die auch n\xE4chstes Jahr gelten soll.", fact: "Die heutigen Uhrzeiten stehen im B\xF6rsenkalender." },
-      { e: "moon", t: "Krypto ist oft durchgehend", x: "Viele Kryptopaare werden auch am Wochenende gehandelt. Eine Aktie kann von Freitag bis Montag ohne Umsatz an ihrer Hauptb\xF6rse bleiben und am Montag mit einem anderen Preis aufmachen. Diese L\xFCcke hei\xDFt Gap. Der letzte Freitagskurs ist dann nicht der Montagskurs.", fact: "Ein Gap ist ein Preisprung \xFCber die geschlossene Zeit." },
-      { e: "list", t: "Orders warten oder gelten woanders", x: "Eine Order au\xDFerhalb der Auktion kann liegen bleiben, bis der Handel wieder startet, oder an einem anderen Handelsplatz laufen, je nach Broker und Orderart. \u201EAbschicken\u201C ist nicht dasselbe wie \u201Ezum Kurs von eben ausgef\xFChrt\u201C. Die Orderquittung zeigt den Status.", fact: "Abgeschickt hei\xDFt nicht ausgef\xFChrt." }
+      { e: "moon", t: "Krypto ist oft durchgehend", x: "Viele Kryptow\xE4hrungen werden auch am Wochenende gehandelt, Aktien meist nicht. Eine Aktie kann deshalb am Montag mit einem ganz anderen Preis starten als am Freitag. Diesen Preissprung nennt man Gap.", fact: "Ein Gap ist ein Preisprung \xFCber die geschlossene Zeit." },
+      { e: "list", t: "Orders warten oder gelten woanders", x: "Schickst du eine Order, wenn die B\xF6rse zu ist, wartet sie meist, bis der Handel wieder startet, oder l\xE4uft an einem anderen Handelsplatz. Abgeschickt hei\xDFt also noch nicht ausgef\xFChrt. Ob es geklappt hat, zeigt dir der Orderstatus.", fact: "Abgeschickt hei\xDFt nicht ausgef\xFChrt." }
     ],
     quiz: [
       { q: "Eine Aktie schlie\xDFt am Freitag bei 40 \u20AC und macht am Montag bei 36 \u20AC auf, ohne Handel dazwischen an dieser B\xF6rse. Wie hei\xDFt so ein Sprung?", o: ["Gap", "Spread", "Split"], a: 0, why: "Der Kurs springt \xFCber die Zeit, in der diese B\xF6rse zu war. Der Freitagskurs war nicht der Einstieg am Montag.", hint: "Was passiert, w\xE4hrend die B\xF6rse zu ist?" },
@@ -23062,8 +23066,8 @@ var EXTRA_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "swap-horizontal", t: "Zwei Preise, nicht einer", x: "Der Geldkurs ist das, was K\xE4ufer gerade bieten. Der Briefkurs ist das, was Verk\xE4ufer verlangen. Der Spread ist die L\xFCcke dazwischen. Beispiel: Geld 10,00 \u20AC, Brief 10,20 \u20AC. Wer sofort kauft, zahlt 10,20 \u20AC. Wer sofort verkauft, bekommt 10,00 \u20AC. Der letzte gehandelte Kurs kann dazwischen oder woanders liegen.", fact: "Sofort kaufen und sofort verkaufen sind zwei Preise." },
-      { e: "rainy", t: "Wenig Handel, weiter Spread", x: "Bei einem selten gehandelten Papier kann die L\xFCcke gro\xDF sein und der n\xE4chste Trade den Kurs stark bewegen. Hohe Liquidit\xE4t hei\xDFt viele bereitstehende Orders nahe beieinander. Eine gro\xDFe Firma mit vielen Trades ist daf\xFCr meist leichter als ein kaum genanntes Papier. \u201EMeist\u201C ist keine Zusage f\xFCr ein bestimmtes Wertpapier heute.", fact: "Weniger Handel hei\xDFt oft ein teurerer sofortiger Ein- und Ausstieg." },
+      { e: "swap-horizontal", t: "Zwei Preise, nicht einer", x: "Der Geldkurs ist, was K\xE4ufer gerade bieten, der Briefkurs ist, was Verk\xE4ufer verlangen. Die L\xFCcke dazwischen hei\xDFt Spread. Bei Geld 10,00 \u20AC und Brief 10,20 \u20AC zahlst du beim sofortigen Kauf 10,20 \u20AC und bekommst beim sofortigen Verkauf 10,00 \u20AC.", fact: "Sofort kaufen und sofort verkaufen sind zwei Preise." },
+      { e: "rainy", t: "Wenig Handel, weiter Spread", x: "Wird ein Wertpapier selten gehandelt, ist der Spread oft gro\xDF, und schon ein Kauf kann den Kurs stark bewegen. Hohe Liquidit\xE4t hei\xDFt: Es gibt viele K\xE4ufer und Verk\xE4ufer mit Preisen nah beieinander. Bei gro\xDFen, bekannten Firmen ist das meist so, aber nicht immer.", fact: "Weniger Handel hei\xDFt oft ein teurerer sofortiger Ein- und Ausstieg." },
       { e: "alert", t: "Der letzte Kurs ist eine Geschichte", x: "Ein Kurs von vor drei Tagen sagt, was damals gezahlt wurde. Er sagt nicht, dass jetzt jemand denselben Preis bietet. Bevor du eine St\xFCckzahl als verkauft rechnest, brauchst du eine Ausf\xFChrung, nicht die letzte Zeile im Chart.", fact: "Der letzte Kurs ist kein Angebot an dich." }
     ],
     quiz: [
@@ -23081,9 +23085,9 @@ var EXTRA_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "home", t: "Ein Objekt, ein Ort", x: "Eine selbst genutzte oder vermietete Wohnung ist ein einzelnes Objekt an einem Ort. Mieter, Reparatur und Leerstand treffen dieses eine Haus. Das ist etwas anderes als ein Fonds, der viele Firmen oder viele Immobilien h\xE4lt. \u201EBetongold\u201C beschreibt das Gef\xFChl, nicht die Streuung.", fact: "Eine Wohnung streut nicht \xFCber L\xE4nder und Firmen." },
+      { e: "home", t: "Ein Objekt, ein Ort", x: "Eine Wohnung ist ein einzelnes Objekt an einem einzigen Ort. \xC4rger mit Mietern, Reparaturen oder Leerstand treffen genau dieses eine Haus. Ein Fonds verteilt dein Geld dagegen auf viele Firmen oder viele H\xE4user.", fact: "Eine Wohnung streut nicht \xFCber L\xE4nder und Firmen." },
       { e: "receipt", t: "Kosten, die der Kaufpreis nicht zeigt", x: "Grunderwerbsteuer, Notar, Instandhaltung und Monate ohne Miete gehen vom Ergebnis ab. Sie stehen nicht im Inseratspreis. Eine Wertsteigerung auf dem Papier zahlt die neue Heizung nicht, solange du nicht verkaufst oder anders finanzierst.", fact: "Der Inseratspreis ist nicht das Ergebnis." },
-      { e: "hourglass", t: "Verkaufen dauert", x: "Eine Aktie eines liquiden Markts kannst du oft am selben Tag loswerden, zum Geldkurs und mit Spread. Eine Wohnung braucht einen K\xE4ufer, einen Vertrag und Wochen oder Monate. Diesen Unterschied nennt man geringe Liquidit\xE4t. Er ist kein Fehler, er geh\xF6rt zum Objekt.", fact: "Eine Wohnung ist langsamer zu verkaufen als eine liquide Aktie." }
+      { e: "hourglass", t: "Verkaufen dauert", x: "Eine Aktie kannst du an einem normalen B\xF6rsentag oft in Sekunden verkaufen. F\xFCr eine Wohnung brauchst du einen K\xE4ufer, einen Vertrag und oft Wochen oder Monate. Das nennt man geringe Liquidit\xE4t.", fact: "Eine Wohnung ist langsamer zu verkaufen als eine liquide Aktie." }
     ],
     quiz: [
       { q: "Was unterscheidet eine einzelne Wohnung von einem Welt-ETF am deutlichsten?", o: ["Sie h\xE4ngt an einem Objekt und ist langsamer zu verkaufen", "Sie streut automatisch \xFCber viele L\xE4nder", "Ihr Inseratspreis enth\xE4lt schon Steuer, Notar und Reparaturen"], a: 0, why: "Ein Objekt, ein Ort, ein langsamer Verkauf. Der Inseratspreis l\xE4sst Kosten weg.", hint: "Wie viele H\xE4user sind es, und wie schnell ist der Verkauf?" },
@@ -23100,9 +23104,9 @@ var EXTRA_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "cube", t: "Ein Preis, kein Unternehmen", x: "Gold, \xD6l oder Weizen sind G\xFCter. Sie haben keinen Gewinn, keine Dividende und keinen Gesch\xE4ftsbericht. Du wettest darauf, dass jemand das Gut sp\xE4ter h\xF6her bewertet oder dringender braucht. Das kann passieren und ausbleiben.", fact: "Ein Rohstoff ist kein Firmenanteil." },
-      { e: "document", t: "Wie du ihn \xFCberhaupt h\xE4ltst", x: "Ein Barren im Tresor, ein Future und ein Wertpapier, das einen Rohstoff nur abbildet, sind drei verschiedene Dinge. Futures laufen aus und werden oft vor dem Ende in den n\xE4chsten Vertrag gerollt. Dieses Rollen kann Geld kosten oder einbringen. Der Name des Rohstoffs auf dem Produkt beweist nicht, dass du den Rohstoff besitzt.", fact: "Der Name auf dem Produkt ist nicht der Barren." },
-      { e: "trending-down", t: "Lager und Verfall", x: "Weizen l\xE4sst sich nicht kostenlos jahrelang halten. Lager, Versicherung und bei manchen G\xFCtern Verderb gehen ab. Ein Future, den du nicht rollst, endet. Wer nur den Chart des Preises zeigt und die Kosten des Haltens wegl\xE4sst, zeigt einen anderen Vorgang als den, den ein Anleger erlebt.", fact: "Halten kostet, auch wenn der Chart das nicht zeichnet." }
+      { e: "cube", t: "Ein Preis, kein Unternehmen", x: "Gold, \xD6l oder Weizen sind G\xFCter, keine Firmen. Sie machen keinen Gewinn und zahlen keine Dividende. Du setzt darauf, dass jemand das Gut sp\xE4ter teurer kauft, und das kann klappen oder nicht.", fact: "Ein Rohstoff ist kein Firmenanteil." },
+      { e: "document", t: "Wie du ihn \xFCberhaupt h\xE4ltst", x: "Ein Goldbarren im Tresor, ein Future und ein Wertpapier, das den Preis nur abbildet, sind drei verschiedene Dinge. Ein Future ist ein Vertrag mit Enddatum, der oft gegen einen neuen Vertrag getauscht werden muss. Das kann Geld kosten oder bringen.", fact: "Der Name auf dem Produkt ist nicht der Barren." },
+      { e: "trending-down", t: "Lager und Verfall", x: "Weizen oder \xD6l zu lagern kostet Geld, zum Beispiel f\xFCr Lager und Versicherung. Diese Haltekosten siehst du im Preis-Chart nicht. Ein Chart zeigt also nicht genau, was ein Anleger am Ende erlebt.", fact: "Halten kostet, auch wenn der Chart das nicht zeichnet." }
     ],
     quiz: [
       { q: "Warum zahlt ein Goldbarren keine Dividende?", o: ["Weil er keine Firma mit Gewinn ist", "Weil die Dividende im Kurs schon enthalten ist", "Weil nur Staaten Dividenden zahlen d\xFCrfen"], a: 0, why: "Eine Dividende kommt von einer Firma. Ein Rohstoff hat keinen Jahresabschluss und zahlt nichts aus.", hint: "Wer sch\xFCttet eine Dividende aus?" },
@@ -23123,7 +23127,7 @@ var MORE_LESSONS = [
     xp: 50,
     coins: 25,
     cards: [
-      { e: "list", t: "Marktorder", x: "Eine Marktorder sagt: kaufe oder verkaufe jetzt zum n\xE4chsten verf\xFCgbaren Kurs. Du wei\xDFt vorher nicht den genauen Preis. In einem ruhigen Markt liegt er nah am angezeigten Kurs. Wenn der Kurs gerade springt, kann der Preis sp\xFCrbar anders sein.", fact: "Eine Marktorder nimmt den n\xE4chsten verf\xFCgbaren Kurs." },
+      { e: "list", t: "Marktorder", x: "Eine Marktorder hei\xDFt: Kaufe oder verkaufe sofort zum n\xE4chsten Kurs. Den genauen Preis kennst du vorher nicht. Meist liegt er nah am angezeigten Kurs, springt der Kurs gerade, kann er aber sp\xFCrbar anders sein.", fact: "Eine Marktorder nimmt den n\xE4chsten verf\xFCgbaren Kurs." },
       { e: "pricetag", t: "Limitorder", x: "Eine Limitorder nennt einen H\xF6chstpreis beim Kauf oder einen Mindestpreis beim Verkauf. Wird der Kurs nicht erreicht, passiert nichts. Das sch\xFCtzt dich vor einem schlechten Preis, kann aber bedeuten, dass du gar nicht handelst.", fact: "Ein Limit ist eine Preisgrenze, kein Versprechen." },
       { e: "time", t: "G\xFCltigkeit", x: "Manche Orders gelten nur f\xFCr den Tag, andere bis zu einem Datum. Eine vergessene Limitorder kann Tage sp\xE4ter ausgef\xFChrt werden, wenn der Kurs deine Grenze ber\xFChrt. Pr\xFCfe offene Orders, bevor du eine neue aufgibst.", fact: "Eine offene Order kann sp\xE4ter noch ausgef\xFChrt werden." }
     ],
@@ -23142,9 +23146,9 @@ var MORE_LESSONS = [
     xp: 50,
     coins: 25,
     cards: [
-      { e: "cash", t: "Was eine Order kostet", x: "Broker berechnen oft eine Ordergeb\xFChr, eine Fremdkostenpauschale oder einen Spread, also einen Abstand zwischen Kauf- und Verkaufskurs. Die App rechnet im Spiel mit einer festen Geb\xFChr. Bei einem echten Broker steht die Liste in seinem Preisverzeichnis.", fact: "Jede Order kann Geld kosten, auch eine kleine." },
-      { e: "calculator", t: "Kleiner Betrag, hohe Quote", x: "Beispiel, kein echter Broker: 1 \u20AC Geb\xFChr auf 20 \u20AC Einsatz sind 5 %. Dieselbe Geb\xFChr auf 200 \u20AC sind 0,5 %. Der Kurs muss den Verlust durch die Geb\xFChr erst aufholen. Deshalb sind viele winzige Orders oft teurer als eine gr\xF6\xDFere.", fact: "Dieselbe Geb\xFChr wiegt bei kleinen Betr\xE4gen schwerer." },
-      { e: "repeat", t: "Laufende Kosten", x: "Ein Fonds zieht seine Kosten meist aus dem Fondsverm\xF6gen, nicht als extra Rechnung. Ein Depot kann zus\xE4tzlich eine Jahresgeb\xFChr haben. Beide Kosten senken, was am Ende bei dir ankommt. Vergleiche sie, bevor du denselben Index bei zwei Anbietern kaufst.", fact: "Fondskosten und Depotgeb\xFChr sind nicht dasselbe." }
+      { e: "cash", t: "Was eine Order kostet", x: "Bei vielen Brokern kostet jede Order eine Geb\xFChr. Dazu kommt oft der Spread, also der Abstand zwischen Kauf- und Verkaufskurs. Was dein Broker verlangt, steht in seinem Preisverzeichnis.", fact: "Jede Order kann Geld kosten, auch eine kleine." },
+      { e: "calculator", t: "Kleiner Betrag, hohe Quote", x: "Ein Rechenbeispiel: 1 \u20AC Geb\xFChr auf 20 \u20AC sind 5 %, auf 200 \u20AC nur 0,5 %. Diese Geb\xFChr muss der Kurs erst wieder aufholen. Darum sind viele winzige Orders oft teurer als eine gr\xF6\xDFere.", fact: "Dieselbe Geb\xFChr wiegt bei kleinen Betr\xE4gen schwerer." },
+      { e: "repeat", t: "Laufende Kosten", x: "Ein Fonds nimmt seine laufenden Kosten direkt aus dem Fondsgeld, du bekommst keine extra Rechnung. Dein Depot kann zus\xE4tzlich eine Jahresgeb\xFChr haben. Beides senkt, was am Ende bei dir ankommt.", fact: "Fondskosten und Depotgeb\xFChr sind nicht dasselbe." }
     ],
     quiz: [
       { q: "In einem Rechenbeispiel kostet jede Order 1 \u20AC. Was ist teurer, gemessen am Einsatz?", o: ["Zwanzig K\xE4ufe zu 10 \u20AC", "Ein Kauf zu 200 \u20AC", "Beide gleich, weil die Geb\xFChr 1 \u20AC ist"], a: 0, why: "Zwanzigmal 1 \u20AC sind 20 \u20AC Geb\xFChr auf 200 \u20AC Einsatz. Einmal 1 \u20AC auf 200 \u20AC ist deutlich weniger.", hint: "Z\xE4hle die Geb\xFChren, nicht nur eine einzelne." },
@@ -23161,9 +23165,9 @@ var MORE_LESSONS = [
     xp: 55,
     coins: 25,
     cards: [
-      { e: "document", t: "Was das Blatt ist", x: "Ein Factsheet ist eine kurze Produktseite des Anbieters. Es nennt den Namen der Anteilsklasse, die ISIN, den Index, die Kosten und oft die gr\xF6\xDFten Positionen. Es ist Werbung und Information zugleich. Der Prospekt und das Basisinformationsblatt gelten, wenn sich etwas widerspricht.", fact: "Das Factsheet fasst zusammen. Der Prospekt ist die Grundlage." },
+      { e: "document", t: "Was das Blatt ist", x: "Ein Factsheet ist eine kurze \xDCbersicht des Anbieters \xFCber einen Fonds. Dort stehen zum Beispiel die ISIN, der Index, die Kosten und die gr\xF6\xDFten Firmen im Fonds. Die genauen Regeln stehen im ausf\xFChrlichen Prospekt.", fact: "Das Factsheet fasst zusammen. Der Prospekt ist die Grundlage." },
       { e: "git-compare", t: "Die richtige Zeile", x: "Derselbe Fonds kann an mehreren B\xF6rsen stehen: einmal in Euro, einmal in Dollar, einmal thesaurierend, einmal aussch\xFCttend. Die ISIN geh\xF6rt zur Anteilsklasse. Ein \xE4hnlicher Name mit anderer ISIN ist ein anderes Produkt.", fact: "Gleiche Namen k\xF6nnen verschiedene Anteilsklassen sein." },
-      { e: "calendar", t: "Das Datum", x: "Best\xE4nde und Kostenst\xE4nde tragen ein Datum. Eine Liste von vor einem Jahr beschreibt nicht den heutigen Korb. Wenn die App keine gepr\xFCfte, datierte Angabe hat, zeigt sie den Punkt als nicht verf\xFCgbar statt eine alte Zahl als aktuell auszugeben.", fact: "Eine Angabe ohne Datum ist kein aktueller Stand." }
+      { e: "calendar", t: "Das Datum", x: "Zahlen im Factsheet haben immer ein Datum. Eine Liste von vor einem Jahr zeigt nicht, was heute im Fonds steckt. Hat die App keine gepr\xFCfte, aktuelle Angabe, zeigt sie lieber nichts als eine alte Zahl.", fact: "Eine Angabe ohne Datum ist kein aktueller Stand." }
     ],
     quiz: [
       { q: "Zwei ETFs hei\xDFen \xE4hnlich, die ISINs unterscheiden sich. Was folgt daraus?", o: ["Es k\xF6nnen verschiedene Anteilsklassen oder Fonds sein", "Es ist garantiert dasselbe Produkt", "Die ISIN ist nur eine interne Nummer ohne Bedeutung"], a: 0, why: "Die ISIN kennzeichnet die Anteilsklasse. Ein anderer Code ist nicht automatisch dasselbe Produkt.", hint: "Wof\xFCr steht die ISIN?" },
@@ -23180,7 +23184,7 @@ var MORE_LESSONS = [
     xp: 55,
     coins: 25,
     cards: [
-      { e: "list", t: "Eine Messlatte", x: "Ein Index ist eine Rechenregel f\xFCr eine Gruppe von Wertpapieren. Der S&P 500 folgt gro\xDFen US-Firmen. Der MSCI World folgt gro\xDFen und mittleren Firmen aus Industriel\xE4ndern. Keiner der beiden ist die ganze Weltwirtschaft.", fact: "Ein Index ist eine Regel, kein Konto." },
+      { e: "list", t: "Eine Messlatte", x: "Ein Index ist eine Rechenregel f\xFCr eine Gruppe von Aktien, wie eine Messlatte. Der S&P 500 folgt rund 500 gro\xDFen US-Firmen, der MSCI World gro\xDFen und mittleren Firmen aus vielen Industriel\xE4ndern. Keiner davon ist die ganze Weltwirtschaft.", fact: "Ein Index ist eine Regel, kein Konto." },
       { e: "barbell", t: "Gewichtung", x: "Die meisten gro\xDFen Aktienindizes gewichten nach B\xF6rsenwert. Eine sehr teure gro\xDFe Firma bewegt den Index st\xE4rker als eine kleine. Steigt nur die gr\xF6\xDFte Position, kann der Index steigen, obwohl die meisten Firmen fallen.", fact: "Gro\xDFe Firmen ziehen einen nach B\xF6rsenwert gewichteten Index st\xE4rker." },
       { e: "copy", t: "Nachbilden ist nicht kopieren", x: "Ein ETF kann die Titel im Index halten oder eine Auswahl treffen, die dem Index nahekommt. Der Fonds kann vom Index abweichen, etwa durch Kosten, Steuern oder weil eine Aktie schwer handelbar ist. Diese Abweichung hei\xDFt Tracking Difference.", fact: "Der Fonds und sein Index entwickeln sich nicht zwingend gleich." }
     ],
@@ -23199,7 +23203,7 @@ var MORE_LESSONS = [
     xp: 50,
     coins: 25,
     cards: [
-      { e: "megaphone", t: "Kurs und Geschichte", x: "Eine Schlagzeile erkl\xE4rt selten den ganzen Kurs. Der Markt hat Erwartungen. Eine gute Nachricht kann den Kurs fallen lassen, wenn sie schw\xE4cher ausf\xE4llt als erwartet. Eine schlechte kann ihn heben, wenn sie weniger schlimm ist als bef\xFCrchtet.", fact: "Der Kurs reagiert auf den Unterschied zur Erwartung." },
+      { e: "megaphone", t: "Kurs und Geschichte", x: "Eine Schlagzeile erkl\xE4rt selten, warum sich ein Kurs bewegt, denn der Markt hat vorher schon etwas erwartet. Ist eine gute Nachricht schw\xE4cher als erwartet, kann der Kurs sogar fallen. Ist eine schlechte weniger schlimm als bef\xFCrchtet, kann er steigen.", fact: "Der Kurs reagiert auf den Unterschied zur Erwartung." },
       { e: "search", t: "Quelle vor Zahl", x: "\u201EDer Umsatz ist um 20 % gestiegen\u201C ist ohne Firma, Zeitraum und Quelle keine brauchbare Angabe. Ein Gesch\xE4ftsbericht nennt den Zeitraum und die Einheit. Ein Forum oder ein kurzes Video tut das oft nicht.", fact: "Eine Prozentzahl braucht Zeitraum, Einheit und Quelle." },
       { e: "hourglass", t: "Tempo", x: "Nachrichten sind schnell, Gesch\xE4ftsberichte langsamer und gepr\xFCfter. F\xFCr eine Entscheidung, die Jahre halten soll, ist der Bericht die bessere Grundlage als der Kurs von heute Nachmittag.", fact: "Schnell und gepr\xFCft ist nicht dasselbe." }
     ],
@@ -23220,7 +23224,7 @@ var MORE_LESSONS = [
     cards: [
       { e: "apps", t: "Mehrere K\xF6rbe", x: "Zehn Aktien aus derselben Branche streuen weniger, als die Zahl zehn vermuten l\xE4sst. Fallen die Kunden dieser Branche aus, fallen die zehn zusammen. Streuung meint verschiedene Firmen, Branchen und L\xE4nder, nicht nur viele Zeilen im Depot.", fact: "Viele \xE4hnliche Werte sind wenig Streuung." },
       { e: "layers", t: "\xDCberlappung", x: "Zwei Welt-ETFs k\xF6nnen dieselben gro\xDFen US-Firmen an der Spitze haben. Wer beide kauft, besitzt diese Firmen doppelt und streut weniger, als zwei Produkte klingen. Die gr\xF6\xDFten Positionen beider Factsheets zeigen die \xDCberlappung.", fact: "Zwei Produkte k\xF6nnen denselben Kern besitzen." },
-      { e: "pie-chart", t: "Ein Beispiel", x: "Angenommen, ein Depot besteht zur H\xE4lfte aus einem US-Index und zur H\xE4lfte aus einem Weltindex, der selbst zu einem gro\xDFen Teil aus US-Firmen besteht. Der USA-Anteil des Depots liegt dann \xFCber 50 %. Die genaue Zahl steht erst fest, wenn beide Zusammensetzungen bekannt sind.", fact: "Anteile addieren sich, sie ersetzen sich nicht." }
+      { e: "pie-chart", t: "Ein Beispiel", x: "Angenommen, die H\xE4lfte deines Depots steckt in einem US-Index und die andere H\xE4lfte in einem Welt-Index. Der Welt-Index besteht selbst zu einem gro\xDFen Teil aus US-Firmen. Dein USA-Anteil liegt dann also \xFCber 50 %.", fact: "Anteile addieren sich, sie ersetzen sich nicht." }
     ],
     quiz: [
       { q: "Was streut ein Depot aus zehn Automobilherstellern schlecht?", o: ["Das Branchenrisiko", "Die Anzahl der Zeilen im Depot", "Den Namen der Bank"], a: 0, why: "Alle zehn h\xE4ngen an derselben Branche. Die Anzahl allein sagt wenig \xFCber das Risiko.", hint: "Was haben die zehn gemeinsam?" },
@@ -23238,7 +23242,7 @@ var MORE_LESSONS = [
     coins: 25,
     cards: [
       { e: "layers", t: "Ein gemeinsames Kassenbuch", x: "Eine Blockchain ist eine Liste von Transaktionen, die viele Computer speichern. Ein neuer Block verweist auf den vorherigen. Wer einen alten Eintrag \xE4ndern will, muss die folgenden Bl\xF6cke ebenfalls \xE4ndern und vom Netzwerk akzeptiert werden.", fact: "Ein Block h\xE4ngt am vorherigen." },
-      { e: "people", t: "Keine Bank als Schiedsrichter", x: "Das Netzwerk einigt sich auf Regeln, welche Transaktion gilt. Bei Bitcoin und Ethereum schlagen Miner oder Validatoren neue Bl\xF6cke vor. Die Regeln unterscheiden sich je Netzwerk. Ein Token auf Ethereum folgt den Regeln von Ethereum, nicht automatisch denen von Bitcoin.", fact: "Jedes Netzwerk hat eigene Regeln." },
+      { e: "people", t: "Keine Bank als Schiedsrichter", x: "Das Netzwerk einigt sich gemeinsam darauf, welche Transaktion gilt, ganz ohne Bank. Jedes Netzwerk, zum Beispiel Bitcoin oder Ethereum, hat daf\xFCr eigene Regeln. Ein Token auf Ethereum folgt den Regeln von Ethereum, nicht denen von Bitcoin.", fact: "Jedes Netzwerk hat eigene Regeln." },
       { e: "key", t: "Schl\xFCssel statt Konto", x: "Du weist dich mit einem privaten Schl\xFCssel aus, nicht mit einem Benutzernamen bei einer Bank. Wer den Schl\xFCssel hat, kann die zugeh\xF6rigen M\xFCnzen bewegen. Verlierst du ihn und es gibt keine Sicherung, kommt niemand vom Netzwerk, um ihn zur\xFCckzusetzen.", fact: "Der private Schl\xFCssel ist die Verf\xFCgungsgewalt." }
     ],
     quiz: [
@@ -23256,7 +23260,7 @@ var MORE_LESSONS = [
     xp: 50,
     coins: 25,
     cards: [
-      { e: "phone-portrait", t: "Die Wallet verwahrt den Schl\xFCssel", x: "Eine Wallet speichert Schl\xFCssel, nicht die M\xFCnzen selbst. Die M\xFCnzen stehen im Netzwerk. Eine Software-Wallet liegt auf dem Ger\xE4t. Eine Hardware-Wallet h\xE4lt den Schl\xFCssel getrennt vom Computer.", fact: "Die Wallet h\xE4lt den Schl\xFCssel, das Netzwerk die Eintr\xE4ge." },
+      { e: "phone-portrait", t: "Die Wallet verwahrt den Schl\xFCssel", x: "Eine Wallet speichert deine Schl\xFCssel, nicht die M\xFCnzen selbst, denn die stehen im Netzwerk. Eine Software-Wallet ist eine App auf deinem Ger\xE4t. Eine Hardware-Wallet ist ein kleines Extra-Ger\xE4t, das den Schl\xFCssel getrennt vom Computer aufbewahrt.", fact: "Die Wallet h\xE4lt den Schl\xFCssel, das Netzwerk die Eintr\xE4ge." },
       { e: "business", t: "Eine Krypto-B\xF6rse", x: "Auf einer zentralen B\xF6rse liegt der Schl\xFCssel oft bei der B\xF6rse. Du hast dann einen Anspruch gegen die Firma, \xE4hnlich einem Konto. Ist die Firma pleite, gehackt oder gesperrt, kommst du nicht automatisch an die M\xFCnzen, nur weil die Blockchain weiterl\xE4uft.", fact: "Auf einer B\xF6rse h\xE4lt meist die B\xF6rse den Schl\xFCssel." },
       { e: "create", t: "Adresse pr\xFCfen", x: "Eine Adresse ist eine lange Zeichenfolge. Ein Zeichen Unterschied schickt die M\xFCnzen an jemand anderen, und das Netzwerk holt sie nicht zur\xFCck. Kopieren und die ersten und letzten Zeichen vergleichen ist sicherer als Abtippen.", fact: "Eine falsche Adresse ist im Netzwerk endg\xFCltig." }
     ],
@@ -23275,7 +23279,7 @@ var MORE_LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "trending-down", t: "Starke Schwankung", x: "Viele Kryptopreise bewegen sich in kurzen Zeitr\xE4umen um zweistellige Prozente. Ein Beispiel: f\xE4llt ein Einsatz von 100 \u20AC um 50 %, bleiben 50 \u20AC. Um wieder auf 100 \u20AC zu kommen, braucht es danach 100 % Plus. Der Verlust in Prozent und der n\xF6tige Anstieg sind nicht dieselbe Zahl.", fact: "Nach einem gro\xDFen Minus braucht es ein noch gr\xF6\xDFeres Plus." },
+      { e: "trending-down", t: "Starke Schwankung", x: "Viele Kryptopreise springen in kurzer Zeit um zehn Prozent und mehr. Fallen deine 100 \u20AC um 50 %, bleiben 50 \u20AC \xFCbrig. Um wieder auf 100 \u20AC zu kommen, brauchst du danach 100 % Plus.", fact: "Nach einem gro\xDFen Minus braucht es ein noch gr\xF6\xDFeres Plus." },
       { e: "code-slash", t: "Technik und Regeln", x: "Fehler im Programm, ein Ausfall des Netzwerks oder eine Regel\xE4nderung k\xF6nnen den Token betreffen. Dazu kommen Betrug, gef\xE4lschte Projekte mit \xE4hnlichem Namen und B\xF6rsen, die Auszahlungen stoppen. Der Name eines bekannten Coins auf einer fremden Website beweist nicht, dass es derselbe Coin ist.", fact: "Ein \xE4hnlicher Name ist kein Beleg f\xFCr dasselbe Projekt." },
       { e: "document-text", t: "Keine Gesch\xE4ftsbilanz", x: "Eine Aktie ist ein Anteil an einer Firma mit Bericht. Ein Coin ist ein Eintrag in einem Netzwerk. Manche Netzwerke haben eine Stiftung oder Firma drumherum, das Netzwerk selbst legt keinen Jahresabschluss wie eine Aktiengesellschaft vor.", fact: "Ein Coin ist kein Anteil an einer Firma." }
     ],
@@ -23313,9 +23317,9 @@ var MORE_LESSONS = [
     xp: 70,
     coins: 30,
     cards: [
-      { e: "division", t: "Kurs-Gewinn-Verh\xE4ltnis", x: "Das KGV teilt den B\xF6rsenwert durch den Gewinn einer Periode. Beispielrechnung: B\xF6rsenwert 200 Mio. \u20AC, Gewinn 10 Mio. \u20AC, KGV 20. Fehlt der Gewinn oder ist er null, gibt es kein sinnvolles KGV. Ein h\xF6heres KGV ist nicht automatisch teuer, ein niedrigeres nicht automatisch billig.", fact: "Ohne Gewinn derselben Periode kein KGV." },
-      { e: "swap-vertical", t: "Wachstum", x: "Wachstum braucht zwei Werte und denselben Ma\xDFstab. Von 100 auf 110 sind 10 %. Von 100 \u20AC auf 110 $ darf man nicht als 10 % rechnen, weil die W\xE4hrung wechselt. Ein fehlender Vorjahreswert ist kein Wachstum von 0 %.", fact: "Wachstum braucht zwei vergleichbare Werte." },
-      { e: "business", t: "Marktkapitalisierung", x: "B\xF6rsenwert ist Kurs mal Anzahl der Aktien. Beispiel: 50 \u20AC mal 4 Mio. Aktien sind 200 Mio. \u20AC. Die Anzahl muss zur Aktiengattung passen. St\xFCckzahl und Kurs aus verschiedenen Tagen ergeben keinen sauberen B\xF6rsenwert.", fact: "B\xF6rsenwert = Kurs \xD7 Aktienanzahl, gleicher Zeitpunkt." }
+      { e: "division", t: "Kurs-Gewinn-Verh\xE4ltnis", x: "Das KGV ist der B\xF6rsenwert geteilt durch den Gewinn. Beispiel: 200 Mio. \u20AC B\xF6rsenwert durch 10 Mio. \u20AC Gewinn ergibt ein KGV von 20. Ohne Gewinn gibt es kein sinnvolles KGV, und ein hohes KGV hei\xDFt nicht automatisch teuer.", fact: "Ohne Gewinn derselben Periode kein KGV." },
+      { e: "swap-vertical", t: "Wachstum", x: "F\xFCr Wachstum brauchst du zwei Werte im selben Ma\xDFstab: Von 100 auf 110 sind 10 %. Wechselt dazwischen die W\xE4hrung, darfst du nicht einfach so rechnen. Fehlt der Vorjahreswert, ist das kein Wachstum von 0 %, sondern eine L\xFCcke.", fact: "Wachstum braucht zwei vergleichbare Werte." },
+      { e: "business", t: "Marktkapitalisierung", x: "Der B\xF6rsenwert ist Kurs mal Anzahl der Aktien. Beispiel: 50 \u20AC mal 4 Mio. Aktien sind 200 Mio. \u20AC. Kurs und Anzahl m\xFCssen dabei vom selben Tag sein.", fact: "B\xF6rsenwert = Kurs \xD7 Aktienanzahl, gleicher Zeitpunkt." }
     ],
     quiz: [
       { q: "B\xF6rsenwert 200 Mio. \u20AC, Gewinn derselben Periode 10 Mio. \u20AC. Wie hoch ist das KGV?", o: ["20", "2", "190"], a: 0, why: "200 geteilt durch 10 ist 20. Die Einheit Mio. k\xFCrzt sich.", hint: "Teile den B\xF6rsenwert durch den Gewinn." },
@@ -23332,14 +23336,14 @@ var MORE_LESSONS = [
     xp: 70,
     coins: 30,
     cards: [
-      { e: "document", t: "Drei Rechnungen", x: "Die Gewinnrechnung zeigt Leistung und Aufwand einer Periode. Die Bilanz zeigt Verm\xF6gen und Schulden an einem Stichtag. Die Kapitalflussrechnung zeigt, woher Geld kam und wohin es ging. Gewinn und Kontostand sind nicht dasselbe: eine Firma kann Gewinn ausweisen und trotzdem knapp bei Kasse sein.", fact: "Gewinn ist nicht der Kontostand." },
-      { e: "calendar", t: "Periode und Stichtag", x: "\u201EUmsatz 2024\u201C und \u201EUmsatz zum 31. Dezember 2024\u201C meinen Verschiedenes, wenn die Firma ein abweichendes Gesch\xE4ftsjahr hat. Lies die \xDCberschrift der Tabelle, nicht nur die Zahl. Ein Quartal und ein Jahr d\xFCrfen nicht als derselbe Umsatz nebeneinander stehen.", fact: "Die \xDCberschrift sagt, welcher Zeitraum gemeint ist." },
+      { e: "document", t: "Drei Rechnungen", x: "Die Gewinnrechnung zeigt Einnahmen und Ausgaben eines Zeitraums. Die Bilanz zeigt Verm\xF6gen und Schulden an einem Stichtag, die Kapitalflussrechnung, woher Geld kam und wohin es ging. Gewinn ist nicht dasselbe wie Geld auf dem Konto.", fact: "Gewinn ist nicht der Kontostand." },
+      { e: "calendar", t: "Periode und Stichtag", x: "\u201EUmsatz 2024\u201C kann etwas anderes meinen als das Kalenderjahr 2024, wenn das Gesch\xE4ftsjahr der Firma anders l\xE4uft. Lies deshalb immer die \xDCberschrift der Tabelle, nicht nur die Zahl. Ein Quartal und ein ganzes Jahr darfst du nicht direkt vergleichen.", fact: "Die \xDCberschrift sagt, welcher Zeitraum gemeint ist." },
       { e: "people", t: "Wer schreibt", x: "Der Lagebericht ist die Darstellung der Firma. Der Best\xE4tigungsvermerk eines Abschlusspr\xFCfers sagt, welche Pr\xFCfung stattgefunden hat, nicht dass jede Zukunftsaussage sicher ist. Prognosen im Bericht bleiben Prognosen.", fact: "Eine Pr\xFCfung ist keine Garantie f\xFCr die Prognose." }
     ],
     quiz: [
       { q: "Eine Firma weist Gewinn aus, das Bankkonto sinkt. Ist das m\xF6glich?", o: ["Ja, Gewinn und Zahlungsmittel sind verschiedene Rechnungen", "Nein, Gewinn liegt immer bar auf dem Konto", "Nein, dann ist der Bericht ung\xFCltig"], a: 0, why: "Forderungen, Vorr\xE4te oder Investitionen k\xF6nnen den Gewinn und den Kontostand auseinanderlaufen lassen.", hint: "Welche Rechnung zeigt den Kontostand?" },
       { type: "tf", q: "Ein Quartalsumsatz darf mit einem Jahresumsatz verglichen werden, als w\xE4ren es dieselben zw\xF6lf Monate.", a: false, why: "Die Zeitr\xE4ume sind verschieden. Der Vergleich w\xE4re irref\xFChrend.", hint: "Wie lang ist ein Quartal?" },
-      { type: "match", q: "Ordne den Berichtsteil zu.", pairs: [["Gewinnrechnung", "Leistung und Aufwand einer Periode"], ["Bilanz", "Verm\xF6gen und Schulden am Stichtag"], ["Kapitalfluss", "Ein- und Auszahlungen"]], why: "Drei Fragen, drei Rechnungen.", hint: "Periode, Stichtag oder Zahlungsstrom?" }
+      { type: "match", q: "Ordne den Berichtsteil zu.", pairs: [["Gewinnrechnung", "Einnahmen und Ausgaben eines Zeitraums"], ["Bilanz", "Verm\xF6gen und Schulden am Stichtag"], ["Kapitalfluss", "Woher Geld kam und wohin es ging"]], why: "Drei Fragen, drei Rechnungen.", hint: "Zeitraum, Stichtag oder Geldfluss?" }
     ],
     reward: "Du liest Zeitraum und Rechnungsart, bevor du eine Zahl zitierst."
   },
@@ -23352,7 +23356,7 @@ var MORE_LESSONS = [
     coins: 30,
     cards: [
       { e: "analytics", t: "Gleichlauf", x: "Korrelation beschreibt, wie \xE4hnlich sich zwei Reihen bewegen. Ein Wert nahe 1 hei\xDFt: sie liefen in der gemessenen Vergangenheit oft gemeinsam. Das ist eine Beschreibung dieser Vergangenheit, keine Vorschrift f\xFCr das n\xE4chste Jahr.", fact: "Korrelation beschreibt die Vergangenheit." },
-      { e: "umbrella", t: "Warum sie f\xFCrs Depot z\xE4hlt", x: "Zwei Werte, die immer zusammen fallen, helfen in einem Crash wenig. Zwei Werte, die sich oft unterschiedlich bewegen, k\xF6nnen den Ausschlag des Depots d\xE4mpfen. Sie verhindern Verluste nicht. Im Beispiel sinken beide trotzdem, nur nicht um denselben Betrag.", fact: "Unterschiedlicher Lauf d\xE4mpft, er sch\xFCtzt nicht vollst\xE4ndig." },
+      { e: "umbrella", t: "Warum sie f\xFCrs Depot z\xE4hlt", x: "Zwei Werte, die immer zusammen fallen, helfen dir in einem Crash wenig. Bewegen sie sich oft unterschiedlich, schwankt dein Depot insgesamt weniger. Verluste verhindert das aber nicht.", fact: "Unterschiedlicher Lauf d\xE4mpft, er sch\xFCtzt nicht vollst\xE4ndig." },
       { e: "warning", t: "Wenn es stressig wird", x: "In ruhigen Jahren niedrig korrelierte M\xE4rkte k\xF6nnen in einer Krise zusammen fallen. Eine historische Korrelation von 0,2 ist deshalb kein Versprechen, dass einer steigt, w\xE4hrend der andere f\xE4llt.", fact: "Krisen k\xF6nnen Gleichlauf erh\xF6hen." }
     ],
     quiz: [
@@ -23408,8 +23412,8 @@ var MORE_LESSONS = [
     xp: 75,
     coins: 35,
     cards: [
-      { e: "wallet", t: "Geld mit Datum", x: "Geld f\xFCr die Miete im n\xE4chsten Monat geh\xF6rt nicht in ein schwankendes Depot. Eine grobe Trennung: Alltag auf dem Konto, R\xFCcklage f\xFCr Reparaturen getrennt, nur der Rest f\xFCr Ziele, die Jahre haben. Die App handelt mit Spielgeld. Echtes Geld folgt derselben Trennung.", fact: "Kurzfristiges Geld geh\xF6rt nicht in starke Schwankung." },
-      { e: "calendar", t: "Der Horizont \xE4ndert die Frage", x: "F\xFCr ein Ziel in zwei Jahren ist ein R\xFCckgang von 30 % schwer auszusitzen. F\xFCr ein Ziel in f\xFCnfzehn Jahren hattest du in der Vergangenheit oft Zeit, solche R\xFCckg\xE4nge auszuhalten. Das ist keine Garantie, dass es wieder so kommt. Es \xE4ndert, welche Schwankung du einplanen musst.", fact: "Der Zeitraum entscheidet, welche Schwankung tragbar ist." },
+      { e: "wallet", t: "Geld mit Datum", x: "Geld, das du bald brauchst, geh\xF6rt nicht in ein schwankendes Depot. Teile dein Geld in drei T\xF6pfe: Alltag aufs Konto, eine R\xFCcklage f\xFCr Reparaturen und nur der Rest f\xFCr Ziele, die Jahre Zeit haben. Das gilt f\xFCrs Spielgeld genauso wie f\xFCr echtes Geld.", fact: "Kurzfristiges Geld geh\xF6rt nicht in starke Schwankung." },
+      { e: "calendar", t: "Der Horizont \xE4ndert die Frage", x: "Brauchst du das Geld in zwei Jahren, ist ein Minus von 30 % schwer auszuhalten. Mit f\xFCnfzehn Jahren Zeit lie\xDFen sich solche R\xFCckg\xE4nge in der Vergangenheit oft aussitzen. Eine Garantie ist das nicht, aber der Zeitraum entscheidet, wie viel Schwankung du verkraftest.", fact: "Der Zeitraum entscheidet, welche Schwankung tragbar ist." },
       { e: "hand-left", t: "Kein Auftrag aus der App", x: "Eine Lektion, ein Kurs oder eine Kennzahl ist keine Empfehlung, etwas zu kaufen. Wer unter 18 ist, braucht f\xFCr ein echtes Depot die Eltern. Geb\xFChren, Steuern und die eigene R\xFCcklage kommen vor jedem noch so bekannten Namen.", fact: "Bekannt ist keine Kaufempfehlung." }
     ],
     quiz: [
@@ -23593,7 +23597,7 @@ var LESSONS = [
     xp: 40,
     coins: 20,
     cards: [
-      { e: "pricetag", t: "Dein Eis wird teurer", x: "Heute kostet ein Eis 2 \u20AC. In ein paar Jahren vielleicht 3 \u20AC. Alles wird mit der Zeit etwas teurer. Das nennt man Inflation.", fact: "Inflation = alles wird nach und nach teurer." },
+      { e: "pricetag", t: "Dein Eis wird teurer", x: "Heute kostet ein Eis 2 \u20AC, in ein paar Jahren vielleicht 3 \u20AC. Alles wird mit der Zeit etwas teurer. Das nennt man Inflation.", fact: "Inflation = alles wird nach und nach teurer." },
       { e: "wallet", t: "Dein Geld wird weniger wert", x: "Du hast 100 \u20AC im Schrank. Die Preise steigen, also kannst du sp\xE4ter weniger daf\xFCr kaufen. Die Zahl bleibt gleich, aber der Wert schrumpft.", fact: "Rumliegendes Geld verliert langsam an Kaufkraft." },
       { e: "trending-down", t: "Das Sparbuch hinkt hinterher", x: "Aufs Sparbuch gibt es oft nur wenig Zinsen. Steigen die Preise schneller, ist dein Geld am Ende trotzdem weniger wert. Es f\xFChlt sich sicher an, kann aber still verlieren.", fact: "Zu wenig Zinsen: Die Preise laufen davon." },
       { e: "rocket", t: "Darum investieren Leute", x: "Mit Aktien kann dein Geld mitwachsen, denn Firmen verkaufen ihre Sachen auch teurer. Sicher ist das nie, aber auf lange Sicht oft besser als nur rumliegen.", fact: "Investieren kann helfen, mit den Preisen mitzuwachsen." }
@@ -23658,10 +23662,10 @@ var LESSONS = [
     xp: 60,
     coins: 30,
     cards: [
-      { e: "stats-chart", t: "Ein Chart ist ein Kurs-Tagebuch", x: "Ein Chart zeigt, wie sich der Kurs einer Aktie \xFCber die Zeit ver\xE4ndert. Unten l\xE4uft die Zeit von links nach rechts, an der Seite steht der Preis. Steigt die Linie, wird die Aktie teurer. F\xE4llt sie, wird sie billiger.", fact: "Chart = der Kurs im Zeitverlauf." },
-      { e: "analytics", t: "Kerzen zeigen mehr", x: "Statt einer Linie gibt es auch Kerzen-Charts. Jede Kerze steht f\xFCr einen Zeitabschnitt, zum Beispiel einen Tag. Sie zeigt, wo der Kurs gestartet und geendet hat und wie hoch und tief er dazwischen war. Oft sind steigende Kerzen gr\xFCn und fallende rot.", fact: "Eine Kerze = Start, Ende, Hoch und Tief eines Zeitraums." },
-      { e: "trending-up", t: "Zeitraum und Trend", x: "\xDCber eine Woche wirkt ein Kurs oft wild, \xFCber zehn Jahre meist ruhiger. Geht die Linie \xFCber l\xE4ngere Zeit nach oben, nennt man das Aufw\xE4rtstrend. Geht sie nach unten, ist es ein Abw\xE4rtstrend. Kleine Zacken dazwischen sind normal.", fact: "Trend = die Richtung \xFCber l\xE4ngere Zeit." },
-      { e: "pulse", t: "Schwankung und Vorsicht", x: "Wie stark der Kurs hin und her springt, nennt man Schwankung. Ein Chart zeigt aber nur, was schon passiert ist. Er kann dir Muster zeigen, doch die Zukunft verr\xE4t er nicht. Auch ein langer Aufw\xE4rtstrend kann drehen.", fact: "Ein Chart zeigt die Vergangenheit, keine Garantie." }
+      { e: "stats-chart", t: "Ein Chart ist ein Kurs-Tagebuch", x: "Ein Chart zeigt, wie sich der Kurs einer Aktie \xFCber die Zeit ver\xE4ndert. Unten l\xE4uft die Zeit von links nach rechts, an der Seite steht der Preis. Steigt die Linie, wird die Aktie teurer, f\xE4llt sie, wird sie billiger.", fact: "Chart = der Kurs im Zeitverlauf." },
+      { e: "analytics", t: "Kerzen zeigen mehr", x: "Statt einer Linie gibt es auch Kerzen-Charts, bei denen jede Kerze f\xFCr einen Zeitraum steht, zum Beispiel einen Tag. Sie zeigt Start, Ende, Hoch und Tief des Kurses. Steigende Kerzen sind oft gr\xFCn, fallende rot.", fact: "Eine Kerze = Start, Ende, Hoch und Tief eines Zeitraums." },
+      { e: "trending-up", t: "Zeitraum und Trend", x: "\xDCber eine Woche wirkt ein Kurs oft wild, \xFCber zehn Jahre meist ruhiger. Geht die Linie lange nach oben, ist das ein Aufw\xE4rtstrend, geht sie lange nach unten, ein Abw\xE4rtstrend. Kleine Zacken dazwischen sind normal.", fact: "Trend = die Richtung \xFCber l\xE4ngere Zeit." },
+      { e: "pulse", t: "Schwankung und Vorsicht", x: "Wie stark der Kurs hin und her springt, nennt man Schwankung. Ein Chart zeigt nur, was schon passiert ist, die Zukunft verr\xE4t er nicht. Auch ein langer Aufw\xE4rtstrend kann drehen.", fact: "Ein Chart zeigt die Vergangenheit, keine Garantie." }
     ],
     quiz: [
       { q: "Was zeigt ein Chart?", o: ["Wie sich ein Kurs \xFCber die Zeit ver\xE4ndert", "Wie viele Leute in einer Firma arbeiten", "Was ein Unternehmen herstellt"], a: 0, why: "Ein Chart zeigt den Kurs im Zeitverlauf.", hint: "Denk an das Kurs-Tagebuch.", drill: "chart" },
@@ -23748,7 +23752,7 @@ var LESSONS = [
     cards: [
       { e: "leaf", t: "Dein Geld macht Babys", x: "Auf dein Geld kannst du Zinsen oder Gewinne bekommen. Das ist wie ein Samen, der w\xE4chst. Und jetzt kommt der Trick ...", fact: "Zinsen sind Geld auf dein Geld." },
       { e: "snow", t: "Der Schneeball-Effekt", x: "Das Geld, das du bekommst, bleibt im Depot. N\xE4chstes Jahr bringt auch dieses Geld wieder Geld. Wie ein Schneeball, der beim Rollen immer gr\xF6\xDFer wird.", fact: "Zinseszins = Zinsen auf deine Zinsen." },
-      { e: "calculator", t: "Ein Rechenbeispiel", x: "100 \u20AC mit 10 % Plus pro Jahr: nach 1 Jahr 110 \u20AC, nach 2 Jahren 121 \u20AC, nach 3 Jahren 133 \u20AC. Jedes Jahr kommt mehr dazu als im Jahr davor. Das ist nur ein Beispiel, keine Garantie.", fact: "Jedes Jahr w\xE4chst es ein St\xFCck schneller." },
+      { e: "calculator", t: "Ein Rechenbeispiel", x: "Mit 10 % Plus pro Jahr werden aus 100 \u20AC erst 110 \u20AC, dann 121 \u20AC, dann 133 \u20AC. Jedes Jahr kommt mehr dazu als im Jahr davor. Das ist nur ein Beispiel, keine Garantie.", fact: "Jedes Jahr w\xE4chst es ein St\xFCck schneller." },
       { e: "hourglass", t: "Zeit ist dein Turbo", x: "Je fr\xFCher du startest, desto l\xE4nger rollt der Schneeball. Auch kleine Betr\xE4ge k\xF6nnen \xFCber viele Jahre gro\xDF werden. Aber: Kurse schwanken und Gewinne sind nie sicher.", fact: "Fr\xFCh anfangen und Geduld haben." }
     ],
     quiz: [
@@ -23768,10 +23772,10 @@ var LESSONS = [
     xp: 70,
     coins: 35,
     cards: [
-      { e: "rainy", t: "Pl\xF6tzlich fallen die Kurse", x: "Manchmal fallen die Kurse schnell, zum Beispiel in einer Krise. Im Fr\xFChjahr 2020 verloren viele B\xF6rsen innerhalb weniger Wochen rund ein Drittel an Wert. Sein Depot im Minus zu sehen, f\xFChlt sich schlimm an. Das ist ganz normal.", fact: "Kursrutsche geh\xF6ren zur B\xF6rse dazu." },
+      { e: "rainy", t: "Pl\xF6tzlich fallen die Kurse", x: "Manchmal fallen die Kurse schnell, zum Beispiel in einer Krise. Im Fr\xFChjahr 2020 verloren viele B\xF6rsen in wenigen Wochen rund ein Drittel an Wert. Das f\xFChlt sich schlimm an, geh\xF6rt aber zur B\xF6rse dazu.", fact: "Kursrutsche geh\xF6ren zur B\xF6rse dazu." },
       { e: "flash", t: "Panik: Alle wollen raus", x: "Bekommen viele gleichzeitig Angst, verkaufen sie hektisch. Zu viele Verk\xE4ufer dr\xFCcken die Kurse noch tiefer. Wer dabei verkauft, macht aus einem Verlust auf dem Papier einen echten Verlust.", fact: "Panikverkauf = der Verlust wird echt." },
       { e: "calculator", t: "Die gemeine Rechnung", x: "F\xE4llt dein Depot um 50 %, brauchst du danach 100 % Plus, um wieder beim Startwert zu landen. Aus 100 \u20AC werden erst 50 \u20AC, und diese 50 \u20AC m\xFCssen sich verdoppeln. Je tiefer der Absturz, desto l\xE4nger der Weg zur\xFCck.", fact: "Minus 50 % braucht Plus 100 % zum Ausgleich." },
-      { e: "shield-checkmark", t: "Ruhe bewahren hilft", x: "2020 erholten sich viele gro\xDFe M\xE4rkte nach einigen Monaten. Nach anderen Krisen dauerte es Jahre. Sicher ist nur: Wer in der Panik verkauft, verpasst jede Erholung. Hilfreich sind ein Plan vor dem Kauf, Streuung und nur Geld, das du lange nicht brauchst.", fact: "Plan, Streuung und Geduld helfen gegen Panik." }
+      { e: "shield-checkmark", t: "Ruhe bewahren hilft", x: "2020 erholten sich viele gro\xDFe M\xE4rkte nach einigen Monaten, nach anderen Krisen dauerte es Jahre. Sicher ist nur: Wer in der Panik verkauft, verpasst jede Erholung. Es hilft, vorher einen Plan zu haben, zu streuen und nur Geld anzulegen, das du lange nicht brauchst.", fact: "Plan, Streuung und Geduld helfen gegen Panik." }
     ],
     quiz: [
       { q: "Dein Depot ist um 50 % gefallen. Wie viel Plus brauchst du, um wieder auf den Startwert zu kommen?", o: ["50 %", "75 %", "100 %"], a: 2, why: "Aus 50 \u20AC brauchst du 100 % Plus, damit wieder 100 \u20AC daraus werden.", hint: "Rechne: Aus 100 \u20AC werden 50 \u20AC. Wie viel muss dazukommen, um wieder 100 \u20AC zu haben?" },
@@ -23792,8 +23796,8 @@ var LESSONS = [
     cards: [
       { e: "calendar", t: "Klein anfangen, dranbleiben", x: "Bei einem Sparplan legst du jeden Monat einen festen Betrag an, zum Beispiel 25 \u20AC. Das l\xE4uft automatisch, wie ein Abo f\xFCr deine Zukunft. Du musst nicht auf den perfekten Moment warten.", fact: "Sparplan = fester Betrag, regelm\xE4\xDFig, automatisch." },
       { e: "layers", t: "Am besten mit einem ETF", x: "Viele Sparpl\xE4ne laufen in einen Welt-ETF. Mit jeder Rate kaufst du ein kleines St\xFCck vom ganzen Paket. Die Streuung ist schon eingebaut und du musst keine einzelne Firma aussuchen.", fact: "Sparplan + ETF = einfach und gestreut." },
-      { e: "swap-horizontal", t: "Mal teuer, mal g\xFCnstig", x: "F\xFCr 25 \u20AC bekommst du bei hohen Kursen weniger Anteile und bei niedrigen mehr. \xDCber die Zeit mittelt sich das zu einem Durchschnittspreis. Das ist der Durchschnittskosten-Effekt. Er nimmt dir den Druck, den perfekten Zeitpunkt zu finden.", fact: "Mal teuer, mal g\xFCnstig gekauft: Der Preis mittelt sich." },
-      { e: "calculator", t: "Was kleine Betr\xE4ge schaffen", x: "50 \u20AC im Monat sind in 10 Jahren 6.000 \u20AC. Bei angenommenen 5 % Plus pro Jahr k\xF6nnten daraus etwa 7.700 \u20AC werden. Das ist nur ein Rechenbeispiel, keine Garantie. Je fr\xFCher du startest, desto mehr hilft dir der Zinseszins.", fact: "Fr\xFCh starten, regelm\xE4\xDFig sparen, Geduld haben." },
+      { e: "swap-horizontal", t: "Mal teuer, mal g\xFCnstig", x: "F\xFCr 25 \u20AC bekommst du bei hohen Kursen weniger Anteile und bei niedrigen mehr. So kaufst du mit der Zeit zu einem Durchschnittspreis, das ist der Durchschnittskosten-Effekt. Du musst also nicht den perfekten Zeitpunkt finden.", fact: "Mal teuer, mal g\xFCnstig gekauft: Der Preis mittelt sich." },
+      { e: "calculator", t: "Was kleine Betr\xE4ge schaffen", x: "50 \u20AC im Monat sind in 10 Jahren 6.000 \u20AC. Bei angenommenen 5 % Plus pro Jahr k\xF6nnten daraus etwa 7.700 \u20AC werden, aber das ist nur ein Rechenbeispiel. Je fr\xFCher du startest, desto mehr hilft dir der Zinseszins.", fact: "Fr\xFCh starten, regelm\xE4\xDFig sparen, Geduld haben." },
       { e: "shield-checkmark", t: "Das solltest du vorher wissen", x: "F\xFCr ein echtes Depot brauchst du unter 18 deine Eltern. Vergleiche vorher die Geb\xFChren und lege nur Geld an, das du lange nicht brauchst. Diese App ist ein Lernspiel und keine Anlageberatung.", fact: "Geb\xFChren pr\xFCfen und nur Geld anlegen, das du lange nicht brauchst." }
     ],
     quiz: [
@@ -24302,6 +24306,348 @@ var GLOSSARY = [
     long: "Der Spread ist kein extra Kontoauszug. Du kaufst zum h\xF6heren Briefkurs und verkaufst zum niedrigeren Geldkurs. Je weiter beide auseinanderliegen, desto mehr kostet ein sofortiger Hin- und Her-Handel.",
     ex: "Geld 10,00 \u20AC, Brief 10,20 \u20AC. Der Spread ist 0,20 \u20AC.",
     rel: ["liquiditaet", "kurs", "gebuehren"]
+  },
+  // ---- Ergänzt: Begriffe, die in Lektionen vorkommen und vorher nicht erklärt wurden ----
+  {
+    id: "angebot",
+    n: "Angebot und Nachfrage",
+    cat: "Grundlagen",
+    short: "Wie viele etwas verkaufen wollen und wie viele es kaufen wollen.",
+    long: "Wollen mehr Leute kaufen als verkaufen, steigt der Preis. Wollen mehr verkaufen als kaufen, f\xE4llt er. So entstehen auch die Kurse an der B\xF6rse.",
+    ex: "Ein neues Sammelk\xE4rtchen wollen alle haben, aber es gibt nur wenige. Darum ist es teuer.",
+    rel: ["boerse", "kurs"]
+  },
+  {
+    id: "order",
+    n: "Order",
+    cat: "Grundlagen",
+    aka: ["Orders"],
+    short: "Dein Auftrag an den Broker, etwas zu kaufen oder zu verkaufen.",
+    long: "Mit einer Order sagst du deinem Broker, was du kaufen oder verkaufen willst und zu welchen Bedingungen. Erst wenn sie ausgef\xFChrt ist, hast du wirklich gekauft oder verkauft. Es gibt verschiedene Arten, zum Beispiel die Marktorder und die Limitorder.",
+    ex: "Du gibst eine Order auf: 2 Aktien von Pixelwerk kaufen.",
+    rel: ["marktorder", "limitorder", "broker"]
+  },
+  {
+    id: "marktorder",
+    n: "Marktorder",
+    cat: "Grundlagen",
+    short: "Kauft oder verkauft sofort zum n\xE4chsten Kurs.",
+    long: "Eine Marktorder wird so schnell wie m\xF6glich zum n\xE4chsten verf\xFCgbaren Kurs ausgef\xFChrt. Den genauen Preis kennst du vorher nicht. Springt der Kurs gerade, kann er deutlich anders sein als angezeigt.",
+    ex: "Pixelwerk steht bei 44 \u20AC. Mit einer Marktorder kaufst du sofort, ungef\xE4hr zu diesem Preis.",
+    rel: ["order", "limitorder", "kurs"]
+  },
+  {
+    id: "limitorder",
+    n: "Limitorder",
+    cat: "Grundlagen",
+    aka: ["Limit"],
+    short: "Kauft nur bis zu einem H\xF6chstpreis oder verkauft nur ab einem Mindestpreis.",
+    long: "Bei einer Limitorder legst du eine Preisgrenze fest. Beim Kauf zahlst du h\xF6chstens diesen Preis, beim Verkauf bekommst du mindestens ihn. Wird die Grenze nie erreicht, passiert gar nichts.",
+    ex: "Du willst h\xF6chstens 40 \u20AC zahlen und setzt ein Limit von 40 \u20AC.",
+    rel: ["order", "marktorder"]
+  },
+  {
+    id: "handelsplatz",
+    n: "Handelsplatz",
+    cat: "Grundlagen",
+    aka: ["Handelspl\xE4tze", "Handelspl\xE4tzen", "Xetra"],
+    short: "Ein Ort, an dem Wertpapiere gehandelt werden, zum Beispiel eine B\xF6rse.",
+    long: "Dieselbe Aktie kann an mehreren Handelspl\xE4tzen gehandelt werden, etwa auf Xetra in Frankfurt oder an der B\xF6rse in New York. Jeder Handelsplatz hat eigene \xD6ffnungszeiten.",
+    ex: "Am Wochenende sind die meisten Aktien-Handelspl\xE4tze geschlossen.",
+    rel: ["boerse", "order", "gap"]
+  },
+  {
+    id: "geldbrief",
+    n: "Geld- und Briefkurs",
+    cat: "Zahlen",
+    aka: ["Geldkurs", "Briefkurs"],
+    short: "Der Preis, den K\xE4ufer bieten, und der Preis, den Verk\xE4ufer verlangen.",
+    long: "Der Geldkurs ist, was K\xE4ufer gerade zahlen wollen. Der Briefkurs ist, was Verk\xE4ufer verlangen, er liegt etwas h\xF6her. Kaufst du sofort, zahlst du den Briefkurs, verkaufst du sofort, bekommst du den Geldkurs.",
+    ex: "Geld 10,00 \u20AC, Brief 10,20 \u20AC: Sofort kaufen kostet 10,20 \u20AC.",
+    rel: ["spread", "liquiditaet"]
+  },
+  {
+    id: "fonds",
+    n: "Fonds",
+    cat: "Aktien und Fonds",
+    short: "Ein Topf, in den viele Leute Geld geben, das gemeinsam angelegt wird.",
+    long: "Ein Fonds sammelt Geld von vielen Anlegern und kauft damit zum Beispiel viele Aktien oder Anleihen. Dir geh\xF6rt ein Anteil am ganzen Topf. Ein ETF ist eine besondere Art von Fonds, die an der B\xF6rse gehandelt wird und meist einem Index folgt.",
+    ex: "Mit einem einzigen Fondsanteil bist du bei vielen Firmen gleichzeitig dabei.",
+    rel: ["etf", "aktivfonds", "factsheet"]
+  },
+  {
+    id: "aktivfonds",
+    n: "Aktiver Fonds",
+    cat: "Aktien und Fonds",
+    aka: ["aktiver Fonds", "aktive Fonds", "aktiven Fonds"],
+    short: "Ein Fonds, bei dem ein Team die Aktien aussucht.",
+    long: "Bei einem aktiven Fonds w\xE4hlt ein Team aus, was gekauft und verkauft wird, um besser als ein Vergleichsindex zu sein. Das kostet meist mehr als ein ETF, der einfach einem Index folgt. Ob sich das lohnt, zeigt sich erst nach Abzug der Kosten.",
+    ex: "Ein aktiver Fonds mit h\xF6heren Kosten muss diesen Abstand jedes Jahr erst aufholen.",
+    rel: ["passiv", "etf", "gebuehren"]
+  },
+  {
+    id: "ausschuettend",
+    n: "Aussch\xFCttend",
+    cat: "Aktien und Fonds",
+    aka: ["Aussch\xFCttung"],
+    short: "Der Fonds zahlt seine Ertr\xE4ge an dich aus.",
+    long: "Ein aussch\xFCttender Fonds \xFCberweist Dividenden und Zinsen, die er einnimmt, regelm\xE4\xDFig auf dein Konto. Das Gegenteil ist ein thesaurierender Fonds, der die Ertr\xE4ge im Fonds wieder anlegt.",
+    ex: "Dein aussch\xFCttender ETF zahlt dir zum Beispiel ein paar Mal im Jahr etwas aufs Konto.",
+    rel: ["thesaurierend", "dividende", "fonds"]
+  },
+  {
+    id: "factsheet",
+    n: "Factsheet",
+    cat: "Aktien und Fonds",
+    short: "Eine kurze \xDCbersicht \xFCber einen Fonds.",
+    long: "Das Factsheet ist ein Blatt vom Anbieter eines Fonds. Dort stehen zum Beispiel die ISIN, der Index, die Kosten und die gr\xF6\xDFten Firmen im Fonds. Achte auf das Datum, denn die Zahlen \xE4ndern sich.",
+    ex: "Im Factsheet eines Welt-ETFs siehst du, welche L\xE4nder drinstecken.",
+    rel: ["fonds", "isin", "prospekt"]
+  },
+  {
+    id: "isin",
+    n: "ISIN",
+    cat: "Aktien und Fonds",
+    short: "Die eindeutige Nummer eines Wertpapiers.",
+    long: "Die ISIN ist eine Kennung aus zw\xF6lf Zeichen, wie eine Ausweisnummer f\xFCr ein Wertpapier. Zwei Fonds mit \xE4hnlichem Namen k\xF6nnen verschiedene ISINs haben und sind dann verschiedene Produkte.",
+    ex: "Mit der ISIN findest du beim Broker genau den Fonds, den du meinst.",
+    rel: ["factsheet", "fonds"]
+  },
+  {
+    id: "prospekt",
+    n: "Prospekt",
+    cat: "Aktien und Fonds",
+    short: "Das ausf\xFChrliche Regelwerk eines Fonds.",
+    long: "Im Prospekt stehen alle Regeln eines Fonds: was er kaufen darf, welche Kosten anfallen und welche Risiken es gibt. Er ist viel l\xE4nger als das Factsheet. Widersprechen sich die beiden, gilt der Prospekt.",
+    ex: "Willst du genau wissen, was ein Fonds darf, schaust du in den Prospekt.",
+    rel: ["factsheet", "fonds"]
+  },
+  {
+    id: "msciworld",
+    n: "MSCI World",
+    cat: "Aktien und Fonds",
+    short: "Ein bekannter Index mit gro\xDFen Firmen aus vielen Industriel\xE4ndern.",
+    long: "Der MSCI World enth\xE4lt weit \xFCber tausend gro\xDFe und mittelgro\xDFe Firmen aus rund 23 Industriel\xE4ndern. Schwellenl\xE4nder wie China oder Indien sind nicht dabei. Viele Welt-ETFs folgen diesem Index.",
+    ex: "Ein ETF auf den MSCI World kauft dir mit einem Anteil Firmen aus vielen L\xE4ndern.",
+    rel: ["index", "etf", "sp500"]
+  },
+  {
+    id: "sp500",
+    n: "S&P 500",
+    cat: "Aktien und Fonds",
+    short: "Ein Index mit rund 500 gro\xDFen US-Firmen.",
+    long: "Der S&P 500 bildet etwa 500 der gr\xF6\xDFten b\xF6rsennotierten Firmen in den USA ab. Gro\xDFe Firmen z\xE4hlen darin st\xE4rker als kleine. Er gilt als Messlatte f\xFCr den US-Aktienmarkt.",
+    ex: "Steigt der S&P 500, ist es den gro\xDFen US-Firmen im Schnitt gut gegangen.",
+    rel: ["index", "etf", "msciworld"]
+  },
+  {
+    id: "stammaktie",
+    n: "Stammaktie",
+    cat: "Aktien und Fonds",
+    aka: ["Stammaktien"],
+    short: "Die normale Aktie mit Stimmrecht.",
+    long: "Mit einer Stammaktie darfst du meist bei der Hauptversammlung der Firma mit abstimmen. Manche Firmen haben zus\xE4tzlich Vorzugsaktien, die oft kein Stimmrecht, daf\xFCr aber Vorteile bei der Dividende haben.",
+    ex: "Eine Firma kann Stamm- und Vorzugsaktien mit verschiedenen Kursen haben.",
+    rel: ["vorzugsaktie", "aktie", "dividende"]
+  },
+  {
+    id: "kupon",
+    n: "Kupon",
+    cat: "Anleihen",
+    short: "Die festen Zinszahlungen einer Anleihe.",
+    long: "Der Kupon ist der Zins, den der Herausgeber einer Anleihe regelm\xE4\xDFig zahlt, zum Beispiel 3 % im Jahr. Er ist im Vertrag festgelegt. Sicher ist er aber nur, wenn der Herausgeber auch zahlen kann.",
+    ex: "Eine Anleihe \xFCber 1.000 \u20AC mit 3 % Kupon zahlt 30 \u20AC im Jahr.",
+    rel: ["anleihe", "emittent", "nennwert"]
+  },
+  {
+    id: "emittent",
+    n: "Emittent",
+    cat: "Anleihen",
+    aka: ["Emittenten"],
+    short: "Wer eine Anleihe oder Aktie herausgibt.",
+    long: "Der Emittent ist ein Staat oder eine Firma, die sich mit einer Anleihe Geld leiht oder Aktien ausgibt. Bei einer Anleihe muss er den Kupon und am Ende den Nennwert zahlen. Kann er das nicht, ist das Geld ganz oder teilweise weg.",
+    ex: "Bei einer Bundesanleihe ist Deutschland der Emittent.",
+    rel: ["anleihe", "kupon", "insolvenz"]
+  },
+  {
+    id: "nennwert",
+    n: "Nennwert",
+    cat: "Anleihen",
+    short: "Der Betrag, den du am Ende einer Anleihe zur\xFCckbekommen sollst.",
+    long: "Der Nennwert ist der Betrag, den der Emittent am Ende der Laufzeit zur\xFCckzahlen soll, zum Beispiel 1.000 \u20AC. Bis dahin kann der Kurs der Anleihe dar\xFCber oder darunter liegen.",
+    ex: "Du h\xE4ltst die Anleihe bis zum Ende und bekommst die 1.000 \u20AC Nennwert zur\xFCck.",
+    rel: ["anleihe", "kupon", "emittent"]
+  },
+  {
+    id: "branche",
+    n: "Branche",
+    cat: "Risiko",
+    aka: ["Branchen"],
+    short: "Eine Gruppe von Firmen, die \xC4hnliches machen.",
+    long: "Autobauer, Banken oder Spielefirmen sind jeweils eine Branche. Hat eine ganze Branche Probleme, fallen oft alle Firmen darin zusammen. Darum streut man auch \xFCber verschiedene Branchen.",
+    ex: "Zehn Autobauer im Depot sind viele Firmen, aber nur eine Branche.",
+    rel: ["streuung", "risiko"]
+  },
+  {
+    id: "korrelation",
+    n: "Korrelation",
+    cat: "Risiko",
+    short: "Wie \xE4hnlich sich zwei Kurse bewegen.",
+    long: "Korrelation beschreibt, ob zwei Werte meistens zusammen steigen und fallen oder sich unterschiedlich bewegen. Sie wird aus der Vergangenheit berechnet und ist keine Garantie. In Krisen fallen oft auch Werte zusammen, die sonst verschieden laufen.",
+    ex: "Zwei Sportartikel-Firmen bewegen sich oft \xE4hnlich, eine Getr\xE4nkefirma eher anders.",
+    rel: ["streuung", "risiko", "rebalancing"]
+  },
+  {
+    id: "rebalancing",
+    n: "Rebalancing",
+    cat: "Risiko",
+    short: "Die Mischung im Depot wieder auf deinen Plan zur\xFCckstellen.",
+    long: "Steigt ein Teil deines Depots stark, verschiebt sich die Mischung. Beim Rebalancing verkaufst du etwas vom gestiegenen Teil und kaufst vom anderen nach, bis die Mischung wieder stimmt. Jeder Verkauf kann Geb\xFChren kosten.",
+    ex: "Aus 80 zu 20 machst du wieder 70 zu 30, so wie du es geplant hattest.",
+    rel: ["streuung", "korrelation", "gebuehren"]
+  },
+  {
+    id: "crash",
+    n: "Crash",
+    cat: "Risiko",
+    short: "Ein pl\xF6tzlicher, starker Kurssturz.",
+    long: "Bei einem Crash fallen die Kurse vieler Aktien in kurzer Zeit stark, zum Beispiel im Fr\xFChjahr 2020. Solche St\xFCrze geh\xF6ren zur B\xF6rse dazu. Wer dann in Panik verkauft, macht den Verlust echt.",
+    ex: "Im Crash f\xE4llt auch ein gut gestreutes Depot, nur meist weniger als eine einzelne Aktie.",
+    rel: ["panikverkauf", "risiko", "buchverlust"]
+  },
+  {
+    id: "insolvenz",
+    n: "Insolvenz",
+    cat: "Risiko",
+    aka: ["Pleite", "insolvent"],
+    short: "Wenn eine Firma oder Bank ihre Rechnungen nicht mehr zahlen kann.",
+    long: "Ist eine Firma insolvent, kann sie ihre Schulden nicht mehr bezahlen. Aktien der Firma k\xF6nnen dann fast nichts mehr wert sein. Wertpapiere in deinem Depot geh\xF6ren aber dir, nicht der Bank, auch wenn die Bank pleite geht.",
+    ex: "Geht eine Firma pleite, verlieren ihre Aktion\xE4re oft fast alles.",
+    rel: ["risiko", "einlagensicherung", "emittent"]
+  },
+  {
+    id: "umsatz",
+    n: "Umsatz",
+    cat: "Zahlen",
+    short: "Alles Geld, das eine Firma mit dem Verkauf ihrer Sachen einnimmt.",
+    long: "Der Umsatz ist die Summe aller Verk\xE4ufe in einem Zeitraum, bevor Kosten abgezogen werden. Eine Firma kann viel Umsatz und trotzdem Verlust machen, wenn die Kosten h\xF6her sind.",
+    ex: "Ein Caf\xE9 verkauft im Monat Kuchen und Kaffee f\xFCr 20.000 \u20AC. Das ist sein Umsatz.",
+    rel: ["gewinn", "geschaeftsbericht"]
+  },
+  {
+    id: "gewinn",
+    n: "Gewinn",
+    cat: "Zahlen",
+    aka: ["Gewinne"],
+    short: "Was \xFCbrig bleibt, wenn alle Kosten vom Umsatz abgezogen sind.",
+    long: "Der Gewinn ist der Umsatz minus alle Kosten, zum Beispiel f\xFCr Personal, Miete und Material. Macht eine Firma dauerhaft Gewinn, kann sie wachsen oder Dividende zahlen. Sind die Kosten h\xF6her als der Umsatz, ist es ein Verlust.",
+    ex: "Das Caf\xE9 nimmt 20.000 \u20AC ein und hat 17.000 \u20AC Kosten. Der Gewinn ist 3.000 \u20AC.",
+    rel: ["umsatz", "kgv", "dividende"]
+  },
+  {
+    id: "geschaeftsbericht",
+    n: "Gesch\xE4ftsbericht",
+    cat: "Zahlen",
+    aka: ["Gesch\xE4ftsberichte", "Jahresabschluss"],
+    short: "Der Jahresbericht einer Firma mit allen wichtigen Zahlen.",
+    long: "Im Gesch\xE4ftsbericht stehen Umsatz, Gewinn, Schulden und was die Firma vorhat. Gro\xDFe Firmen m\xFCssen ihn regelm\xE4\xDFig ver\xF6ffentlichen, und Pr\xFCfer schauen sich die Zahlen an. Vorhersagen darin bleiben trotzdem nur Vorhersagen.",
+    ex: "Im Gesch\xE4ftsbericht siehst du, ob eine Firma im letzten Jahr Gewinn gemacht hat.",
+    rel: ["umsatz", "gewinn", "bilanz"]
+  },
+  {
+    id: "bilanz",
+    n: "Bilanz",
+    cat: "Zahlen",
+    short: "\xDCbersicht \xFCber Verm\xF6gen und Schulden einer Firma an einem Stichtag.",
+    long: "Die Bilanz zeigt an einem bestimmten Tag, was einer Firma geh\xF6rt und was sie schuldet. Sie sagt nicht, wie viel die Firma in einem Jahr verdient hat, das steht in der Gewinnrechnung.",
+    ex: "Die Bilanz zum 31. Dezember zeigt Geb\xE4ude, Geld und Kredite der Firma.",
+    rel: ["geschaeftsbericht", "gewinn"]
+  },
+  {
+    id: "gap",
+    n: "Gap",
+    cat: "Charts",
+    short: "Ein Preissprung, w\xE4hrend die B\xF6rse geschlossen war.",
+    long: "Schlie\xDFt eine Aktie am Freitag bei 50 \u20AC und startet am Montag bei 46 \u20AC, entsteht eine L\xFCcke im Chart. Dazwischen konntest du an dieser B\xF6rse nicht handeln. Solche L\xFCcken entstehen oft nach Nachrichten am Wochenende.",
+    ex: "Nach schlechten Nachrichten am Sonntag \xF6ffnet die Aktie am Montag mit einem Gap nach unten.",
+    rel: ["chart", "handelsplatz"]
+  },
+  {
+    id: "rohstoff",
+    n: "Rohstoff",
+    cat: "Grundlagen",
+    aka: ["Rohstoffe"],
+    short: "Ein Gut wie Gold, \xD6l oder Weizen.",
+    long: "Rohstoffe sind Dinge, die man abbaut oder anbaut. Sie zahlen keine Dividende und machen keinen Gewinn. Ihr Preis h\xE4ngt davon ab, wie viel davon gebraucht wird und wie viel es gibt.",
+    ex: "Wird es im Winter sehr kalt, steigt oft der Preis f\xFCr Heiz\xF6l.",
+    rel: ["future", "angebot"]
+  },
+  {
+    id: "future",
+    n: "Future",
+    cat: "Grundlagen",
+    aka: ["Futures"],
+    short: "Ein Vertrag, etwas an einem sp\xE4teren Tag zu einem festen Preis zu kaufen oder zu verkaufen.",
+    long: "Ein Future hat ein festes Enddatum. Mit Futures wird zum Beispiel auf den \xD6lpreis gesetzt, ohne dass jemand \xD6l im Keller hat. L\xE4uft ein Future aus, muss man ihn gegen einen neuen tauschen, wenn man dabeibleiben will.",
+    ex: "Ein \xD6l-Future gilt bis zu einem bestimmten Tag im n\xE4chsten Monat.",
+    rel: ["rohstoff"]
+  },
+  {
+    id: "krypto",
+    n: "Kryptow\xE4hrung",
+    cat: "Krypto",
+    aka: ["Krypto", "Kryptow\xE4hrungen", "Coin", "Coins"],
+    short: "Digitales Geld, das auf einer Blockchain l\xE4uft.",
+    long: "Kryptow\xE4hrungen wie Bitcoin gibt es nur digital. Keine Bank und kein Staat steht dahinter, die Regeln stehen im Programm des Netzwerks. Ihre Preise schwanken oft sehr stark.",
+    ex: "Bitcoin und Ethereum sind die bekanntesten Kryptow\xE4hrungen.",
+    rel: ["bitcoin", "blockchain", "wallet"]
+  },
+  {
+    id: "bitcoin",
+    n: "Bitcoin",
+    cat: "Krypto",
+    short: "Die erste und bekannteste Kryptow\xE4hrung.",
+    long: "Bitcoin gibt es seit 2009. Es kann nie mehr als 21 Millionen Bitcoin geben. Der Preis schwankt sehr stark, und hinter Bitcoin steht keine Firma, die Gewinn macht.",
+    ex: "Du kannst auch nur einen winzigen Teil eines Bitcoins besitzen.",
+    rel: ["krypto", "blockchain", "wallet"]
+  },
+  {
+    id: "blockchain",
+    n: "Blockchain",
+    cat: "Krypto",
+    short: "Eine Liste aller Transaktionen, die viele Computer gemeinsam speichern.",
+    long: "Bei einer Blockchain werden Transaktionen in Bl\xF6cken gesammelt, und jeder Block h\xE4ngt am vorherigen. Weil viele Computer die Liste speichern, l\xE4sst sich ein alter Eintrag kaum heimlich \xE4ndern. Bitcoin und Ethereum laufen auf eigenen Blockchains.",
+    ex: "Schickst du Bitcoin, steht diese \xDCberweisung danach f\xFCr alle sichtbar in der Blockchain.",
+    rel: ["krypto", "token", "wallet"]
+  },
+  {
+    id: "wallet",
+    n: "Wallet",
+    cat: "Krypto",
+    aka: ["Wallets"],
+    short: "Die digitale Geldb\xF6rse f\xFCr deine Krypto-Schl\xFCssel.",
+    long: "Eine Wallet speichert die Schl\xFCssel, mit denen du \xFCber deine Kryptow\xE4hrung verf\xFCgst. Die M\xFCnzen selbst stehen im Netzwerk. Wer deinen Schl\xFCssel oder deine Wiederherstellungsw\xF6rter kennt, kann dein Guthaben wegschicken.",
+    ex: "Verlierst du den Schl\xFCssel deiner Wallet ohne Sicherung, kommst du nicht mehr an dein Guthaben.",
+    rel: ["krypto", "blockchain"]
+  },
+  {
+    id: "token",
+    n: "Token",
+    cat: "Krypto",
+    short: "Eine digitale Einheit auf einer Blockchain.",
+    long: "Ein Token ist ein Eintrag auf einer Blockchain, zum Beispiel auf Ethereum, und folgt den Regeln dieses Netzwerks. Ein bekannter Name auf einem Token beweist nicht, dass es das echte Projekt ist.",
+    ex: "Ein Token mit dem Namen einer bekannten Firma kann eine F\xE4lschung sein.",
+    rel: ["blockchain", "krypto", "stablecoin"]
+  },
+  {
+    id: "stablecoin",
+    n: "Stablecoin",
+    cat: "Krypto",
+    aka: ["Stablecoins"],
+    short: "Eine Kryptow\xE4hrung, die einen festen Wert halten soll, oft 1 Dollar.",
+    long: "Ein Stablecoin soll immer ungef\xE4hr so viel wert sein wie zum Beispiel 1 US-Dollar. Das ist ein Ziel, keine Garantie. Ob genug Geld dahintersteht, zeigt nur ein aktueller, gepr\xFCfter Bericht.",
+    ex: "F\xE4llt ein Stablecoin auf 0,90 Dollar, hat er sein Ziel verfehlt.",
+    rel: ["krypto", "token"]
   }
 ];
 var ALIASES = GLOSSARY.filter((t) => t.auto !== false).flatMap((t) => [t.n, ...t.aka || []].map((a) => ({ a: a.toLowerCase(), id: t.id })));
@@ -24492,6 +24838,8 @@ var LearningError = class extends Error {
     this.status = status;
     this.code = code;
   }
+  status;
+  code;
 };
 var today = (c) => dayNumber(c.now, c.tzOffset);
 var lessonIndex = (id) => LESSONS.findIndex((l) => l.id === id);
@@ -24751,6 +25099,7 @@ var MarketDataError = class extends Error {
     super(message);
     this.code = code;
   }
+  code;
 };
 var splitKey = (key) => {
   const [symbol2, mic] = key.split(":");
@@ -24896,7 +25245,106 @@ var STARTER_KEYS = [
 ];
 var SET = new Set(STARTER_KEYS);
 var isStarter = (key) => SET.has(key);
+var STARTER_LOGO_FALLBACK = {
+  "SONY:NYSE": "https://logoapi.sh/icon/sony.com.svg",
+  "NKE:NYSE": "https://logoapi.sh/icon/nike.com.svg",
+  "SPOT:NYSE": "https://logoapi.sh/icon/spotify.com.svg"
+};
 var STARTER_RANGES = ["1M", "6M", "1Y"];
+
+// server/src/app.ts
+var import_node_crypto6 = require("node:crypto");
+
+// server/src/universe/client.ts
+var RateGate = class {
+  constructor(perMinute, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms))) {
+    this.perMinute = perMinute;
+    this.now = now;
+    this.sleep = sleep;
+  }
+  perMinute;
+  now;
+  sleep;
+  next = 0;
+  chain = Promise.resolve();
+  take() {
+    const run = this.chain.then(async () => {
+      const wait = this.next - this.now();
+      if (wait > 0) await this.sleep(wait);
+      this.next = Math.max(this.now(), this.next) + Math.ceil(6e4 / Math.max(this.perMinute, 0.01));
+    });
+    this.chain = run.catch(() => {
+    });
+    return run;
+  }
+  pause(ms) {
+    this.next = Math.max(this.next, this.now() + ms);
+  }
+};
+var UpstreamError = class extends Error {
+  constructor(status, kind, message) {
+    super(message);
+    this.status = status;
+    this.kind = kind;
+  }
+  status;
+  kind;
+};
+var redact = (url2) => url2.replace(/([?&](apiKey|apikey|api_key)=)[^&]+/g, "$1***");
+async function getJson(deps, url2, headers, opts = {}) {
+  const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const attempts = opts.attempts ?? 6;
+  let last = "unbekannt";
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    await deps.gate.take();
+    let res;
+    try {
+      res = await deps.fetch(url2, { headers, redirect: "error", signal: AbortSignal.timeout(3e4) });
+    } catch (e) {
+      last = "Netzwerkfehler: " + (e instanceof Error ? e.message : String(e));
+      deps.log?.({ url: redact(url2), status: null, attempt, message: last });
+      await sleep(Math.min(5e3 * 3 ** (attempt - 1), 12e4));
+      continue;
+    }
+    if (res.status === 429) {
+      last = "Abruflimit erreicht (429)";
+      deps.log?.({ url: redact(url2), status: 429, attempt, message: last });
+      deps.gate.pause(61e3);
+      continue;
+    }
+    let body = null;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    const msg = String(body?.error ?? body?.message ?? res.statusText ?? "");
+    if (res.status === 401) throw new UpstreamError(401, "unauthorized", "API-Schl\xFCssel abgelehnt: " + msg);
+    if (res.status === 403) throw new UpstreamError(403, "forbidden", "Nicht im Tarif: " + msg);
+    if (res.status >= 500 || !res.ok) {
+      last = "HTTP " + res.status + (msg ? ": " + msg : "");
+      deps.log?.({ url: redact(url2), status: res.status, attempt, message: last });
+      if (res.status < 500 && res.status !== 408) throw new UpstreamError(res.status, "failed", last);
+      await sleep(Math.min(5e3 * 3 ** (attempt - 1), 12e4));
+      continue;
+    }
+    return body;
+  }
+  throw new UpstreamError(null, "failed", "Nach " + attempts + " Versuchen aufgegeben: " + last);
+}
+function safeNextUrl(next, base, path) {
+  if (typeof next !== "string" || !next) return null;
+  let u;
+  try {
+    u = new URL(next);
+  } catch {
+    throw new UpstreamError(null, "bad_url", "Ung\xFCltiger next_url");
+  }
+  const b = new URL(base);
+  if (u.protocol !== "https:" || u.host !== b.host || u.pathname !== path) throw new UpstreamError(null, "bad_url", "next_url zeigt auf ein anderes Ziel");
+  u.searchParams.delete("apiKey");
+  return u.toString();
+}
 
 // server/src/knowledge/policy.ts
 var FIELD_LABEL = {
@@ -27132,7 +27580,7 @@ function tanh(x) {
 function trunc(x) {
   return finalise(x = new this(x), x.e + 1, 1);
 }
-P[Symbol.for("nodejs.util.inspect.custom")] = P.toString;
+P[/* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom")] = P.toString;
 P[Symbol.toStringTag] = "Decimal";
 var Decimal = P.constructor = clone2(DEFAULTS);
 LN10 = new Decimal(LN10);
@@ -27317,6 +27765,7 @@ var SettlementError = class extends Error {
     super(code);
     this.code = code;
   }
+  code;
 };
 function averageFillPrices(orders) {
   const pos = /* @__PURE__ */ new Map();
@@ -27360,6 +27809,8 @@ var OrderError = class extends Error {
     this.status = status;
     this.code = code;
   }
+  status;
+  code;
 };
 function orderView(o) {
   const total2 = o.gross_amount && o.fee ? o.side === "buy" ? new D(o.gross_amount).add(o.fee) : new D(o.gross_amount).sub(o.fee) : null;
@@ -28126,92 +28577,6 @@ function universeStatus(db) {
 
 // server/src/universe/logos.ts
 var import_node_crypto5 = require("node:crypto");
-
-// server/src/universe/client.ts
-var RateGate = class {
-  constructor(perMinute, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms))) {
-    this.perMinute = perMinute;
-    this.now = now;
-    this.sleep = sleep;
-  }
-  next = 0;
-  chain = Promise.resolve();
-  take() {
-    const run = this.chain.then(async () => {
-      const wait = this.next - this.now();
-      if (wait > 0) await this.sleep(wait);
-      this.next = Math.max(this.now(), this.next) + Math.ceil(6e4 / Math.max(this.perMinute, 0.01));
-    });
-    this.chain = run.catch(() => {
-    });
-    return run;
-  }
-  pause(ms) {
-    this.next = Math.max(this.next, this.now() + ms);
-  }
-};
-var UpstreamError = class extends Error {
-  constructor(status, kind, message) {
-    super(message);
-    this.status = status;
-    this.kind = kind;
-  }
-};
-var redact = (url2) => url2.replace(/([?&](apiKey|apikey|api_key)=)[^&]+/g, "$1***");
-async function getJson(deps, url2, headers, opts = {}) {
-  const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-  const attempts = opts.attempts ?? 6;
-  let last = "unbekannt";
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    await deps.gate.take();
-    let res;
-    try {
-      res = await deps.fetch(url2, { headers, redirect: "error", signal: AbortSignal.timeout(3e4) });
-    } catch (e) {
-      last = "Netzwerkfehler: " + (e instanceof Error ? e.message : String(e));
-      deps.log?.({ url: redact(url2), status: null, attempt, message: last });
-      await sleep(Math.min(5e3 * 3 ** (attempt - 1), 12e4));
-      continue;
-    }
-    if (res.status === 429) {
-      last = "Abruflimit erreicht (429)";
-      deps.log?.({ url: redact(url2), status: 429, attempt, message: last });
-      deps.gate.pause(61e3);
-      continue;
-    }
-    let body = null;
-    try {
-      body = await res.json();
-    } catch {
-      body = null;
-    }
-    const msg = String(body?.error ?? body?.message ?? res.statusText ?? "");
-    if (res.status === 401) throw new UpstreamError(401, "unauthorized", "API-Schl\xFCssel abgelehnt: " + msg);
-    if (res.status === 403) throw new UpstreamError(403, "forbidden", "Nicht im Tarif: " + msg);
-    if (res.status >= 500 || !res.ok) {
-      last = "HTTP " + res.status + (msg ? ": " + msg : "");
-      deps.log?.({ url: redact(url2), status: res.status, attempt, message: last });
-      if (res.status < 500 && res.status !== 408) throw new UpstreamError(res.status, "failed", last);
-      await sleep(Math.min(5e3 * 3 ** (attempt - 1), 12e4));
-      continue;
-    }
-    return body;
-  }
-  throw new UpstreamError(null, "failed", "Nach " + attempts + " Versuchen aufgegeben: " + last);
-}
-function safeNextUrl(next, base, path) {
-  if (typeof next !== "string" || !next) return null;
-  let u;
-  try {
-    u = new URL(next);
-  } catch {
-    throw new UpstreamError(null, "bad_url", "Ung\xFCltiger next_url");
-  }
-  const b = new URL(base);
-  if (u.protocol !== "https:" || u.host !== b.host || u.pathname !== path) throw new UpstreamError(null, "bad_url", "next_url zeigt auf ein anderes Ziel");
-  u.searchParams.delete("apiKey");
-  return u.toString();
-}
 
 // server/src/universe/image.ts
 var MAX_IMAGE_BYTES = 1e6;
@@ -29083,7 +29448,7 @@ function createApp(deps) {
   const throttle = new LoginThrottle();
   const app2 = new Hono3();
   const headers = secureHeaders();
-  app2.use("*", (c, next) => c.req.path.startsWith("/api/logo/") ? next() : headers(c, next));
+  app2.use("*", (c, next) => c.req.path.startsWith("/api/logo/") || c.req.path.startsWith("/api/public/logo/") ? next() : headers(c, next));
   app2.use("/api/*", cors({ origin: (o) => !o || cfg.corsOrigins.includes(o) || cfg.corsOrigins.includes("*") ? o : null, allowHeaders: ["Authorization", "Content-Type", "X-TZ-Offset"], allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"] }));
   app2.use("/api/*", bodyLimit({ maxSize: 512 * 1024, onError: (c) => err(c, 413, "too_large", "Anfrage zu gro\xDF.") }));
   app2.onError((e, c) => {
@@ -29132,6 +29497,20 @@ function createApp(deps) {
       trading: { currency: "EUR", startingCash: cfg.trading.startingCash, fee: cfg.trading.feePerTrade, minOrderValue: cfg.trading.minOrderValue, maxQuoteAgeSec: cfg.trading.maxQuoteAgeSec, orderExpiryDays: cfg.trading.orderExpiryDays, marketOrderReserveBuffer: cfg.trading.marketOrderReserveBuffer }
     })
   );
+  const logoGate = new RateGate(120);
+  const fallbackLogos = /* @__PURE__ */ new Map();
+  const fallbackLogo = (key) => {
+    let p = fallbackLogos.get(key);
+    if (!p) {
+      const url2 = allowedLogoUrl(STARTER_LOGO_FALLBACK[key]);
+      p = !url2 ? Promise.resolve(null) : fetchImage(logoGate, deps.logoFetch ?? fetch, url2, { Accept: "image/svg+xml,image/png;q=0.8" }).then((r) => r.ok ? { bytes: r.bytes, mime: r.mime, sha256: (0, import_node_crypto6.createHash)("sha256").update(r.bytes).digest("hex") } : null).catch(() => null);
+      fallbackLogos.set(key, p);
+      p.then((v) => {
+        if (!v) fallbackLogos.delete(key);
+      });
+    }
+    return p;
+  };
   app2.get("/api/public/quotes", async (c) => {
     const quotes = await market.getQuotes([...STARTER_KEYS], { priority: "low" });
     const fx = await market.fxToEur("USD", { priority: "low" });
@@ -29140,13 +29519,25 @@ function createApp(deps) {
     return c.json({
       quotes: Object.fromEntries(STARTER_KEYS.map((k) => [k, quoteJson(quotes[k])])),
       usdToEur: fx.ok ? fx.rate.toDecimalPlaces(8).toFixed() : null,
-      // Nur geprüfte Logos, als Pfad zu /api/logo/:id. Ohne geprüftes Logo: null, die App zeigt dann ein Symbol.
+      // Geprüfte Logos aus der Datenbank (/api/logo/:id), sonst das geprüfte LogoAPI-Icon (/api/public/logo/:key).
+      // Ohne beides: null, die App zeigt dann ein Symbol.
       logos: Object.fromEntries(STARTER_KEYS.map((k) => {
         const m = logoMapping(db, k, CATALOG_CATEGORY[catalogByKey(k)?.kind ?? ""] ?? "other");
-        return [k, m.state === "verified" && m.images[0] ? m.images[0].url : null];
+        if (m.state === "verified" && m.images[0]) return [k, m.images[0].url];
+        return [k, STARTER_LOGO_FALLBACK[k] ? "/api/public/logo/" + encodeURIComponent(k) : null];
       })),
       at: now()
     });
+  });
+  app2.get("/api/public/logo/:key", async (c) => {
+    const key = decodeURIComponent(c.req.param("key") ?? "");
+    const base = { "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
+    if (!STARTER_LOGO_FALLBACK[key]) return c.body(null, 404, base);
+    const f = await fallbackLogo(key);
+    if (!f) return c.body(null, 404, base);
+    const etag = '"' + f.sha256 + '"';
+    if (c.req.header("If-None-Match") === etag) return c.body(null, 304, { ...base, ETag: etag });
+    return c.body(new Uint8Array(f.bytes), 200, { ...base, "Content-Type": f.mime, "Cache-Control": "public, max-age=86400, s-maxage=604800", ETag: etag });
   });
   app2.get("/api/public/history/:key", async (c) => {
     const key = decodeURIComponent(c.req.param("key") ?? "");
@@ -29940,6 +30331,9 @@ var FinnhubProvider = class {
     this.fetchImpl = fetchImpl;
     this.now = now;
   }
+  apiKey;
+  fetchImpl;
+  now;
   id = "finnhub";
   calls = [];
   quoteCache = /* @__PURE__ */ new Map();
@@ -30146,6 +30540,9 @@ var CreditLimiter = class {
     this.perDay = perDay;
     this.now = now;
   }
+  perMinute;
+  perDay;
+  now;
   window = [];
   day = "";
   dayUsed = 0;
@@ -30181,6 +30578,9 @@ var MarketService = class {
     this.now = opts.now ?? Date.now;
     this.limiter = new CreditLimiter(opts.creditsPerMinute, opts.creditsPerDay, this.now);
   }
+  provider;
+  fundamentals;
+  opts;
   quotes = /* @__PURE__ */ new Map();
   inflight = /* @__PURE__ */ new Map();
   misc = /* @__PURE__ */ new Map();
@@ -30499,6 +30899,9 @@ var MassiveProvider = class {
     this.fetchImpl = fetchImpl;
     this.now = now;
   }
+  apiKey;
+  fetchImpl;
+  now;
   id = "massive";
   days = /* @__PURE__ */ new Map();
   dayFlight = /* @__PURE__ */ new Map();
@@ -30754,6 +31157,8 @@ var SplitQuotes = class {
     this.us = us;
     this.id = base.id + "+finnhub";
   }
+  base;
+  us;
   id;
   cost(kind, n = 1) {
     return this.base.cost(kind, n);
@@ -30883,6 +31288,8 @@ var TwelveDataProvider = class {
     this.apiKey = apiKey;
     this.fetchImpl = fetchImpl;
   }
+  apiKey;
+  fetchImpl;
   id = "twelvedata";
   cost(kind, n = 1) {
     return kind === "quote" ? n : 1;
@@ -30991,6 +31398,7 @@ var UniverseRunner = class {
     this.sync = { db: o.db, apiKey: o.apiKey, now, fetch: f, gate: this.gate };
     this.logos = { db: o.db, now, fetch: f, massive: { apiKey: o.apiKey, gate: this.gate } };
   }
+  o;
   gate;
   sync;
   logos;

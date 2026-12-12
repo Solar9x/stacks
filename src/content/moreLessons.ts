@@ -5,7 +5,7 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'orderarten', title: 'Orderarten', icon: 'swap-horizontal', min: 3, xp: 50, coins: 25,
     cards: [
-      { e: 'list', t: 'Marktorder', x: 'Eine Marktorder sagt: kaufe oder verkaufe jetzt zum nächsten verfügbaren Kurs. Du weißt vorher nicht den genauen Preis. In einem ruhigen Markt liegt er nah am angezeigten Kurs. Wenn der Kurs gerade springt, kann der Preis spürbar anders sein.', fact: 'Eine Marktorder nimmt den nächsten verfügbaren Kurs.' },
+      { e: 'list', t: 'Marktorder', x: 'Eine Marktorder heißt: Kaufe oder verkaufe sofort zum nächsten Kurs. Den genauen Preis kennst du vorher nicht. Meist liegt er nah am angezeigten Kurs, springt der Kurs gerade, kann er aber spürbar anders sein.', fact: 'Eine Marktorder nimmt den nächsten verfügbaren Kurs.' },
       { e: 'pricetag', t: 'Limitorder', x: 'Eine Limitorder nennt einen Höchstpreis beim Kauf oder einen Mindestpreis beim Verkauf. Wird der Kurs nicht erreicht, passiert nichts. Das schützt dich vor einem schlechten Preis, kann aber bedeuten, dass du gar nicht handelst.', fact: 'Ein Limit ist eine Preisgrenze, kein Versprechen.' },
       { e: 'time', t: 'Gültigkeit', x: 'Manche Orders gelten nur für den Tag, andere bis zu einem Datum. Eine vergessene Limitorder kann Tage später ausgeführt werden, wenn der Kurs deine Grenze berührt. Prüfe offene Orders, bevor du eine neue aufgibst.', fact: 'Eine offene Order kann später noch ausgeführt werden.' },
     ],
@@ -19,9 +19,9 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'gebuehren', title: 'Gebühren', icon: 'receipt', min: 3, xp: 50, coins: 25,
     cards: [
-      { e: 'cash', t: 'Was eine Order kostet', x: 'Broker berechnen oft eine Ordergebühr, eine Fremdkostenpauschale oder einen Spread, also einen Abstand zwischen Kauf- und Verkaufskurs. Die App rechnet im Spiel mit einer festen Gebühr. Bei einem echten Broker steht die Liste in seinem Preisverzeichnis.', fact: 'Jede Order kann Geld kosten, auch eine kleine.' },
-      { e: 'calculator', t: 'Kleiner Betrag, hohe Quote', x: 'Beispiel, kein echter Broker: 1 € Gebühr auf 20 € Einsatz sind 5 %. Dieselbe Gebühr auf 200 € sind 0,5 %. Der Kurs muss den Verlust durch die Gebühr erst aufholen. Deshalb sind viele winzige Orders oft teurer als eine größere.', fact: 'Dieselbe Gebühr wiegt bei kleinen Beträgen schwerer.' },
-      { e: 'repeat', t: 'Laufende Kosten', x: 'Ein Fonds zieht seine Kosten meist aus dem Fondsvermögen, nicht als extra Rechnung. Ein Depot kann zusätzlich eine Jahresgebühr haben. Beide Kosten senken, was am Ende bei dir ankommt. Vergleiche sie, bevor du denselben Index bei zwei Anbietern kaufst.', fact: 'Fondskosten und Depotgebühr sind nicht dasselbe.' },
+      { e: 'cash', t: 'Was eine Order kostet', x: 'Bei vielen Brokern kostet jede Order eine Gebühr. Dazu kommt oft der Spread, also der Abstand zwischen Kauf- und Verkaufskurs. Was dein Broker verlangt, steht in seinem Preisverzeichnis.', fact: 'Jede Order kann Geld kosten, auch eine kleine.' },
+      { e: 'calculator', t: 'Kleiner Betrag, hohe Quote', x: 'Ein Rechenbeispiel: 1 € Gebühr auf 20 € sind 5 %, auf 200 € nur 0,5 %. Diese Gebühr muss der Kurs erst wieder aufholen. Darum sind viele winzige Orders oft teurer als eine größere.', fact: 'Dieselbe Gebühr wiegt bei kleinen Beträgen schwerer.' },
+      { e: 'repeat', t: 'Laufende Kosten', x: 'Ein Fonds nimmt seine laufenden Kosten direkt aus dem Fondsgeld, du bekommst keine extra Rechnung. Dein Depot kann zusätzlich eine Jahresgebühr haben. Beides senkt, was am Ende bei dir ankommt.', fact: 'Fondskosten und Depotgebühr sind nicht dasselbe.' },
     ],
     quiz: [
       { q: 'In einem Rechenbeispiel kostet jede Order 1 €. Was ist teurer, gemessen am Einsatz?', o: ['Zwanzig Käufe zu 10 €', 'Ein Kauf zu 200 €', 'Beide gleich, weil die Gebühr 1 € ist'], a: 0, why: 'Zwanzigmal 1 € sind 20 € Gebühr auf 200 € Einsatz. Einmal 1 € auf 200 € ist deutlich weniger.', hint: 'Zähle die Gebühren, nicht nur eine einzelne.' },
@@ -33,9 +33,9 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'factsheet', title: 'Ein Factsheet lesen', icon: 'document-text', min: 4, xp: 55, coins: 25,
     cards: [
-      { e: 'document', t: 'Was das Blatt ist', x: 'Ein Factsheet ist eine kurze Produktseite des Anbieters. Es nennt den Namen der Anteilsklasse, die ISIN, den Index, die Kosten und oft die größten Positionen. Es ist Werbung und Information zugleich. Der Prospekt und das Basisinformationsblatt gelten, wenn sich etwas widerspricht.', fact: 'Das Factsheet fasst zusammen. Der Prospekt ist die Grundlage.' },
+      { e: 'document', t: 'Was das Blatt ist', x: 'Ein Factsheet ist eine kurze Übersicht des Anbieters über einen Fonds. Dort stehen zum Beispiel die ISIN, der Index, die Kosten und die größten Firmen im Fonds. Die genauen Regeln stehen im ausführlichen Prospekt.', fact: 'Das Factsheet fasst zusammen. Der Prospekt ist die Grundlage.' },
       { e: 'git-compare', t: 'Die richtige Zeile', x: 'Derselbe Fonds kann an mehreren Börsen stehen: einmal in Euro, einmal in Dollar, einmal thesaurierend, einmal ausschüttend. Die ISIN gehört zur Anteilsklasse. Ein ähnlicher Name mit anderer ISIN ist ein anderes Produkt.', fact: 'Gleiche Namen können verschiedene Anteilsklassen sein.' },
-      { e: 'calendar', t: 'Das Datum', x: 'Bestände und Kostenstände tragen ein Datum. Eine Liste von vor einem Jahr beschreibt nicht den heutigen Korb. Wenn die App keine geprüfte, datierte Angabe hat, zeigt sie den Punkt als nicht verfügbar statt eine alte Zahl als aktuell auszugeben.', fact: 'Eine Angabe ohne Datum ist kein aktueller Stand.' },
+      { e: 'calendar', t: 'Das Datum', x: 'Zahlen im Factsheet haben immer ein Datum. Eine Liste von vor einem Jahr zeigt nicht, was heute im Fonds steckt. Hat die App keine geprüfte, aktuelle Angabe, zeigt sie lieber nichts als eine alte Zahl.', fact: 'Eine Angabe ohne Datum ist kein aktueller Stand.' },
     ],
     quiz: [
       { q: 'Zwei ETFs heißen ähnlich, die ISINs unterscheiden sich. Was folgt daraus?', o: ['Es können verschiedene Anteilsklassen oder Fonds sein', 'Es ist garantiert dasselbe Produkt', 'Die ISIN ist nur eine interne Nummer ohne Bedeutung'], a: 0, why: 'Die ISIN kennzeichnet die Anteilsklasse. Ein anderer Code ist nicht automatisch dasselbe Produkt.', hint: 'Wofür steht die ISIN?' },
@@ -47,7 +47,7 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'index', title: 'Was ein Index misst', icon: 'podium', min: 3, xp: 55, coins: 25,
     cards: [
-      { e: 'list', t: 'Eine Messlatte', x: 'Ein Index ist eine Rechenregel für eine Gruppe von Wertpapieren. Der S&P 500 folgt großen US-Firmen. Der MSCI World folgt großen und mittleren Firmen aus Industrieländern. Keiner der beiden ist die ganze Weltwirtschaft.', fact: 'Ein Index ist eine Regel, kein Konto.' },
+      { e: 'list', t: 'Eine Messlatte', x: 'Ein Index ist eine Rechenregel für eine Gruppe von Aktien, wie eine Messlatte. Der S&P 500 folgt rund 500 großen US-Firmen, der MSCI World großen und mittleren Firmen aus vielen Industrieländern. Keiner davon ist die ganze Weltwirtschaft.', fact: 'Ein Index ist eine Regel, kein Konto.' },
       { e: 'barbell', t: 'Gewichtung', x: 'Die meisten großen Aktienindizes gewichten nach Börsenwert. Eine sehr teure große Firma bewegt den Index stärker als eine kleine. Steigt nur die größte Position, kann der Index steigen, obwohl die meisten Firmen fallen.', fact: 'Große Firmen ziehen einen nach Börsenwert gewichteten Index stärker.' },
       { e: 'copy', t: 'Nachbilden ist nicht kopieren', x: 'Ein ETF kann die Titel im Index halten oder eine Auswahl treffen, die dem Index nahekommt. Der Fonds kann vom Index abweichen, etwa durch Kosten, Steuern oder weil eine Aktie schwer handelbar ist. Diese Abweichung heißt Tracking Difference.', fact: 'Der Fonds und sein Index entwickeln sich nicht zwingend gleich.' },
     ],
@@ -61,7 +61,7 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'schlagzeile', title: 'Schlagzeilen einordnen', icon: 'newspaper', min: 3, xp: 50, coins: 25,
     cards: [
-      { e: 'megaphone', t: 'Kurs und Geschichte', x: 'Eine Schlagzeile erklärt selten den ganzen Kurs. Der Markt hat Erwartungen. Eine gute Nachricht kann den Kurs fallen lassen, wenn sie schwächer ausfällt als erwartet. Eine schlechte kann ihn heben, wenn sie weniger schlimm ist als befürchtet.', fact: 'Der Kurs reagiert auf den Unterschied zur Erwartung.' },
+      { e: 'megaphone', t: 'Kurs und Geschichte', x: 'Eine Schlagzeile erklärt selten, warum sich ein Kurs bewegt, denn der Markt hat vorher schon etwas erwartet. Ist eine gute Nachricht schwächer als erwartet, kann der Kurs sogar fallen. Ist eine schlechte weniger schlimm als befürchtet, kann er steigen.', fact: 'Der Kurs reagiert auf den Unterschied zur Erwartung.' },
       { e: 'search', t: 'Quelle vor Zahl', x: '„Der Umsatz ist um 20 % gestiegen“ ist ohne Firma, Zeitraum und Quelle keine brauchbare Angabe. Ein Geschäftsbericht nennt den Zeitraum und die Einheit. Ein Forum oder ein kurzes Video tut das oft nicht.', fact: 'Eine Prozentzahl braucht Zeitraum, Einheit und Quelle.' },
       { e: 'hourglass', t: 'Tempo', x: 'Nachrichten sind schnell, Geschäftsberichte langsamer und geprüfter. Für eine Entscheidung, die Jahre halten soll, ist der Bericht die bessere Grundlage als der Kurs von heute Nachmittag.', fact: 'Schnell und geprüft ist nicht dasselbe.' },
     ],
@@ -77,7 +77,7 @@ export const MORE_LESSONS: Lesson[] = [
     cards: [
       { e: 'apps', t: 'Mehrere Körbe', x: 'Zehn Aktien aus derselben Branche streuen weniger, als die Zahl zehn vermuten lässt. Fallen die Kunden dieser Branche aus, fallen die zehn zusammen. Streuung meint verschiedene Firmen, Branchen und Länder, nicht nur viele Zeilen im Depot.', fact: 'Viele ähnliche Werte sind wenig Streuung.' },
       { e: 'layers', t: 'Überlappung', x: 'Zwei Welt-ETFs können dieselben großen US-Firmen an der Spitze haben. Wer beide kauft, besitzt diese Firmen doppelt und streut weniger, als zwei Produkte klingen. Die größten Positionen beider Factsheets zeigen die Überlappung.', fact: 'Zwei Produkte können denselben Kern besitzen.' },
-      { e: 'pie-chart', t: 'Ein Beispiel', x: 'Angenommen, ein Depot besteht zur Hälfte aus einem US-Index und zur Hälfte aus einem Weltindex, der selbst zu einem großen Teil aus US-Firmen besteht. Der USA-Anteil des Depots liegt dann über 50 %. Die genaue Zahl steht erst fest, wenn beide Zusammensetzungen bekannt sind.', fact: 'Anteile addieren sich, sie ersetzen sich nicht.' },
+      { e: 'pie-chart', t: 'Ein Beispiel', x: 'Angenommen, die Hälfte deines Depots steckt in einem US-Index und die andere Hälfte in einem Welt-Index. Der Welt-Index besteht selbst zu einem großen Teil aus US-Firmen. Dein USA-Anteil liegt dann also über 50 %.', fact: 'Anteile addieren sich, sie ersetzen sich nicht.' },
     ],
     quiz: [
       { q: 'Was streut ein Depot aus zehn Automobilherstellern schlecht?', o: ['Das Branchenrisiko', 'Die Anzahl der Zeilen im Depot', 'Den Namen der Bank'], a: 0, why: 'Alle zehn hängen an derselben Branche. Die Anzahl allein sagt wenig über das Risiko.', hint: 'Was haben die zehn gemeinsam?' },
@@ -90,7 +90,7 @@ export const MORE_LESSONS: Lesson[] = [
     id: 'blockchain', title: 'Eine Blockchain', icon: 'link', min: 4, xp: 55, coins: 25,
     cards: [
       { e: 'layers', t: 'Ein gemeinsames Kassenbuch', x: 'Eine Blockchain ist eine Liste von Transaktionen, die viele Computer speichern. Ein neuer Block verweist auf den vorherigen. Wer einen alten Eintrag ändern will, muss die folgenden Blöcke ebenfalls ändern und vom Netzwerk akzeptiert werden.', fact: 'Ein Block hängt am vorherigen.' },
-      { e: 'people', t: 'Keine Bank als Schiedsrichter', x: 'Das Netzwerk einigt sich auf Regeln, welche Transaktion gilt. Bei Bitcoin und Ethereum schlagen Miner oder Validatoren neue Blöcke vor. Die Regeln unterscheiden sich je Netzwerk. Ein Token auf Ethereum folgt den Regeln von Ethereum, nicht automatisch denen von Bitcoin.', fact: 'Jedes Netzwerk hat eigene Regeln.' },
+      { e: 'people', t: 'Keine Bank als Schiedsrichter', x: 'Das Netzwerk einigt sich gemeinsam darauf, welche Transaktion gilt, ganz ohne Bank. Jedes Netzwerk, zum Beispiel Bitcoin oder Ethereum, hat dafür eigene Regeln. Ein Token auf Ethereum folgt den Regeln von Ethereum, nicht denen von Bitcoin.', fact: 'Jedes Netzwerk hat eigene Regeln.' },
       { e: 'key', t: 'Schlüssel statt Konto', x: 'Du weist dich mit einem privaten Schlüssel aus, nicht mit einem Benutzernamen bei einer Bank. Wer den Schlüssel hat, kann die zugehörigen Münzen bewegen. Verlierst du ihn und es gibt keine Sicherung, kommt niemand vom Netzwerk, um ihn zurückzusetzen.', fact: 'Der private Schlüssel ist die Verfügungsgewalt.' },
     ],
     quiz: [
@@ -103,7 +103,7 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'wallet', title: 'Wallets und Börsen', icon: 'wallet', min: 3, xp: 50, coins: 25,
     cards: [
-      { e: 'phone-portrait', t: 'Die Wallet verwahrt den Schlüssel', x: 'Eine Wallet speichert Schlüssel, nicht die Münzen selbst. Die Münzen stehen im Netzwerk. Eine Software-Wallet liegt auf dem Gerät. Eine Hardware-Wallet hält den Schlüssel getrennt vom Computer.', fact: 'Die Wallet hält den Schlüssel, das Netzwerk die Einträge.' },
+      { e: 'phone-portrait', t: 'Die Wallet verwahrt den Schlüssel', x: 'Eine Wallet speichert deine Schlüssel, nicht die Münzen selbst, denn die stehen im Netzwerk. Eine Software-Wallet ist eine App auf deinem Gerät. Eine Hardware-Wallet ist ein kleines Extra-Gerät, das den Schlüssel getrennt vom Computer aufbewahrt.', fact: 'Die Wallet hält den Schlüssel, das Netzwerk die Einträge.' },
       { e: 'business', t: 'Eine Krypto-Börse', x: 'Auf einer zentralen Börse liegt der Schlüssel oft bei der Börse. Du hast dann einen Anspruch gegen die Firma, ähnlich einem Konto. Ist die Firma pleite, gehackt oder gesperrt, kommst du nicht automatisch an die Münzen, nur weil die Blockchain weiterläuft.', fact: 'Auf einer Börse hält meist die Börse den Schlüssel.' },
       { e: 'create', t: 'Adresse prüfen', x: 'Eine Adresse ist eine lange Zeichenfolge. Ein Zeichen Unterschied schickt die Münzen an jemand anderen, und das Netzwerk holt sie nicht zurück. Kopieren und die ersten und letzten Zeichen vergleichen ist sicherer als Abtippen.', fact: 'Eine falsche Adresse ist im Netzwerk endgültig.' },
     ],
@@ -117,7 +117,7 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'kryptorisiko', title: 'Risiken von Krypto', icon: 'warning', min: 4, xp: 60, coins: 30,
     cards: [
-      { e: 'trending-down', t: 'Starke Schwankung', x: 'Viele Kryptopreise bewegen sich in kurzen Zeiträumen um zweistellige Prozente. Ein Beispiel: fällt ein Einsatz von 100 € um 50 %, bleiben 50 €. Um wieder auf 100 € zu kommen, braucht es danach 100 % Plus. Der Verlust in Prozent und der nötige Anstieg sind nicht dieselbe Zahl.', fact: 'Nach einem großen Minus braucht es ein noch größeres Plus.' },
+      { e: 'trending-down', t: 'Starke Schwankung', x: 'Viele Kryptopreise springen in kurzer Zeit um zehn Prozent und mehr. Fallen deine 100 € um 50 %, bleiben 50 € übrig. Um wieder auf 100 € zu kommen, brauchst du danach 100 % Plus.', fact: 'Nach einem großen Minus braucht es ein noch größeres Plus.' },
       { e: 'code-slash', t: 'Technik und Regeln', x: 'Fehler im Programm, ein Ausfall des Netzwerks oder eine Regeländerung können den Token betreffen. Dazu kommen Betrug, gefälschte Projekte mit ähnlichem Namen und Börsen, die Auszahlungen stoppen. Der Name eines bekannten Coins auf einer fremden Website beweist nicht, dass es derselbe Coin ist.', fact: 'Ein ähnlicher Name ist kein Beleg für dasselbe Projekt.' },
       { e: 'document-text', t: 'Keine Geschäftsbilanz', x: 'Eine Aktie ist ein Anteil an einer Firma mit Bericht. Ein Coin ist ein Eintrag in einem Netzwerk. Manche Netzwerke haben eine Stiftung oder Firma drumherum, das Netzwerk selbst legt keinen Jahresabschluss wie eine Aktiengesellschaft vor.', fact: 'Ein Coin ist kein Anteil an einer Firma.' },
     ],
@@ -145,9 +145,9 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'kennzahlen', title: 'Kennzahlen lesen', icon: 'calculator', min: 4, xp: 70, coins: 30,
     cards: [
-      { e: 'division', t: 'Kurs-Gewinn-Verhältnis', x: 'Das KGV teilt den Börsenwert durch den Gewinn einer Periode. Beispielrechnung: Börsenwert 200 Mio. €, Gewinn 10 Mio. €, KGV 20. Fehlt der Gewinn oder ist er null, gibt es kein sinnvolles KGV. Ein höheres KGV ist nicht automatisch teuer, ein niedrigeres nicht automatisch billig.', fact: 'Ohne Gewinn derselben Periode kein KGV.' },
-      { e: 'swap-vertical', t: 'Wachstum', x: 'Wachstum braucht zwei Werte und denselben Maßstab. Von 100 auf 110 sind 10 %. Von 100 € auf 110 $ darf man nicht als 10 % rechnen, weil die Währung wechselt. Ein fehlender Vorjahreswert ist kein Wachstum von 0 %.', fact: 'Wachstum braucht zwei vergleichbare Werte.' },
-      { e: 'business', t: 'Marktkapitalisierung', x: 'Börsenwert ist Kurs mal Anzahl der Aktien. Beispiel: 50 € mal 4 Mio. Aktien sind 200 Mio. €. Die Anzahl muss zur Aktiengattung passen. Stückzahl und Kurs aus verschiedenen Tagen ergeben keinen sauberen Börsenwert.', fact: 'Börsenwert = Kurs × Aktienanzahl, gleicher Zeitpunkt.' },
+      { e: 'division', t: 'Kurs-Gewinn-Verhältnis', x: 'Das KGV ist der Börsenwert geteilt durch den Gewinn. Beispiel: 200 Mio. € Börsenwert durch 10 Mio. € Gewinn ergibt ein KGV von 20. Ohne Gewinn gibt es kein sinnvolles KGV, und ein hohes KGV heißt nicht automatisch teuer.', fact: 'Ohne Gewinn derselben Periode kein KGV.' },
+      { e: 'swap-vertical', t: 'Wachstum', x: 'Für Wachstum brauchst du zwei Werte im selben Maßstab: Von 100 auf 110 sind 10 %. Wechselt dazwischen die Währung, darfst du nicht einfach so rechnen. Fehlt der Vorjahreswert, ist das kein Wachstum von 0 %, sondern eine Lücke.', fact: 'Wachstum braucht zwei vergleichbare Werte.' },
+      { e: 'business', t: 'Marktkapitalisierung', x: 'Der Börsenwert ist Kurs mal Anzahl der Aktien. Beispiel: 50 € mal 4 Mio. Aktien sind 200 Mio. €. Kurs und Anzahl müssen dabei vom selben Tag sein.', fact: 'Börsenwert = Kurs × Aktienanzahl, gleicher Zeitpunkt.' },
     ],
     quiz: [
       { q: 'Börsenwert 200 Mio. €, Gewinn derselben Periode 10 Mio. €. Wie hoch ist das KGV?', o: ['20', '2', '190'], a: 0, why: '200 geteilt durch 10 ist 20. Die Einheit Mio. kürzt sich.', hint: 'Teile den Börsenwert durch den Gewinn.' },
@@ -159,14 +159,14 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'bericht', title: 'Ein Geschäftsbericht', icon: 'book', min: 4, xp: 70, coins: 30,
     cards: [
-      { e: 'document', t: 'Drei Rechnungen', x: 'Die Gewinnrechnung zeigt Leistung und Aufwand einer Periode. Die Bilanz zeigt Vermögen und Schulden an einem Stichtag. Die Kapitalflussrechnung zeigt, woher Geld kam und wohin es ging. Gewinn und Kontostand sind nicht dasselbe: eine Firma kann Gewinn ausweisen und trotzdem knapp bei Kasse sein.', fact: 'Gewinn ist nicht der Kontostand.' },
-      { e: 'calendar', t: 'Periode und Stichtag', x: '„Umsatz 2024“ und „Umsatz zum 31. Dezember 2024“ meinen Verschiedenes, wenn die Firma ein abweichendes Geschäftsjahr hat. Lies die Überschrift der Tabelle, nicht nur die Zahl. Ein Quartal und ein Jahr dürfen nicht als derselbe Umsatz nebeneinander stehen.', fact: 'Die Überschrift sagt, welcher Zeitraum gemeint ist.' },
+      { e: 'document', t: 'Drei Rechnungen', x: 'Die Gewinnrechnung zeigt Einnahmen und Ausgaben eines Zeitraums. Die Bilanz zeigt Vermögen und Schulden an einem Stichtag, die Kapitalflussrechnung, woher Geld kam und wohin es ging. Gewinn ist nicht dasselbe wie Geld auf dem Konto.', fact: 'Gewinn ist nicht der Kontostand.' },
+      { e: 'calendar', t: 'Periode und Stichtag', x: '„Umsatz 2024“ kann etwas anderes meinen als das Kalenderjahr 2024, wenn das Geschäftsjahr der Firma anders läuft. Lies deshalb immer die Überschrift der Tabelle, nicht nur die Zahl. Ein Quartal und ein ganzes Jahr darfst du nicht direkt vergleichen.', fact: 'Die Überschrift sagt, welcher Zeitraum gemeint ist.' },
       { e: 'people', t: 'Wer schreibt', x: 'Der Lagebericht ist die Darstellung der Firma. Der Bestätigungsvermerk eines Abschlussprüfers sagt, welche Prüfung stattgefunden hat, nicht dass jede Zukunftsaussage sicher ist. Prognosen im Bericht bleiben Prognosen.', fact: 'Eine Prüfung ist keine Garantie für die Prognose.' },
     ],
     quiz: [
       { q: 'Eine Firma weist Gewinn aus, das Bankkonto sinkt. Ist das möglich?', o: ['Ja, Gewinn und Zahlungsmittel sind verschiedene Rechnungen', 'Nein, Gewinn liegt immer bar auf dem Konto', 'Nein, dann ist der Bericht ungültig'], a: 0, why: 'Forderungen, Vorräte oder Investitionen können den Gewinn und den Kontostand auseinanderlaufen lassen.', hint: 'Welche Rechnung zeigt den Kontostand?' },
       { type: 'tf', q: 'Ein Quartalsumsatz darf mit einem Jahresumsatz verglichen werden, als wären es dieselben zwölf Monate.', a: false, why: 'Die Zeiträume sind verschieden. Der Vergleich wäre irreführend.', hint: 'Wie lang ist ein Quartal?' },
-      { type: 'match', q: 'Ordne den Berichtsteil zu.', pairs: [['Gewinnrechnung', 'Leistung und Aufwand einer Periode'], ['Bilanz', 'Vermögen und Schulden am Stichtag'], ['Kapitalfluss', 'Ein- und Auszahlungen']], why: 'Drei Fragen, drei Rechnungen.', hint: 'Periode, Stichtag oder Zahlungsstrom?' },
+      { type: 'match', q: 'Ordne den Berichtsteil zu.', pairs: [['Gewinnrechnung', 'Einnahmen und Ausgaben eines Zeitraums'], ['Bilanz', 'Vermögen und Schulden am Stichtag'], ['Kapitalfluss', 'Woher Geld kam und wohin es ging']], why: 'Drei Fragen, drei Rechnungen.', hint: 'Zeitraum, Stichtag oder Geldfluss?' },
     ],
     reward: 'Du liest Zeitraum und Rechnungsart, bevor du eine Zahl zitierst.',
   },
@@ -174,7 +174,7 @@ export const MORE_LESSONS: Lesson[] = [
     id: 'korrelation', title: 'Korrelation', icon: 'git-compare', min: 4, xp: 70, coins: 30,
     cards: [
       { e: 'analytics', t: 'Gleichlauf', x: 'Korrelation beschreibt, wie ähnlich sich zwei Reihen bewegen. Ein Wert nahe 1 heißt: sie liefen in der gemessenen Vergangenheit oft gemeinsam. Das ist eine Beschreibung dieser Vergangenheit, keine Vorschrift für das nächste Jahr.', fact: 'Korrelation beschreibt die Vergangenheit.' },
-      { e: 'umbrella', t: 'Warum sie fürs Depot zählt', x: 'Zwei Werte, die immer zusammen fallen, helfen in einem Crash wenig. Zwei Werte, die sich oft unterschiedlich bewegen, können den Ausschlag des Depots dämpfen. Sie verhindern Verluste nicht. Im Beispiel sinken beide trotzdem, nur nicht um denselben Betrag.', fact: 'Unterschiedlicher Lauf dämpft, er schützt nicht vollständig.' },
+      { e: 'umbrella', t: 'Warum sie fürs Depot zählt', x: 'Zwei Werte, die immer zusammen fallen, helfen dir in einem Crash wenig. Bewegen sie sich oft unterschiedlich, schwankt dein Depot insgesamt weniger. Verluste verhindert das aber nicht.', fact: 'Unterschiedlicher Lauf dämpft, er schützt nicht vollständig.' },
       { e: 'warning', t: 'Wenn es stressig wird', x: 'In ruhigen Jahren niedrig korrelierte Märkte können in einer Krise zusammen fallen. Eine historische Korrelation von 0,2 ist deshalb kein Versprechen, dass einer steigt, während der andere fällt.', fact: 'Krisen können Gleichlauf erhöhen.' },
     ],
     quiz: [
@@ -215,8 +215,8 @@ export const MORE_LESSONS: Lesson[] = [
   {
     id: 'betrag', title: 'Betrag und Zeithorizont', icon: 'hourglass', min: 4, xp: 75, coins: 35,
     cards: [
-      { e: 'wallet', t: 'Geld mit Datum', x: 'Geld für die Miete im nächsten Monat gehört nicht in ein schwankendes Depot. Eine grobe Trennung: Alltag auf dem Konto, Rücklage für Reparaturen getrennt, nur der Rest für Ziele, die Jahre haben. Die App handelt mit Spielgeld. Echtes Geld folgt derselben Trennung.', fact: 'Kurzfristiges Geld gehört nicht in starke Schwankung.' },
-      { e: 'calendar', t: 'Der Horizont ändert die Frage', x: 'Für ein Ziel in zwei Jahren ist ein Rückgang von 30 % schwer auszusitzen. Für ein Ziel in fünfzehn Jahren hattest du in der Vergangenheit oft Zeit, solche Rückgänge auszuhalten. Das ist keine Garantie, dass es wieder so kommt. Es ändert, welche Schwankung du einplanen musst.', fact: 'Der Zeitraum entscheidet, welche Schwankung tragbar ist.' },
+      { e: 'wallet', t: 'Geld mit Datum', x: 'Geld, das du bald brauchst, gehört nicht in ein schwankendes Depot. Teile dein Geld in drei Töpfe: Alltag aufs Konto, eine Rücklage für Reparaturen und nur der Rest für Ziele, die Jahre Zeit haben. Das gilt fürs Spielgeld genauso wie für echtes Geld.', fact: 'Kurzfristiges Geld gehört nicht in starke Schwankung.' },
+      { e: 'calendar', t: 'Der Horizont ändert die Frage', x: 'Brauchst du das Geld in zwei Jahren, ist ein Minus von 30 % schwer auszuhalten. Mit fünfzehn Jahren Zeit ließen sich solche Rückgänge in der Vergangenheit oft aussitzen. Eine Garantie ist das nicht, aber der Zeitraum entscheidet, wie viel Schwankung du verkraftest.', fact: 'Der Zeitraum entscheidet, welche Schwankung tragbar ist.' },
       { e: 'hand-left', t: 'Kein Auftrag aus der App', x: 'Eine Lektion, ein Kurs oder eine Kennzahl ist keine Empfehlung, etwas zu kaufen. Wer unter 18 ist, braucht für ein echtes Depot die Eltern. Gebühren, Steuern und die eigene Rücklage kommen vor jedem noch so bekannten Namen.', fact: 'Bekannt ist keine Kaufempfehlung.' },
     ],
     quiz: [

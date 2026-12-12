@@ -3,7 +3,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Extras';
-import { SpringPressable as Tap } from './Spring';
+import { FeedbackFx, SpringPressable as Tap } from './Spring';
 import { C, feedback, onStyles } from '../lib/feedback';
 import type { Fill, Match, Question, TF } from './Lessons';
 
@@ -39,12 +39,12 @@ function TrueFalse({ q, onWrong, onSolved }: Props<TF>) {
     const on = pick === v;
     const st = solved && on ? 'ok' : on ? 'bad' : solved ? 'dim' : '';
     return (
-      <View style={{ flex: 1 }}>
-        <Tap onPress={() => choose(v)} disabled={solved} style={[Q.tf, st === 'ok' && Q.tfOk, st === 'bad' && Q.tfBad, st === 'dim' && { opacity: 0.4 }]}>
+      <FeedbackFx key={String(v)} state={st} radius={18} style={{ flex: 1 }}>
+        <Tap onPress={() => choose(v)} disabled={solved} style={[Q.tf, st === 'ok' && Q.tfOk, st === 'bad' && Q.tfBad]}>
           <Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={36} color={st === 'ok' || st === 'bad' ? '#fff' : v ? C.mint : C.coral} />
           <Text style={[Q.tfT, (st === 'ok' || st === 'bad') && { color: '#fff' }]}>{v ? 'Wahr' : 'Falsch'}</Text>
         </Tap>
-      </View>
+      </FeedbackFx>
     );
   };
   return <View style={Q.tfRow}>{btn(true)}{btn(false)}</View>;

@@ -15,18 +15,20 @@ import type { MarketService, QuoteResult } from './market/service';
 import { CANDLE_INTERVALS, HISTORY_RANGES, MarketDataError, type CandleInterval, type HistoryRange } from './market/types';
 import { catalogByKey, catalogCard, searchCatalog, seedCatalog } from './market/catalog';
 import { curated, UNIVERSE } from './market/universe';
-import { isStarter, STARTER_KEYS, STARTER_RANGES } from './market/starter';
+import { isStarter, STARTER_KEYS, STARTER_LOGO_FALLBACK, STARTER_RANGES } from './market/starter';
+import { createHash } from 'node:crypto';
+import { RateGate } from './universe/client';
 import { ASSET_ID } from './knowledge/policy';
 import { readKnowledge } from './knowledge/service';
 import { cancelOrder, openAccount, OrderError, placeOrder, processPendingOrders, setExitLevels, type TradingDeps } from './trading/engine';
 import { history, valuePortfolio, verifyLedger } from './trading/portfolio';
 import { browseUniverse, classCounts, universeItem, universeStatus, type UniverseItem } from './universe/browse';
 import { typeLabel } from './universe/classify';
-import { logoFile, logoMapping, type LogoCategory } from './universe/logos';
+import { allowedLogoUrl, fetchImage, logoFile, logoMapping, type LogoCategory } from './universe/logos';
 import type { UniverseRunner } from './universe/runner';
 import type { SearchResult } from './market/types';
 
-export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null; accounts?: AccountDirectory | null; mail?: (mail: { to: string; subject: string; text: string }) => Promise<void>; authFetch?: typeof fetch };
+export type AppDeps = { db: DB; market: MarketService; cfg: Config; now?: () => number; universe?: UniverseRunner | null; accounts?: AccountDirectory | null; mail?: (mail: { to: string; subject: string; text: string }) => Promise<void>; authFetch?: typeof fetch; logoFetch?: typeof fetch };
 type Env = { Variables: { userId: string; token: string } };
 
 const KEY = /^[A-Za-z0-9.\-]{1,24}:[A-Za-z0-9 .\-]{2,20}$/;
@@ -54,7 +56,7 @@ export function createApp(deps: AppDeps) {
 
   const headers = secureHeaders();
   // Logo files are embedded cross-origin by the web client, so they get their own locked-down headers instead.
-  app.use('*', (c, next) => (c.req.path.startsWith('/api/logo/') ? next() : headers(c, next)));
+  app.use('*', (c, next) => (c.req.path.startsWith('/api/logo/') || c.req.path.startsWith('/api/public/logo/') ? next() : headers(c, next)));
   app.use('/api/*', cors({ origin: (o) => (!o || cfg.corsOrigins.includes(o) || cfg.corsOrigins.includes('*') ? o : null), allowHeaders: ['Authorization', 'Content-Type', 'X-TZ-Offset'], allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }));
   app.use('/api/*', bodyLimit({ maxSize: 512 * 1024, onError: (c) => err(c, 413, 'too_large', 'Anfrage zu groß.') }));
 
@@ -109,6 +111,22 @@ export function createApp(deps: AppDeps) {
     }),
   );
 
+  // Geladene Ersatz-Logos bleiben im Speicher der Funktion. Ein Fehlschlag wird nicht gemerkt, damit der nächste Aufruf es neu versucht.
+  const logoGate = new RateGate(120); // echte Uhr: höchstens zwei Abrufe pro Sekunde bei LogoAPI
+  const fallbackLogos = new Map<string, Promise<{ bytes: Uint8Array; mime: string; sha256: string } | null>>();
+  const fallbackLogo = (key: string) => {
+    let p = fallbackLogos.get(key);
+    if (!p) {
+      const url = allowedLogoUrl(STARTER_LOGO_FALLBACK[key]);
+      p = !url ? Promise.resolve(null) : fetchImage(logoGate, deps.logoFetch ?? fetch, url, { Accept: 'image/svg+xml,image/png;q=0.8' })
+        .then((r) => (r.ok ? { bytes: r.bytes, mime: r.mime, sha256: createHash('sha256').update(r.bytes).digest('hex') } : null))
+        .catch(() => null);
+      fallbackLogos.set(key, p);
+      p.then((v) => { if (!v) fallbackLogos.delete(key); });
+    }
+    return p;
+  };
+
   // Kurse ohne Konto: nur die feste Startliste, nur lesen. Die CDN von Vercel hält die Antworten kurz vor,
   // damit viele Nutzer nicht viele Abrufe beim Datenanbieter auslösen.
   app.get('/api/public/quotes', async (c) => {
@@ -119,13 +137,28 @@ export function createApp(deps: AppDeps) {
     return c.json({
       quotes: Object.fromEntries(STARTER_KEYS.map((k) => [k, quoteJson(quotes[k])])),
       usdToEur: fx.ok ? fx.rate.toDecimalPlaces(8).toFixed() : null,
-      // Nur geprüfte Logos, als Pfad zu /api/logo/:id. Ohne geprüftes Logo: null, die App zeigt dann ein Symbol.
+      // Geprüfte Logos aus der Datenbank (/api/logo/:id), sonst das geprüfte LogoAPI-Icon (/api/public/logo/:key).
+      // Ohne beides: null, die App zeigt dann ein Symbol.
       logos: Object.fromEntries(STARTER_KEYS.map((k) => {
         const m = logoMapping(db, k, CATALOG_CATEGORY[catalogByKey(k)?.kind ?? ''] ?? 'other');
-        return [k, m.state === 'verified' && m.images[0] ? m.images[0].url : null];
+        if (m.state === 'verified' && m.images[0]) return [k, m.images[0].url];
+        return [k, STARTER_LOGO_FALLBACK[k] ? '/api/public/logo/' + encodeURIComponent(k) : null];
       })),
       at: now(),
     });
+  });
+  // Logos für Startwerte ohne geprüftes Datenbank-Logo. Der Server lädt das Icon einmal von LogoAPI,
+  // prüft es wie im Logo-Abgleich (keine Buchstaben-Kachel, keine Skripte, keine externen Verweise)
+  // und liefert nur die Bytes. Die Vercel-CDN hält die Antwort eine Woche vor.
+  app.get('/api/public/logo/:key', async (c) => {
+    const key = decodeURIComponent(c.req.param('key') ?? '');
+    const base = { 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" };
+    if (!STARTER_LOGO_FALLBACK[key]) return c.body(null, 404, base);
+    const f = await fallbackLogo(key);
+    if (!f) return c.body(null, 404, base);
+    const etag = '"' + f.sha256 + '"';
+    if (c.req.header('If-None-Match') === etag) return c.body(null, 304, { ...base, ETag: etag });
+    return c.body(new Uint8Array(f.bytes), 200, { ...base, 'Content-Type': f.mime, 'Cache-Control': 'public, max-age=86400, s-maxage=604800', ETag: etag });
   });
   app.get('/api/public/history/:key', async (c) => {
     const key = decodeURIComponent(c.req.param('key') ?? '');

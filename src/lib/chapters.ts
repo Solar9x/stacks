@@ -159,7 +159,7 @@ export function unlocked(k: number, lessons: { id: string; soon?: boolean }[], i
 }
 
 // ---------- Form des Pfads ----------
-export const GEO = { ROW: 150, BOX: 96, TOP: 4, CHIP: 150 }; // Zeilenhöhe, Knoten-Feld, Abstand oben, maximale Breite der Beschriftung
+export const GEO = { ROW: 164, BOX: 96, TOP: 4, CHIP: 150 }; // Zeilenhöhe, Knoten-Feld, Abstand oben, maximale Breite der Beschriftung
 export const WAVE = [0, 0.6, 1, 0.6, 0, -0.6, -1, -0.6]; // Zickzack: so weit rutscht jeder Knoten nach links oder rechts (Anteil der Auslenkung)
 
 // Maximale Auslenkung in Pixeln: Die Beschriftung darf nie über den Rand ragen

@@ -22,5 +22,13 @@ export const STARTER_KEYS = [
 const SET = new Set<string>(STARTER_KEYS);
 export const isStarter = (key: string) => SET.has(key);
 
+// Für diese Werte hat die Logo-Datenbank kein geprüftes Logo. Der Server holt dann das Icon
+// von LogoAPI (dieselbe Quelle wie im Logo-Abgleich), prüft es und gibt nur die Bytes weiter.
+export const STARTER_LOGO_FALLBACK: Record<string, string> = {
+  'SONY:NYSE': 'https://logoapi.sh/icon/sony.com.svg',
+  'NKE:NYSE': 'https://logoapi.sh/icon/nike.com.svg',
+  'SPOT:NYSE': 'https://logoapi.sh/icon/spotify.com.svg',
+};
+
 // Ohne Anmeldung nur diese Zeiträume, damit der Zwischenspeicher wenige Einträge hat.
 export const STARTER_RANGES = ['1M', '6M', '1Y'] as const;

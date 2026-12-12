@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { Animated as RN, Dimensions, Easing as RNEase, Image, Modal, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { C, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
+import Animated, { Easing, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { C, feedback, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
 import { today } from '../lib/store';
 import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
 import { Hearts, MAX_HEARTS, view as heartsView } from '../lib/hearts';
@@ -15,7 +15,7 @@ import { DAILY_GOALS } from '../lib/profile';
 import { api, ApiError, type User } from '../lib/api';
 import { setToken } from '../lib/session';
 import { confirm, inform } from '../lib/confirm';
-import { SpringPressable } from './Spring';
+import { FadeUp, FeedbackFx, SpringPressable } from './Spring';
 
 export const THEMES: Record<string, string> = { wald: '#0F5B43', nacht: '#1B2A4A', sunset: '#B5461B', neon: '#0A7D65', cyber: '#3A1C71', ocean: '#0B4F8A', berry: '#7C3AED', candy: '#D6336C', mint: '#0CA678', sky: '#1C7ED6', lava: '#E8590C', gold: '#B7791F' };
 const THEME_ICON: Record<string, string> = { nacht: 'moon', sunset: 'sunny', neon: 'sparkles', cyber: 'hardware-chip', ocean: 'water', berry: 'ice-cream', candy: 'heart', mint: 'leaf', sky: 'cloud', lava: 'flame', gold: 'trophy' };
@@ -159,6 +159,77 @@ return (
 );
 }
 
+// ---------- Glänzende Kacheln für Shop und Profil ----------
+// Farbe aufhellen (amt > 0) oder abdunkeln (amt < 0), für Verläufe aus einer Grundfarbe
+function shade(hex: string, amt: number) {
+const n = parseInt(hex.replace('#', ''), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+const f = (c: number) => Math.round(amt >= 0 ? c + (255 - c) * amt : c * (1 + amt));
+return '#' + [f(r), f(g), f(b)].map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, '0')).join('');
+}
+// Kachel mit Verlauf, weißem Glanzlicht oben und weichem Schatten. ring = farbiger Rand (zum Beispiel „aktiv“).
+function Glossy({ size, colors, radius, children, ring }: { size: number; colors: [string, string]; radius?: number; children?: any; ring?: string | null }) {
+const r = radius ?? size / 2;
+const gid = useRef('gl' + Math.random().toString(36).slice(2, 9)).current;
+return (
+<View style={[x.glossShadow, { width: size, height: size, borderRadius: r, shadowColor: colors[1] }]}>
+<View style={{ width: size, height: size, borderRadius: r, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 3 : 0, borderColor: ring || 'transparent' }}>
+<Svg width={size} height={size} style={{ position: 'absolute', top: ring ? -3 : 0, left: ring ? -3 : 0 }}>
+<Defs><LinearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={colors[0]} /><Stop offset="1" stopColor={colors[1]} /></LinearGradient></Defs>
+<Rect x="0" y="0" width={size} height={size} fill={`url(#${gid})`} />
+<Ellipse cx={size / 2} cy={size * 0.2} rx={size * 0.38} ry={size * 0.17} fill="#fff" opacity={0.3} />
+</Svg>
+{/* Eigene Ebene über dem Verlauf, sonst landen SVG-Symbole im Browser dahinter */}
+<View style={{ alignItems: 'center', justifyContent: 'center' }}>{children}</View>
+</View>
+</View>
+);
+}
+// Profil-Badge als glänzende Medaille: Grundfarbe aus dem Badge, Symbol in Weiß. Stern und Krone auf dunklem Violett.
+export function BadgeMedal({ id, size = 40, ring }: { id: string; size?: number; ring?: string | null }) {
+const b = norm(id), base = ICON_BADGES[b]?.[1];
+if (!base) return <Glossy size={size} colors={['#4B3A99', '#241A55']} ring={ring}><Badge id={b} size={size * 0.62} /></Glossy>;
+return <Glossy size={size} colors={[shade(base, 0.28), shade(base, -0.25)]} ring={ring}><Ionicons name={ICON_BADGES[b][0] as any} size={size * 0.52} color="#fff" /></Glossy>;
+}
+// Bild eines Shop-Artikels, groß und mit Tiefe
+function ShopArt({ it, size, on }: { it: ShopItem; size: number; on: boolean }) {
+const ring = on ? C.mint : null;
+if (it.k === 'freeze') return <Glossy size={size} radius={size * 0.3} colors={['#8FD0FF', '#2F80ED']} ring={ring}><Ionicons name="snow" size={size * 0.52} color="#fff" /></Glossy>;
+if (it.k === 'heart') return <Glossy size={size} radius={size * 0.3} colors={['#FF9A8F', '#E0453A']} ring={ring}><Ionicons name="heart" size={size * 0.5} color="#fff" /></Glossy>;
+if (it.k === 'theme') return <Glossy size={size} radius={size * 0.3} colors={[shade(THEMES[it.id] || '#0F5B43', 0.25), THEMES[it.id] || '#0F5B43']} ring={ring}><Ionicons name={(THEME_ICON[it.id] || 'color-palette') as any} size={size * 0.48} color="#fff" /></Glossy>;
+if (it.k === 'badge') return <BadgeMedal id={it.e} size={size} ring={ring} />;
+return <View style={[x.glossShadow, { borderRadius: size / 2, shadowColor: '#000' }]}><View style={{ borderRadius: size / 2, borderWidth: 3, borderColor: on ? C.mint : C.card }}><Avatar id={it.e} size={size - 6} /></View></View>;
+}
+
+// Kategorie-Reiter im Shop: groß, waagerecht scrollbar, die Markierung gleitet mit einer Feder zum gewählten Reiter
+const SHOP_TABS: [string, string][] = [['all', 'Alle'], ['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Badges']];
+const tabSpring = { damping: 20, stiffness: 230, mass: 0.6 };
+function ShopTabs({ cat, onChange }: { cat: string; onChange: (k: string) => void }) {
+const [lay, setLay] = useState<Record<string, { x: number; w: number }>>({});
+const left = useSharedValue(0), width = useSharedValue(0);
+const cur = lay[cat];
+useEffect(() => {
+if (!cur) return;
+if (width.value === 0) { left.value = cur.x; width.value = cur.w; return; } // erstes Zeichnen: ohne Sprung
+left.value = withSpring(cur.x, tabSpring); width.value = withSpring(cur.w, tabSpring);
+}, [cur?.x, cur?.w]);
+const pill = useAnimatedStyle(() => ({ width: width.value, transform: [{ translateX: left.value }] }));
+return (
+<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginBottom: 4, flexGrow: 0 }} contentContainerStyle={{ flexGrow: 1 }}>
+<View style={x.tabs}>
+{cur ? <Animated.View pointerEvents="none" style={[x.tabPill, pill]} /> : null}
+{SHOP_TABS.map(([k, t]) => (
+<Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: cat === k }} accessibilityLabel={t}
+onLayout={(e) => { const { x: lx, width: w } = e.nativeEvent.layout; setLay((m) => (m[k] && m[k].x === lx && m[k].w === w ? m : { ...m, [k]: { x: lx, w } })); }}
+onPress={() => { if (k !== cat) { feedback.tap(); onChange(k); } }}
+style={({ pressed }) => [x.tab, pressed && cat !== k && { opacity: 0.6 }]}>
+<Text style={[x.tabT, cat === k && { color: C.onAccent }]}>{t}</Text>
+</Pressable>
+))}
+</View>
+</ScrollView>
+);
+}
+
 // ---------- Shop ----------
 // Kaufen bucht der Server (Münzen werden dort geprüft und abgezogen). Schon gekaufte Items nur auswählen.
 const cons = (k: string) => k === 'freeze' || k === 'heart'; // Verbrauchsgüter: werden gekauft, nicht ausgerüstet
@@ -179,29 +250,31 @@ sound(r ? 'coin' : 'bad');
 };
 return (
 <View>
-<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Text style={x.p}>{P.coins} Münzen · {P.freezes} Freeze · Du:</Text><Avatar id={P.avatar} size={28} />{P.badge ? <Badge id={P.badge} size={24} /> : null}</View>
-<View style={x.tabs}>
-{[['all', 'Alle'], ['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Badges']].map(([k, t]) => (
-<SpringPressable key={k} onPress={() => setCat(k)} style={[x.tab, cat === k && x.tabOn]}><Text style={[x.tabT, cat === k && { color: C.onAccent }]}>{t}</Text></SpringPressable>
-))}
-</View>
+<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Text style={x.p}>{P.coins} Münzen · {P.freezes} Freeze · Du:</Text><Avatar id={P.avatar} size={30} />{P.badge ? <BadgeMedal id={P.badge} size={30} /> : null}</View>
+<ShopTabs cat={cat} onChange={setCat} />
+{/* key={cat}: beim Wechsel der Kategorie blenden die Artikel neu und gestaffelt ein */}
+<View key={cat}>
 {[['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => (
 <View key={k}>
 {cat === 'all' && <Text style={x.shHead}>{t.toUpperCase()}</Text>}
-{ITEMS.filter((it) => (k === 'freeze' ? cons(it.k) : it.k === k)).map((it) => {
+{ITEMS.filter((it) => (k === 'freeze' ? cons(it.k) : it.k === k)).map((it, idx) => {
 const has = P.owned.includes(it.id) || FREE.has(it.id), on = !cons(it.k) && norm(P[it.k]) === val(it);
 return (
-<View key={it.id} style={x.row}>
-{it.k === 'freeze' ? <Ionicons name="snow" size={30} color="#3B9AE1" /> : it.k === 'heart' ? <Ionicons name="heart" size={30} color="#EF5A45" /> : it.k === 'theme' ? <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: THEMES[it.id], alignItems: 'center', justifyContent: 'center' }}><Ionicons name={THEME_ICON[it.id] as any} size={24} color="#fff" /></View> : (it.k === 'badge' ? <Badge id={it.e} size={40} /> : <Avatar id={it.e} size={44} />)}
+<FadeUp key={it.id} i={idx}>
+<View style={[x.row, on && { borderColor: C.mint }]}>
+{/* Antippen des Bildes wirkt wie der Knopf rechts und federt dabei */}
+<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} accessibilityLabel={it.n}><ShopArt it={it} size={58} on={on} /></SpringPressable>
 <View style={{ flex: 1 }}><Text style={x.rn}>{it.n}</Text><Text style={x.rd}>{it.d}</Text></View>
 <SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, !cons(it.k) && has && { backgroundColor: on ? C.mint : C.tile2 }, busy === it.id && { opacity: 0.5 }]}>
-<Text style={[x.buyT, !cons(it.k) && has && !on && { color: C.ink }]}>{!cons(it.k) && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
+<Text style={[x.buyT, !cons(it.k) && has && !on && { color: C.ink }, on && { color: '#0B1A12' }]}>{!cons(it.k) && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
 </SpringPressable>
 </View>
+</FadeUp>
 );
 })}
 </View>
 ))}
+</View>
 </View>
 );
 }
@@ -219,6 +292,14 @@ return (
 );
 }
 
+// Häkchen oder Kreuz, das mit einer kleinen Feder hereinspringt
+function PopIcon({ name }: { name: string }) {
+const s = useSharedValue(0.3);
+useEffect(() => { s.value = withSpring(1, { damping: 9, stiffness: 260 }); }, []);
+const st = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+return <Animated.View style={st}><Ionicons name={name as any} size={26} color="#fff" /></Animated.View>;
+}
+
 // Bunter 3D-Antwortknopf (Quiz, Boss-Fight, Einstiegstest)
 export function Choice({ letter, text, color, edge, state, onPress, disabled }: any) {
 const p = useSharedValue(0);
@@ -226,14 +307,17 @@ const a = useAnimatedStyle(() => ({ transform: [{ translateY: p.value * 2 }], bo
 const bg = state === 'ok' ? '#1F9D6B' : state === 'bad' ? '#B3261E' : color;
 const ed = state === 'ok' ? '#157A52' : state === 'bad' ? '#7A1913' : edge;
 return (
+// Richtig/falsch-Animation (Aufspringen, Wackeln, Leuchtring, Abdunkeln) kommt aus FeedbackFx
+<FeedbackFx state={state} radius={16} style={{ marginTop: 10 }}>
 <Pressable disabled={disabled} onPressIn={() => { p.value = withTiming(1, { duration: 90, easing: Easing.out(Easing.cubic) }); }} onPressOut={() => { p.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) }); }} onPress={onPress}>
-<Animated.View style={[x.choice, { backgroundColor: bg, borderBottomColor: ed, opacity: state === 'dim' ? 0.4 : 1 }, a]}>
+<Animated.View style={[x.choice, { marginTop: 0, backgroundColor: bg, borderBottomColor: ed }, a]}>
 <View style={x.cl}><Text style={x.clT}>{letter}</Text></View>
 <Text style={x.ct}>{text}</Text>
-{state === 'ok' && <Ionicons name="checkmark-circle" size={26} color="#fff" />}
-{state === 'bad' && <Ionicons name="close-circle" size={26} color="#fff" />}
+{state === 'ok' && <PopIcon name="checkmark-circle" />}
+{state === 'bad' && <PopIcon name="close-circle" />}
 </Animated.View>
 </Pressable>
+</FeedbackFx>
 );
 }
 
@@ -637,7 +721,11 @@ function ProfileCard({ P, user }: any) {
   return (
     <View style={x.mCard}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <Avatar id={P.avatar} size={64} />
+        <View>
+          <Avatar id={P.avatar} size={64} />
+          {/* Profil-Badge als glänzende Medaille unten rechts am Avatar */}
+          {P.badge ? <View style={{ position: 'absolute', right: -8, bottom: -6 }}><BadgeMedal id={P.badge} size={32} ring={C.card} /></View> : null}
+        </View>
         <View style={{ flex: 1 }}>
           <Text style={x.mHead} numberOfLines={1}>{name}</Text>
           <Text style={[x.rd, { marginTop: 2 }]}>Level {xl} · {cur.n}</Text>
@@ -770,7 +858,8 @@ q: { fontSize: 24, fontWeight: '900', color: C.ink, letterSpacing: -0.5, marginB
 opt: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 16, marginTop: 10 }, optT: { fontSize: 17, fontWeight: '600', color: C.ink },
 row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
 rn: { fontSize: 16, fontWeight: '800', color: C.ink }, rd: { fontSize: 13, color: C.mute }, rank: { width: 26, fontWeight: '900', color: C.mute, fontSize: 16 },
-buy: { backgroundColor: C.pill, paddingVertical: 9, paddingHorizontal: 13, borderRadius: 13 }, buyT: { color: C.lime, fontWeight: '900' },
+buy: { backgroundColor: C.pill, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 }, buyT: { color: C.lime, fontWeight: '900', fontSize: 14.5 },
+glossShadow: { shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
 seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }, segF: { height: '100%', backgroundColor: C.deep },
 story: { borderRadius: 30, padding: 26, minHeight: 400, justifyContent: 'center', alignItems: 'center' },
 sc: { borderRadius: 32, minHeight: SH, overflow: 'hidden' },
@@ -789,10 +878,10 @@ fbOk: { color: '#fff', fontWeight: '800', fontSize: 16, marginTop: 16, lineHeigh
 fbBad: { color: '#FFD1CA', fontWeight: '800', fontSize: 15, marginTop: 14 },
 wbtn: { backgroundColor: '#fff', borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 16, shadowColor: '#10201A', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
 wbtnT: { color: '#10201A', fontWeight: '900', fontSize: 17 },
-tabs: { flexDirection: 'row', gap: 8, marginTop: 14, marginBottom: 4 },
-tab: { flex: 1, paddingVertical: 10, borderRadius: 14, backgroundColor: C.tile, alignItems: 'center' },
-tabOn: { backgroundColor: C.accent },
-tabT: { color: C.ink, fontWeight: '800', fontSize: 14 },
+tabs: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 5, borderRadius: 19, backgroundColor: C.tile },
+tab: { flexGrow: 1, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center', minWidth: 64 },
+tabPill: { position: 'absolute', top: 5, bottom: 5, left: 0, borderRadius: 14, backgroundColor: C.accent },
+tabT: { color: C.ink, fontWeight: '800', fontSize: 15.5 },
 shHead: { color: C.mute, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 18, marginBottom: 2 },
 setHead: { color: C.mute, fontSize: 12, fontWeight: '800', letterSpacing: 1.2, marginTop: 24, marginBottom: 0 },
 goalRow: { flexDirection: 'row', gap: 10 },

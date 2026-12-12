@@ -4,7 +4,7 @@ import { router, usePathname } from 'expo-router';
 import { BackHandler, Animated, Dimensions, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Avatar, Badge, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
+import { Avatar, Badge, BadgeMedal, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
@@ -174,12 +174,25 @@ loop.start();
 return () => loop.stop();
 }, []);
 const dot = { position: 'absolute' as const, backgroundColor: 'rgba(255,255,255,0.14)' };
+// Kleine Deko-Symbole, die gegenläufig zum großen Symbol schweben
+const drift = (a: number) => ({ transform: [{ translateY: fl.interpolate({ inputRange: [0, 1], outputRange: [-a, a] }) }] });
+const gid = 'hero' + color.replace('#', '');
 return (
-<View style={{ height: 168, borderRadius: 18, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 8 }}>
+<View style={{ height: 176, borderRadius: 22, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 8 }}>
+{/* Verlauf von hell oben links nach kräftig unten rechts */}
+<Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+<Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#fff" stopOpacity={0.28} /><Stop offset="0.55" stopColor="#fff" stopOpacity={0} /><Stop offset="1" stopColor="#000" stopOpacity={0.16} /></LinearGradient></Defs>
+<Path d="M0 0 H2000 V2000 H0 Z" fill={`url(#${gid})`} />
+</Svg>
 <View style={[dot, { width: 220, height: 220, borderRadius: 110, top: -90, right: -50 }]} />
+<View style={[dot, { width: 120, height: 120, borderRadius: 60, bottom: -50, left: -30 }]} />
+<View style={[dot, { width: 46, height: 46, borderRadius: 23, top: 22, left: 34, backgroundColor: 'transparent', borderWidth: 3, borderColor: 'rgba(255,255,255,0.3)' }]} />
+<Animated.View style={[{ position: 'absolute', top: 26, right: 44 }, drift(4)]}><Ionicons name="sparkles" size={22} color="rgba(255,255,255,0.75)" /></Animated.View>
+<Animated.View style={[{ position: 'absolute', bottom: 28, left: 52 }, drift(-5)]}><Ionicons name="star" size={16} color="rgba(255,255,255,0.6)" /></Animated.View>
+<Animated.View style={[{ position: 'absolute', bottom: 34, right: 70 }, drift(3)]}><Ionicons name="ellipse" size={10} color="rgba(255,255,255,0.55)" /></Animated.View>
 <Animated.View style={{ transform: [{ scale: pop }, { translateY: fl.interpolate({ inputRange: [0, 1], outputRange: [2, -3] }) }] }}>
-<View style={{ width: 118, height: 118, borderRadius: 59, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 5, borderBottomColor: 'rgba(0,0,0,0.12)' }}>
-<Ionicons name={icon} size={62} color={color} />
+<View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 6, borderBottomColor: 'rgba(0,0,0,0.14)', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
+<Ionicons name={icon} size={64} color={color} />
 </View>
 </Animated.View>
 </View>
@@ -393,7 +406,9 @@ buzz('bad'); setBad(true); mistakes.current++;
 if (scr === 'quiz') upd({ prog: { ...(P.prog || {}), [cur.id]: { s: 'quiz', step: 0, qi, m: mistakes.current } } }); // Fehlerzahl mitspeichern
 HP.lose();
 if (HP.hearts - 1 <= 0 && !HP.inf) setTimeout(() => { setScr('home'); setNoHearts(true); }, 900); // keine Leben mehr: zurück zur Startseite, die Lektion bleibt gemerkt
-Animated.sequence([9, -9, 6, -6, 0].map((x) => Animated.timing(shake, { toValue: x, duration: 55, useNativeDriver: true }))).start();
+// Bei Auswahl und Wahr/Falsch wackelt die gewählte Antwort selbst (FeedbackFx). Sonst wackelt die ganze Fläche, weich abklingend.
+const k = qType(qq);
+if (k !== 'mc' && k !== 'tf') Animated.sequence([7, -6, 4, -2.5, 1, 0].map((x) => Animated.timing(shake, { toValue: x, duration: 65, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }))).start();
 };
 // Richtige Antwort: Konfetti, die Frage gilt als gelöst.
 // Hängt an der Frage eine Mini-Übung, die noch nicht gelöst ist, kommt kurz danach das Angebot dazu.
@@ -457,7 +472,7 @@ body = [
 {wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>Divito</Text></View>}
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
-<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><Avatar id={P.avatar} size={36} />{P.badge ? <Badge id={P.badge} size={26} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
+<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><Avatar id={P.avatar} size={36} />{P.badge ? <BadgeMedal id={P.badge} size={34} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
 <Appear key="lv" i={2} style={{ marginTop: 20 }}>
 <Tap onPress={() => setLvOpen(true)} style={[s.hero, { backgroundColor: THEMES[P.theme] || THEMES.wald, marginTop: 0, marginBottom: 0 }]}>
 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -519,15 +534,29 @@ body = (
 <View style={s.topRow}><BackBtn onPress={() => setScr('home')} /><View style={{ flex: 1 }}><Bar p={((step + 1) / steps) * 100} /></View></View>
 <Hero icon={l.e} color={pal[0]} edge={pal[1]} />
 <Appear i={1}>
-<View style={[s.chip, { alignSelf: 'flex-start', marginTop: 18, backgroundColor: pal[0], borderColor: pal[1] }]}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, letterSpacing: 1.2 }}>KARTE {step + 1} VON {cur.cards.length}</Text></View>
+<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}>
+<View style={[s.chip, { backgroundColor: pal[0], borderColor: pal[1] }]}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, letterSpacing: 1.2 }}>KARTE {step + 1} VON {cur.cards.length}</Text></View>
+{/* Farbige Punkte: geschaffte Karten in ihrer Farbe, die aktuelle breiter */}
+<View style={{ flexDirection: 'row', gap: 5 }}>
+{cur.cards.map((_, i) => <View key={i} style={{ width: i === step ? 20 : 8, height: 8, borderRadius: 4, backgroundColor: i <= step ? PAL[i % PAL.length][0] : C.line }} />)}
+</View>
+</View>
 <Text style={[s.h2, { marginTop: 10 }]}>{l.t}</Text>
 </Appear>
-<Appear i={2} style={{ backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 16, marginTop: 14 }}>
-<GText style={[s.p, { marginTop: 0, opacity: 1 }]}>{l.x}</GText>
+{/* Erklärtext mit farbigem Akzentstreifen links, statt einer grauen Textwand */}
+<Appear i={2} style={{ flexDirection: 'row', backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, marginTop: 14, overflow: 'hidden' }}>
+<View style={{ width: 6, backgroundColor: pal[0] }} />
+<View style={{ flex: 1, padding: 16 }}>
+<GText style={[s.p, { marginTop: 0, opacity: 1, fontSize: 16.5, lineHeight: 25 }]}>{l.x}</GText>
+</View>
 </Appear>
-<Appear i={3} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: pal[0] + '24', borderRadius: 18, padding: 14, marginTop: 12 }}>
-<Ionicons name="bulb" size={24} color={pal[0]} />
-<GText style={{ flex: 1, color: C.ink, fontWeight: '800', fontSize: 15.5, lineHeight: 21 }}>Merke: {l.fact}</GText>
+{/* Merke-Kasten: kräftiger Rahmen in der Kartenfarbe und ein Symbol-Kreis */}
+<Appear i={3} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pal[0] + '1F', borderRadius: 20, borderWidth: 2, borderColor: pal[0], padding: 14, marginTop: 12 }}>
+<View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: pal[0], alignItems: 'center', justifyContent: 'center' }}><Ionicons name="bulb" size={21} color="#fff" /></View>
+<View style={{ flex: 1 }}>
+<Text style={{ color: pal[0], fontWeight: '900', fontSize: 11.5, letterSpacing: 1.2 }}>MERKE</Text>
+<GText style={{ color: C.ink, fontWeight: '800', fontSize: 15.5, lineHeight: 21, marginTop: 1 }}>{l.fact}</GText>
+</View>
 </Appear>
 <Appear i={4}>
 <Tap onPress={() => (!last ? setStep(step + 1) : (setPick(null), setOk(false), setBad(false), setQi(0), setScr('quiz')))} style={[s.btn, { backgroundColor: pal[0], borderBottomColor: pal[1] }]}>
@@ -614,7 +643,7 @@ return (
 <View style={{ flex: 1 }}>
 {!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'Divito'} onOpen={() => setDrawer(true)} />}
 <ScreenFade k={fadeKey}>
-<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
+<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: !wide && scr === 'home' ? 112 : 56, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
 </ScreenFade>
 {!wide && scr === 'home' && <BottomTabs active={tab === 'depot' ? 'depot' : tab === 'markets' ? 'markets' : 'learn'} onSelect={go} />}
 {!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}

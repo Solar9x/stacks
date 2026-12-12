@@ -148,11 +148,16 @@ export function PathMap({ nodes, onPress, color, edge }: { nodes: PNode[]; onPre
   return (
     <View style={{ height: nodes.length * GEO.ROW + 8, marginTop: 8 }} onLayout={(e) => { const x = Math.round(e.nativeEvent.layout.width); if (x && x !== w) setW(x); }}>
       <Svg width={w} height={nodes.length * GEO.ROW} style={StyleSheet.absoluteFill} pointerEvents="none">
+        {/* Breite „Straße“ unter dem ganzen Pfad, damit man die Richtung auch bei gesperrten Stücken sieht */}
+        {pts.slice(0, -1).map((a, i) => (
+          <Path key={'b' + i} d={curve(a, pts[i + 1])} fill="none" stroke={C.tile2} strokeWidth={22} strokeLinecap="round" />
+        ))}
+        {/* Darauf: geschaffte Stücke in der Kapitelfarbe, gesperrte als gepunktete Markierung */}
         {pts.slice(0, -1).map((a, i) => {
           const nx = nodes[i + 1].state, reached = nx !== 'locked' && nx !== 'soon';
           return (
-            <Path key={i} d={curve(a, pts[i + 1])} fill="none" stroke={reached ? C.mint : C.mute} strokeOpacity={reached ? 1 : 0.45}
-              strokeWidth={reached ? 9 : 6} strokeLinecap="round" strokeDasharray={reached ? undefined : '1 13'} />
+            <Path key={i} d={curve(a, pts[i + 1])} fill="none" stroke={reached ? PCOL.c || C.mint : C.mute} strokeOpacity={reached ? 1 : 0.55}
+              strokeWidth={reached ? 10 : 5} strokeLinecap="round" strokeDasharray={reached ? undefined : '1 12'} />
           );
         })}
       </Svg>

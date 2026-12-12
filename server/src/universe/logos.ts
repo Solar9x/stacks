@@ -43,7 +43,7 @@ type Fetched = { ok: true; bytes: Uint8Array; mime: string; width: number; heigh
 const networkFailure = (v: unknown): v is Extract<Fetched, { ok: false }> =>
   !!v && typeof v === 'object' && 'reason' in v && (v as { ok?: boolean }).ok === false;
 
-async function fetchImage(gate: RateGate, f: typeof fetch, url: URL, headers: Record<string, string>): Promise<Fetched> {
+export async function fetchImage(gate: RateGate, f: typeof fetch, url: URL, headers: Record<string, string>): Promise<Fetched> {
   const once = async (): Promise<Response | Extract<Fetched, { ok: false }>> => {
     await gate.take();
     try {
