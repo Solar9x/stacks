@@ -20,12 +20,14 @@ export async function verifyPassword(pw: string, stored: string): Promise<boolea
 }
 
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
-const DEV_PASSWORD = sha('DivitoAdmin');
 
+// Set DEV_PASSWORD in the environment. An empty value never unlocks developer tools.
 export function devPasswordOk(password: string) {
+  const expected = process.env.DEV_PASSWORD ?? '';
+  if (!expected || !password) return false;
   const got = sha(password);
-  if (got.length !== DEV_PASSWORD.length) return false;
-  return timingSafeEqual(Buffer.from(got), Buffer.from(DEV_PASSWORD));
+  const want = sha(expected);
+  return timingSafeEqual(Buffer.from(got), Buffer.from(want));
 }
 
 // Developer tools stay off until this session entered the developer password.

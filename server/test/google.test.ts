@@ -5,8 +5,8 @@ import { setup } from './helpers';
 
 describe('google sign-in', () => {
   it('builds a username from the mailbox name', () => {
-    expect(usernameBase('Lia.Fuchs@gmail.com')).toBe('Lia.Fuchs');
-    expect(usernameBase('a@gmail.com')).toBe('google');
+    expect(usernameBase('lia.fuchs@example.com')).toBe('lia.fuchs');
+    expect(usernameBase('a@example.com')).toBe('google');
   });
 
   it('sends the browser to Google without the client secret', async () => {

@@ -16,7 +16,7 @@ var __copyProps = (to, from, except, desc) => {
   return to;
 };
 var __toCommonJS = (mod2) => __copyProps(__defProp({}, "__esModule", { value: true }), mod2);
-var __toBinaryNode = Uint8Array.fromBase64 || ((base643) => new Uint8Array(Buffer.from(base643, "base64")));
+var __toBinaryNode = (base643) => new Uint8Array(Buffer.from(base643, "base64"));
 
 // server/vercel-entry.ts
 var vercel_entry_exports = {};
@@ -35,8 +35,6 @@ var AccountError = class extends Error {
     this.status = status;
     this.code = code;
   }
-  status;
-  code;
 };
 var HOST = /^[a-z0-9]{8,40}\.supabase\.co$/;
 var ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -198,7 +196,7 @@ var HTTPException = class extends Error {
 };
 
 // server/node_modules/hono/dist/request/constants.js
-var GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
+var GET_MATCH_RESULT = Symbol();
 
 // server/node_modules/hono/dist/utils/buffer.js
 var bufferToFormData = (arrayBuffer, contentType) => {
@@ -1569,7 +1567,7 @@ function match(method, path) {
 var LABEL_REG_EXP_STR = "[^/]+";
 var ONLY_WILDCARD_REG_EXP_STR = "[^]*";
 var TAIL_WILDCARD_REG_EXP_STR = "(?:|/[^]*)";
-var PATH_ERROR = /* @__PURE__ */ Symbol();
+var PATH_ERROR = Symbol();
 var regExpMetaChars = /* @__PURE__ */ new Set(".\\+*[^]$()");
 function compareKey(a, b) {
   if (a.length === 1) return b.length === 1 ? a < b ? -1 : 1 : -1;
@@ -15171,8 +15169,8 @@ function registry() {
 var globalRegistry = globalThis.__zod_globalRegistry;
 
 // server/node_modules/zod/v4/core/compile.js
-var INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
-var FALLBACK_FLAG = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
+var INVALID = Symbol.for("zod.compile.invalid");
+var FALLBACK_FLAG = Symbol.for("zod.compile.fallback");
 var ZodCompileAsyncError = class extends Error {
   constructor(message = "z.compile does not support async refinements, transforms, or checks") {
     super(message);
@@ -18960,7 +18958,7 @@ var nonoptionalProcessor = (schema, ctx, _json, params) => {
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
 };
-var UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
+var UNREPRESENTABLE_DEFAULT = Symbol();
 function serializeDefaultValue(value, schema, ctx, json2, params) {
   let unrepresentable = false;
   const serialized = JSON.stringify(value, (_, val2) => {
@@ -21724,7 +21722,7 @@ function fromJSONSchema(schema, params) {
 }
 
 // server/node_modules/zod/v4/core/visit.js
-var RESOLVING = /* @__PURE__ */ Symbol("z.visit/resolving");
+var RESOLVING = Symbol("z.visit/resolving");
 function visit(schema, fnOrHandlers) {
   const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
     const h = fnOrHandlers[node2._zod.def.type];
@@ -21963,11 +21961,12 @@ async function verifyPassword(pw, stored) {
   return got.length === expected.length && (0, import_node_crypto.timingSafeEqual)(got, expected);
 }
 var sha = (t) => (0, import_node_crypto.createHash)("sha256").update(t).digest("hex");
-var DEV_PASSWORD = sha("DivitoAdmin");
 function devPasswordOk(password) {
+  const expected = process.env.DEV_PASSWORD ?? "";
+  if (!expected || !password) return false;
   const got = sha(password);
-  if (got.length !== DEV_PASSWORD.length) return false;
-  return (0, import_node_crypto.timingSafeEqual)(Buffer.from(got), Buffer.from(DEV_PASSWORD));
+  const want = sha(expected);
+  return (0, import_node_crypto.timingSafeEqual)(Buffer.from(got), Buffer.from(want));
 }
 var DevSessions = class {
   on = /* @__PURE__ */ new Set();
@@ -22028,8 +22027,6 @@ var LoginThrottle = class {
     this.max = max2;
     this.windowMs = windowMs;
   }
-  max;
-  windowMs;
   fails = /* @__PURE__ */ new Map();
   blocked(k, now) {
     const f = (this.fails.get(k) ?? []).filter((t) => now - t < this.windowMs);
@@ -24495,8 +24492,6 @@ var LearningError = class extends Error {
     this.status = status;
     this.code = code;
   }
-  status;
-  code;
 };
 var today = (c) => dayNumber(c.now, c.tzOffset);
 var lessonIndex = (id) => LESSONS.findIndex((l) => l.id === id);
@@ -24756,7 +24751,6 @@ var MarketDataError = class extends Error {
     super(message);
     this.code = code;
   }
-  code;
 };
 var splitKey = (key) => {
   const [symbol2, mic] = key.split(":");
@@ -27138,7 +27132,7 @@ function tanh(x) {
 function trunc(x) {
   return finalise(x = new this(x), x.e + 1, 1);
 }
-P[/* @__PURE__ */ Symbol.for("nodejs.util.inspect.custom")] = P.toString;
+P[Symbol.for("nodejs.util.inspect.custom")] = P.toString;
 P[Symbol.toStringTag] = "Decimal";
 var Decimal = P.constructor = clone2(DEFAULTS);
 LN10 = new Decimal(LN10);
@@ -27323,7 +27317,6 @@ var SettlementError = class extends Error {
     super(code);
     this.code = code;
   }
-  code;
 };
 function averageFillPrices(orders) {
   const pos = /* @__PURE__ */ new Map();
@@ -27367,8 +27360,6 @@ var OrderError = class extends Error {
     this.status = status;
     this.code = code;
   }
-  status;
-  code;
 };
 function orderView(o) {
   const total2 = o.gross_amount && o.fee ? o.side === "buy" ? new D(o.gross_amount).add(o.fee) : new D(o.gross_amount).sub(o.fee) : null;
@@ -28143,9 +28134,6 @@ var RateGate = class {
     this.now = now;
     this.sleep = sleep;
   }
-  perMinute;
-  now;
-  sleep;
   next = 0;
   chain = Promise.resolve();
   take() {
@@ -28168,8 +28156,6 @@ var UpstreamError = class extends Error {
     this.status = status;
     this.kind = kind;
   }
-  status;
-  kind;
 };
 var redact = (url2) => url2.replace(/([?&](apiKey|apikey|api_key)=)[^&]+/g, "$1***");
 async function getJson(deps, url2, headers, opts = {}) {
@@ -29954,9 +29940,6 @@ var FinnhubProvider = class {
     this.fetchImpl = fetchImpl;
     this.now = now;
   }
-  apiKey;
-  fetchImpl;
-  now;
   id = "finnhub";
   calls = [];
   quoteCache = /* @__PURE__ */ new Map();
@@ -30163,9 +30146,6 @@ var CreditLimiter = class {
     this.perDay = perDay;
     this.now = now;
   }
-  perMinute;
-  perDay;
-  now;
   window = [];
   day = "";
   dayUsed = 0;
@@ -30201,9 +30181,6 @@ var MarketService = class {
     this.now = opts.now ?? Date.now;
     this.limiter = new CreditLimiter(opts.creditsPerMinute, opts.creditsPerDay, this.now);
   }
-  provider;
-  fundamentals;
-  opts;
   quotes = /* @__PURE__ */ new Map();
   inflight = /* @__PURE__ */ new Map();
   misc = /* @__PURE__ */ new Map();
@@ -30522,9 +30499,6 @@ var MassiveProvider = class {
     this.fetchImpl = fetchImpl;
     this.now = now;
   }
-  apiKey;
-  fetchImpl;
-  now;
   id = "massive";
   days = /* @__PURE__ */ new Map();
   dayFlight = /* @__PURE__ */ new Map();
@@ -30780,8 +30754,6 @@ var SplitQuotes = class {
     this.us = us;
     this.id = base.id + "+finnhub";
   }
-  base;
-  us;
   id;
   cost(kind, n = 1) {
     return this.base.cost(kind, n);
@@ -30911,8 +30883,6 @@ var TwelveDataProvider = class {
     this.apiKey = apiKey;
     this.fetchImpl = fetchImpl;
   }
-  apiKey;
-  fetchImpl;
   id = "twelvedata";
   cost(kind, n = 1) {
     return kind === "quote" ? n : 1;
@@ -31021,7 +30991,6 @@ var UniverseRunner = class {
     this.sync = { db: o.db, apiKey: o.apiKey, now, fetch: f, gate: this.gate };
     this.logos = { db: o.db, now, fetch: f, massive: { apiKey: o.apiKey, gate: this.gate } };
   }
-  o;
   gate;
   sync;
   logos;
