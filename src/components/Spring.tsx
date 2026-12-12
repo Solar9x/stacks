@@ -46,6 +46,19 @@ export function FadeUp({ i = 0, children, style }: { i?: number; children: any; 
   return <RNAnimated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>{children}</RNAnimated.View>;
 }
 
+// Weiches Aufploppen beim Erscheinen. Ersetzt Reanimated-„entering“ in Fenstern (Modal):
+// Dort bleibt der Inhalt mit der neuen Architektur auf dem iPhone manchmal unsichtbar, und das durchsichtige
+// Fenster fängt trotzdem alle Berührungen ab. Für den Nutzer sieht das aus, als wäre die App eingefroren.
+export function PopIn({ children, style }: { children: any; style?: any }) {
+  const s = useSharedValue(0.82), o = useSharedValue(0);
+  useEffect(() => {
+    s.value = withSpring(1, { damping: 12, stiffness: 190, mass: 0.7 });
+    o.value = withTiming(1, { duration: 180 });
+  }, []);
+  const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ scale: s.value }] }));
+  return <Animated.View style={[style, a]}>{children}</Animated.View>;
+}
+
 // Feedback für eine Antwort. state: 'ok' = richtig, 'bad' = falsch, 'dim' = nicht gewählt, '' = neutral.
 // Richtig: kurzes weiches Aufspringen und ein grüner Ring, der ausleuchtet.
 // Falsch: weiches Wackeln mit abklingendem Ausschlag und ein roter Ring, ohne hektisches Ruckeln.

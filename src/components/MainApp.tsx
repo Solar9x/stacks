@@ -19,7 +19,11 @@ import { ACH } from '../lib/achievements';
 import { GLOSSARY } from '../lib/glossary';
 import BossFight from './Boss';
 import { resumeText, savedValid } from '../lib/progress';
-import { useHearts } from '../lib/hearts';
+import { Hearts, useHearts } from '../lib/hearts';
+import { ITEMS } from '../lib/shop';
+// Der Shop-Artikel „Leben auffüllen“ (Preis steht in lib/shop.ts)
+const HEART_ITEM = 'herzen';
+const HEART_PRICE = ITEMS.find((it) => it.id === HEART_ITEM)?.c ?? 25;
 import { NoHearts } from './NoHearts';
 import { DrillOffer, DrillSheet } from './Drill';
 import { DRILL_XP, drillMeta } from '../lib/drills';
@@ -219,7 +223,7 @@ const opened = navFromPath(pathname) ?? 'home';
 const [collapsed, setCollapsed] = useState(false);
 const [drawer, setDrawer] = useState(false);
 const [dest, setDest] = useState<NavId>(opened);
-const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' } | null>(opened === 'story' ? { n: 1, screen: 'story' } : opened === 'profile' ? { n: 1, screen: 'profile' } : opened === 'settings' ? { n: 1, screen: 'set' } : null);
+const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' | 'shop' } | null>(opened === 'story' ? { n: 1, screen: 'story' } : opened === 'profile' ? { n: 1, screen: 'profile' } : opened === 'settings' ? { n: 1, screen: 'set' } : null);
 const [tab, setTabRaw] = useState(opened === 'markets' || opened === 'watch' ? 'markets' : opened === 'depot' || opened === 'history' ? 'depot' : 'learn');
 const [inst, setInst] = useState<string | null>(null); // geöffnetes Wertpapier (Märkte/Depot)
 const [scen, setScen] = useState(false); // Übungs-Szenarien geöffnet
@@ -247,6 +251,16 @@ const [bad, setBad] = useState(false); // letzter Versuch war falsch?
 const mistakes = useRef(0); // Fehler in der laufenden Lektion (für das Abzeichen "Fehlerlos")
 const [achPop, setAchPop] = useState<any[] | null>(null); // frisch freigeschaltete Abzeichen
 const [boss, setBoss] = useState(false); // Boss-Fight offen?
+const [hubSheet, setHubSheet] = useState(false); // Fenster aus „Mehr“ offen (Shop, Ränge, Story, Einstellungen)?
+// Nur ein Fenster auf einmal: Auf dem iPhone friert die App ein, wenn sich ein Fenster über ein anderes legt.
+// Glückwünsche und „Keine Leben mehr“ warten, bis alle anderen Fenster zu sind, plus eine kurze Pause fürs Schließen.
+const sheetOpen = hubSheet || boss || !!drillOpen || !!drillOffer || lvOpen;
+const [overlayFree, setOverlayFree] = useState(true);
+useEffect(() => {
+if (sheetOpen) { setOverlayFree(false); return; }
+const t = setTimeout(() => setOverlayFree(true), 450);
+return () => clearTimeout(t);
+}, [sheetOpen]);
 const [chap, setChap] = useState<string | null>(null); // gewähltes Kapitel (null = Kapitel der aktuellen Lektion)
 const [toastMsg, setToastMsg] = useState(''); // kurzer Hinweis unten
 const toastT = useRef<any>(null);
@@ -266,6 +280,8 @@ if (fresh.length) setAchPop((q) => [...(q || []), ...fresh]);
 if (ev.goalReached) showToast('Tagesziel geschafft! +5 Münzen');
 if (ev.levelUp || fresh.length) feedback.levelUp();
 }, [store.events?.n]);
+// Leben auf 0, egal wo (Lektion, Boss, Story): Fenster „Keine Leben mehr“ vormerken
+useEffect(() => Hearts.onEmpty(() => setNoHearts(true)), []);
 // Fehler vom Server (zum Beispiel keine Verbindung) kurz anzeigen
 useEffect(() => { if (store.notice) { showToast(store.notice); store.clearNotice(); } }, [store.notice]);
 // Streak-Erinnerung neu planen (beim Start und wenn sich die Serie ändert)
@@ -404,8 +420,9 @@ const steps = cur.cards.length + cur.quiz.length;
 const wrong = () => {
 buzz('bad'); setBad(true); mistakes.current++;
 if (scr === 'quiz') upd({ prog: { ...(P.prog || {}), [cur.id]: { s: 'quiz', step: 0, qi, m: mistakes.current } } }); // Fehlerzahl mitspeichern
-HP.lose();
-if (HP.hearts - 1 <= 0 && !HP.inf) setTimeout(() => { setScr('home'); setNoHearts(true); }, 900); // keine Leben mehr: zurück zur Startseite, die Lektion bleibt gemerkt
+// Die zentrale Regel aus lib/hearts.ts: ein Leben weniger. Bei 0 öffnet sich „Keine Leben mehr“ (über Hearts.onEmpty),
+// und die Lektion geht kurz danach zurück zur Startseite. Der Stand der Lektion bleibt gemerkt.
+if (Hearts.miss() <= 0) setTimeout(() => setScr('home'), 900);
 // Bei Auswahl und Wahr/Falsch wackelt die gewählte Antwort selbst (FeedbackFx). Sonst wackelt die ganze Fläche, weich abklingend.
 const k = qType(qq);
 if (k !== 'mc' && k !== 'tf') Animated.sequence([7, -6, 4, -2.5, 1, 0].map((x) => Animated.timing(shake, { toValue: x, duration: 65, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }))).start();
@@ -417,10 +434,13 @@ buzz('ok'); setBurst((b) => b + 1); setBad(false); setOk(true);
 const d = qq.drill;
 if (d && drillMeta(d) && !(P.drills || []).includes(d)) setTimeout(() => setDrillOffer(d), 750);
 };
-const answer = (i: number) => { setPick(i); if (i === (qq as MC).a) right(); else wrong(); };
+const answer = (i: number) => {
+if (!Hearts.canPlay()) { buzz('bad'); setNoHearts(true); return; } // ohne Leben keine Antwort
+setPick(i); if (i === (qq as MC).a) right(); else wrong();
+};
 // Lektion starten. Wer früher mittendrin aufgehört hat, macht genau dort weiter (Karte oder Quizfrage)
 const start = (k: number) => {
-if (HP.hearts <= 0) { buzz('bad'); setNoHearts(true); return; } // ohne Leben keine neue Lektion
+if (!Hearts.canPlay()) { buzz('bad'); setNoHearts(true); return; } // ohne Leben keine neue Lektion
 const L = LESSONS[k], sv = (P.prog || {})[L.id], back = savedValid(sv, L.cards.length, L.quiz.length);
 setLi(k); setPick(null); setOk(false); setBad(false);
 setStep(back && sv.s === 'lesson' ? sv.step : 0); setQi(back && sv.s === 'quiz' ? sv.qi : 0);
@@ -524,7 +544,7 @@ body = [
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} color={actCh.color} edge={actCh.edge} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
@@ -648,10 +668,15 @@ return (
 {!wide && scr === 'home' && <BottomTabs active={tab === 'depot' ? 'depot' : tab === 'markets' ? 'markets' : 'learn'} onSelect={go} />}
 {!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}
 <LevelSheet show={lvOpen} onClose={() => setLvOpen(false)} xp={xp} lvl={lvl} />
-<LevelUp info={boss ? null : up} onClose={() => setUp(null)} />
+{/* Diese Fenster erscheinen nacheinander und nie über einem anderen offenen Fenster (overlayFree) */}
+<LevelUp info={overlayFree ? up : null} onClose={() => setUp(null)} />
 <TermSheetHost onSeen={seenTerm} />
-<AchPopup list={up || boss ? null : achPop} onClose={() => setAchPop(null)} />
-<NoHearts show={noHearts} ms={HP.ms} onClose={() => setNoHearts(false)} onDepot={() => { setNoHearts(false); setTab('depot'); }} />
+<AchPopup list={overlayFree && !up ? achPop : null} onClose={() => setAchPop(null)} />
+<NoHearts show={noHearts && overlayFree && !up && !(achPop && achPop.length)} ms={HP.ms} coins={P.coins} price={HEART_PRICE}
+onClose={() => setNoHearts(false)}
+onBuy={async () => { const r = await act.shop(HEART_ITEM); if (r) { Hearts.fill(); setNoHearts(false); showToast('Leben aufgefüllt!'); } }}
+onShop={() => { setNoHearts(false); setTab('learn'); setTimeout(() => setHubReq({ n: Date.now(), screen: 'shop' }), 500); }}
+onDepot={() => { setNoHearts(false); setTab('depot'); }} />
 {/* Mini-Übungen: Angebot nur, solange die Frage mit der Übung gerade richtig beantwortet auf dem Schirm ist */}
 <DrillOffer id={scr === 'quiz' && ok && drillOffer === qq.drill ? drillOffer : null} solved={(P.drills || []).includes(drillOffer || '')}
 onStart={() => { const d = drillOffer; setDrillOffer(null); setTimeout(() => setDrillOpen(d), 380); }} onLater={() => setDrillOffer(null)} />

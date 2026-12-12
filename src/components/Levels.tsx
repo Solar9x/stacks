@@ -1,9 +1,8 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Text, XPBar } from './Extras';
-import { SpringPressable as Tap } from './Spring';
+import { PopIn, SpringPressable as Tap } from './Spring';
 import { C, onStyles } from '../lib/feedback';
 import { LEVELS, levelOf } from '../lib/levels';
 
@@ -71,7 +70,7 @@ export function LevelUp({ info, onClose }: any) {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={L.center}>
-        <Animated.View entering={ZoomIn.springify().damping(12)} style={L.pop}>
+        <PopIn style={L.pop}>
           <View style={[L.big, { backgroundColor: l.color }]}><Ionicons name={l.icon as any} size={56} color="#fff" /></View>
           <Text style={L.up}>LEVEL UP!</Text>
           <Text style={L.upH}>Level {info.lv}: {l.n}</Text>
@@ -79,7 +78,7 @@ export function LevelUp({ info, onClose }: any) {
             <View key={t} style={L.gift}><Ionicons name="gift" size={18} color={C.green} /><Text style={L.giftT}>{t}</Text></View>
           ))}
           <Tap onPress={onClose} style={L.btn}><Text style={L.btnT}>Super!</Text></Tap>
-        </Animated.View>
+        </PopIn>
       </View>
     </Modal>
   );

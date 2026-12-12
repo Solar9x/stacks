@@ -432,6 +432,7 @@ const day = today() % 2, set = SL.slice(day * 3, day * 3 + 3), q = SQ[day];
 const [i, setI] = useState(0); // 0-2 Story-Karten, 3 Mini-Frage, 4 fertig
 const [pick, setPick] = useState<number | null>(null);
 const [earned, setEarned] = useState<{ xp: number; coins: number } | null>(null);
+const [noLives, setNoLives] = useState(false); // Leben aufgebraucht: Frage gesperrt
 const drag = useRef(new RN.Value(0)).current; // Verschiebung der Karte (folgt dem Finger)
 const fade = useRef(new RN.Value(1)).current; // Durchsichtigkeit der Karte
 const busy = useRef(false);
@@ -474,7 +475,13 @@ onPanResponderTerminate: () => live.current.back(),
 
 const finish = async () => { const r = await act.story(); setEarned(r ? { xp: r.events.xp, coins: r.events.coins } : null); sound('done'); setI(4); };
 useEffect(() => { if (i > 2) return; const id = setTimeout(() => live.current.nav(i + 1), 6000); return () => clearTimeout(id); }, [i]);
-const ans = (k: number) => { if (pick === q.a) return; setPick(k); sound(k === q.a ? 'ok' : 'bad'); };
+// Falsche Antwort kostet auch hier ein Leben (zentrale Regel in lib/hearts.ts). Ohne Leben ist die Frage gesperrt.
+const ans = (k: number) => {
+if (pick === q.a) return;
+if (!Hearts.canPlay()) { sound('bad'); setNoLives(true); return; }
+setPick(k); sound(k === q.a ? 'ok' : 'bad');
+if (k !== q.a && Hearts.miss() <= 0) setNoLives(true);
+};
 const cols = i < 3 ? GR[i] : i === 3 ? ['#10201A', '#0F5B43'] : ['#E8A100', '#EF5A45'];
 return (
 <View style={x.sc} {...pan.panHandlers}>
@@ -500,10 +507,10 @@ return (
 <Choice key={o} letter={'ABC'[k]} text={o} color={QC[k][0]} edge={QC[k][1]} disabled={pick === q.a} state={k === q.a && pick === q.a ? 'ok' : pick === k ? 'bad' : pick === q.a ? 'dim' : ''} onPress={() => ans(k)} />
 ))}
 {pick === q.a && (
-<Animated.View entering={FadeInDown.duration(300)}>
+<FadeUp>
 <Text style={x.fbOk}>Richtig! {q.why}</Text>
 <SpringPressable onPress={finish} style={x.wbtn}><Text style={x.wbtnT}>Story abschließen</Text></SpringPressable>
-</Animated.View>
+</FadeUp>
 )}
 {pick !== null && pick !== q.a && <Text style={x.fbBad}>Nicht ganz. Versuch es nochmal!</Text>}
 </View>
@@ -784,8 +791,11 @@ return (
 const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Text style={x.btnT}>{t}</Text></SpringPressable>;
 
 // ---------- Kacheln auf der Startseite ----------
-export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub }: any) {
+export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub, onSheet }: any) {
 const [sc, setSc] = useState<string | null>(null);
+// MainApp wissen lassen, ob dieses Fenster offen ist: Dann öffnet sie kein zweites Fenster darüber (Einfrieren auf dem iPhone)
+useEffect(() => { onSheet?.(!!sc); }, [sc]);
+useEffect(() => () => onSheet?.(false), []); // beim Verschwinden (anderer Bildschirm) wieder freigeben
 useEffect(() => { if (request?.screen) setSc(request.screen); }, [request?.n]);
 useEffect(() => {
 if (request) return;

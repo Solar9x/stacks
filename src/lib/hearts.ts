@@ -29,14 +29,32 @@ export function view(now = Date.now(), s: S = st) {
   return { hearts: h, ms: h >= MAX_HEARTS ? 0 : REGEN_MS - ((now - s.t) % REGEN_MS), inf: false };
 }
 
+// Wer hören will, wann die Leben auf 0 fallen (MainApp zeigt dann das Fenster „Keine Leben mehr“)
+const emptySubs = new Set<() => void>();
+
+function lose() {
+  if (st.inf) return;
+  const now = Date.now(), v = view(now);
+  st = v.hearts >= MAX_HEARTS ? { ...st, h: MAX_HEARTS, t: now } : { ...st, h: v.hearts, t: st.t + Math.floor((now - st.t) / REGEN_MS) * REGEN_MS };
+  st.h = Math.max(0, st.h - 1);
+  save(); emit();
+}
+
 export const Hearts = {
-  lose() {
-    if (st.inf) return;
-    const now = Date.now(), v = view(now);
-    st = v.hearts >= MAX_HEARTS ? { ...st, h: MAX_HEARTS, t: now } : { ...st, h: v.hearts, t: st.t + Math.floor((now - st.t) / REGEN_MS) * REGEN_MS };
-    st.h = Math.max(0, st.h - 1);
-    save(); emit();
+  lose,
+  // Die eine Regel für die ganze App: Jede falsche Antwort kostet ein Leben, egal wo
+  // (Lektion, Lückentext, Zuordnen, Boss-Fight, Daily Story). Gibt die übrigen Leben zurück.
+  // Ausnahmen mit Absicht: der Einstufungstest beim Start und die Mini-Übungen im simulierten Depot.
+  miss(): number {
+    if (st.inf) return MAX_HEARTS;
+    lose();
+    const left = view().hearts;
+    if (left <= 0) emptySubs.forEach((f) => f());
+    return left;
   },
+  // Darf man gerade eine Frage beantworten oder eine Lektion starten?
+  canPlay: () => st.inf || view().hearts > 0,
+  onEmpty(f: () => void) { emptySubs.add(f); return () => { emptySubs.delete(f); }; },
   reset() { st = { h: MAX_HEARTS, t: Date.now(), inf: false }; emit(); },
   fill() { st = { ...st, h: MAX_HEARTS, t: Date.now() }; save(); emit(); },
   setInf(v: boolean) { st = { ...st, inf: v }; save(); emit(); },

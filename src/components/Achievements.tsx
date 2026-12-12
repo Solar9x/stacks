@@ -1,9 +1,8 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { Modal, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Text, XPBar } from './Extras';
-import { SpringPressable as Tap } from './Spring';
+import { PopIn, SpringPressable as Tap } from './Spring';
 import { C, onStyles } from '../lib/feedback';
 import { ACH, ACH_CATS, progress } from '../lib/achievements';
 import type { Ach, AchCtx } from '../lib/achievements';
@@ -69,7 +68,7 @@ export function AchPopup({ list, onClose }: { list: Ach[] | null; onClose: () =>
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={A.center}>
-        <Animated.View entering={ZoomIn.springify().damping(12)} style={A.pop}>
+        <PopIn style={A.pop}>
           <View style={[A.big, { backgroundColor: one ? a.color : C.green }]}>
             <Ionicons name={(one ? a.icon : 'ribbon') as any} size={52} color="#fff" />
           </View>
@@ -94,7 +93,7 @@ export function AchPopup({ list, onClose }: { list: Ach[] | null; onClose: () =>
             <View style={A.coin}><Ionicons name="cash" size={18} color={C.green} /><Text style={A.coinT}>+{coins} Münzen</Text></View>
           ) : null}
           <Tap onPress={onClose} style={A.btn}><Text style={A.btnT}>Super!</Text></Tap>
-        </Animated.View>
+        </PopIn>
       </View>
     </Modal>
   );
