@@ -1,5 +1,5 @@
 'use no memo';
-// Mini-Übungen im simulierten Depot (Regeln und Zahlen: src/lib/drills.ts).
+// Mini-Übungen mit simulierten Kursen (Regeln und Zahlen: src/lib/drills.ts).
 // DrillOffer: das Angebot direkt nach einer richtigen Antwort. DrillSheet: die geführte Übung.
 // Fehler in einer Übung kosten keine Leben. Extra-XP gibt es einmal pro Übung.
 import { useEffect, useRef, useState } from 'react';
@@ -48,7 +48,7 @@ export function DrillOffer({ id, solved, onStart, onLater }: { id: string | null
           <View style={O.grip} />
           <View style={O.ic}><Ionicons name={shown.icon as any} size={30} color={C.onAccent} /></View>
           <Text style={O.k}>DAS KANNST DU GLEICH AUSPROBIEREN</Text>
-          <Text style={O.h}>Direkt im simulierten Depot testen?</Text>
+          <Text style={O.h}>Direkt in einer Mini-Simulation testen?</Text>
           <Text style={O.p}>{shown.teaser}</Text>
           <View style={O.chips}>
             <Chip icon="time-outline" t="1 Minute" />

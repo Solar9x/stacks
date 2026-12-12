@@ -34,7 +34,7 @@ export const SC: Scenario[] = [
   { id: 'ruhig', name: 'Ruhiger Start', icon: 'leaf', risk: 'Sicher', riskC: '#1F9D6B', blurb: 'Ruhiger Markt, kleine Ausschläge. Gut zum Üben.', capital: 1000, volX: 0.7, shockX: 0.8, mu1: 0.002, mu2: 0.002 },
   { id: 'mutig', name: 'Mutiger Zocker', icon: 'flash', risk: 'Riskant', riskC: '#EF5A45', blurb: 'Wenig Geld, wilde Kurse: große Chancen und große Verluste.', capital: 500, volX: 1.7, shockX: 1.5, mu1: 0.003, mu2: 0.003 },
   {
-    id: 'krise', name: 'Börsen-Krise', icon: 'rainy', risk: 'Stürmisch', riskC: '#E8A100', blurb: 'Der Markt startet mit Panik. Wer durchhält, wird später belohnt.',
+    id: 'krise', name: 'Börsen-Krise', icon: 'rainy', risk: 'Stürmisch', riskC: '#E8A100', blurb: 'Der Markt startet mit Panik. Schaffst du es, ruhig zu bleiben?',
     capital: 2000, volX: 1.2, shockX: 1, mu1: -0.008, mu2: 0.006,
     fixed: [{ w: 3, text: 'Börsen-Panik: Alle verkaufen!', icon: 'alert-circle', sectors: 'ALL', shock: -0.09 }],
   },

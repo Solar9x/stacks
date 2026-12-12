@@ -15,7 +15,7 @@ export const ACH_CATS = [
   { id: 'streak', n: 'Streak' },
   { id: 'lernen', n: 'Lernen' },
   { id: 'boerse', n: 'Börse' },
-  { id: 'depot', n: 'Szenarien' },
+  { id: 'depot', n: 'Zeitreise' },
   { id: 'extras', n: 'Extras' },
 ];
 
@@ -49,14 +49,14 @@ export const ACH: Ach[] = [
   { id: 'realprofit', cat: 'boerse', n: 'Echter Kursgewinn', d: 'Verkaufe ein Wertpapier mit Gewinn (nach Gebühren).', icon: 'trending-up', color: '#1F9D6B', coins: 30, prog: (c) => [c.t?.profitableSells || 0, 1] },
   { id: 'realwatch', cat: 'boerse', n: 'Marktbeobachter', d: 'Setze 3 Wertpapiere auf deine Watchlist.', icon: 'eye', color: '#2F80ED', coins: 10, prog: (c) => [c.t?.watchlist || 0, 3] },
 
-  // ---- Szenarien (simulierte Kurse) ----
-  { id: 'buy1', cat: 'depot', n: 'Erste Aktie gekauft', d: 'Kaufe im Übungs-Szenario deine erste Aktie.', icon: 'cart', color: '#1F9D6B', coins: 15, prog: (c) => flag(bought(c)) },
-  { id: 'spread3', cat: 'depot', n: 'Streuer', d: 'Halte 3 verschiedene Firmen gleichzeitig im Depot.', icon: 'pie-chart', color: '#8B5CF6', coins: 25, prog: (c) => [c.d ? Object.keys(c.d.pos).length : 0, 3] },
-  { id: 'div1', cat: 'depot', n: 'Dividenden-Kassierer', d: 'Erhalte deine erste Dividende.', icon: 'gift', color: '#E8A100', coins: 20, prog: (c) => flag(!!c.d && c.d.divs > 0) },
-  { id: 'profit1', cat: 'depot', n: 'Gewinn mitgenommen', d: 'Verkaufe Aktien mit Gewinn.', icon: 'cash', color: '#1F9D6B', coins: 20, prog: (c) => flag(!!c.d && c.d.real > 0) },
-  { id: 'year1', cat: 'depot', n: 'Jahr überstanden', d: 'Spiele ein komplettes Depot-Jahr durch (52 Wochen).', icon: 'calendar', color: '#2F80ED', coins: 40, prog: (c) => [c.d ? c.d.w : 0, WEEKS] },
-  { id: 'plus1', cat: 'depot', n: 'Im Plus', d: 'Beende ein Depot-Jahr mit Gewinn.', icon: 'trending-up', color: '#1F9D6B', coins: 50, prog: (c) => flag(yearDone(c) && total(c.d as Depot) > (c.d as Depot).start) },
-  { id: 'krise1', cat: 'depot', n: 'Nerven aus Stahl', d: 'Behalte in der Börsen-Krise deine Aktien und beende das Jahr mit fast deinem ganzen Geld.', icon: 'shield-checkmark', color: '#EF5A45', coins: 60, prog: (c) => flag(yearDone(c) && survived(c.d as Depot)) },
+  // ---- Zeitreise (Börsenjahr mit ausgedachten Kursen) ----
+  { id: 'buy1', cat: 'depot', n: 'Erste Aktie gekauft', d: 'Kaufe in der Zeitreise deine erste Aktie.', icon: 'cart', color: '#1F9D6B', coins: 15, prog: (c) => flag(bought(c)) },
+  { id: 'spread3', cat: 'depot', n: 'Streuer', d: 'Halte in der Zeitreise 3 verschiedene Firmen gleichzeitig.', icon: 'pie-chart', color: '#8B5CF6', coins: 25, prog: (c) => [c.d ? Object.keys(c.d.pos).length : 0, 3] },
+  { id: 'div1', cat: 'depot', n: 'Dividenden-Kassierer', d: 'Erhalte in der Zeitreise deine erste Dividende.', icon: 'gift', color: '#E8A100', coins: 20, prog: (c) => flag(!!c.d && c.d.divs > 0) },
+  { id: 'profit1', cat: 'depot', n: 'Gewinn mitgenommen', d: 'Verkaufe in der Zeitreise Aktien mit Gewinn.', icon: 'cash', color: '#1F9D6B', coins: 20, prog: (c) => flag(!!c.d && c.d.real > 0) },
+  { id: 'year1', cat: 'depot', n: 'Jahr überstanden', d: 'Spiele in der Zeitreise ein ganzes Jahr durch (52 Wochen).', icon: 'calendar', color: '#2F80ED', coins: 40, prog: (c) => [c.d ? c.d.w : 0, WEEKS] },
+  { id: 'plus1', cat: 'depot', n: 'Im Plus', d: 'Beende ein Zeitreise-Jahr mit Gewinn.', icon: 'trending-up', color: '#1F9D6B', coins: 50, prog: (c) => flag(yearDone(c) && total(c.d as Depot) > (c.d as Depot).start) },
+  { id: 'krise1', cat: 'depot', n: 'Nerven aus Stahl', d: 'Behalte in der Zeitreise-Krise deine Aktien und beende das Jahr mit fast deinem ganzen Geld.', icon: 'shield-checkmark', color: '#EF5A45', coins: 60, prog: (c) => flag(yearDone(c) && survived(c.d as Depot)) },
 
   // ---- Extras ----
   { id: 'savefox', cat: 'extras', n: 'Sparfuchs', d: 'Habe 100 Münzen gleichzeitig gespart.', icon: 'paw', color: '#F28C28', coins: 20, prog: (c) => [c.P.coins || 0, 100] },

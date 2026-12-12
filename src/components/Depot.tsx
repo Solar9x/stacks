@@ -44,11 +44,30 @@ const Btn = ({ t, go, alt, off, icon }: any) => (
 );
 
 // ---------- Szenario wählen ----------
-function Picker({ onPick }: any) {
+// Die Zeitreise ist bewusst etwas anderes als das Spielgeld-Depot unter „Märkte“:
+// Hier sind die Kurse ausgedacht, und du spulst ein ganzes Börsenjahr in ein paar Minuten vor.
+function Picker({ onPick, onMarkets }: any) {
   return (
     <>
-      <Text style={D.hi}>Neues Depot</Text>
-      <Text style={D.sub}>Wähle dein Szenario. Alles ist Spielgeld.</Text>
+      <Text style={D.hi}>Zeitreise</Text>
+      <Text style={D.sub}>Spiel ein ganzes Börsenjahr in ein paar Minuten durch.</Text>
+      <View style={D.intro}>
+        {[
+          ['play-forward', 'Du spulst Woche für Woche vor und siehst, was mit deinem Geld passiert.'],
+          ['newspaper', 'Nachrichten, Dividenden und sogar eine Krise kommen vor. Die Kurse sind ausgedacht.'],
+          ['school', 'So übst du gefahrlos, was du in den Lektionen gelernt hast.'],
+        ].map(([ic, t]) => (
+          <View key={ic} style={D.introRow}><Ionicons name={ic as any} size={18} color={C.green} /><Text style={D.introT}>{t}</Text></View>
+        ))}
+        {onMarkets ? (
+          <Tap onPress={onMarkets} style={D.introLink}>
+            <Ionicons name="trending-up" size={16} color={C.green} />
+            <Text style={D.introLinkT}>Echte Kurse und dein Spielgeld-Depot findest du unter Märkte</Text>
+            <Ionicons name="chevron-forward" size={16} color={C.green} />
+          </Tap>
+        ) : null}
+      </View>
+      <Text style={D.sec}>Wähle dein Szenario</Text>
       {M.SC.map((x) => (
         <Tap key={x.id} onPress={() => onPick(x.id)} style={D.card}>
           <View style={[D.ic, { backgroundColor: x.riskC + '2E' }]}><Ionicons name={x.icon as any} size={26} color={x.riskC} /></View>
@@ -154,12 +173,12 @@ function PositionSheet({ d, id, onClose, put }: any) {
 }
 
 // ---------- Hauptansicht ----------
-export default function Depot({ dep, onLearn }: any) {
+export default function Depot({ dep, onLearn, onMarkets }: any) {
   const { d, put } = dep;
   const [open, setOpen] = useState<string | null>(null);
   const [allTx, setAllTx] = useState(false);
   if (d === undefined) return null;
-  if (d === null) return <Picker onPick={(id: string) => put(M.newGame(id))} />;
+  if (d === null) return <Picker onPick={(id: string) => put(M.newGame(id))} onMarkets={onMarkets} />;
 
   const sc = M.SC.find((x) => x.id === d.sc) || M.SC[0];
   const tot = M.total(d), inv = M.invested(d), diff = tot - d.start, pct = diff / d.start;
@@ -175,7 +194,7 @@ export default function Depot({ dep, onLearn }: any) {
     if (r.divs > d.divs) sound('coin');
     else if (r.log.length > d.log.length) feedback.ok();
   };
-  const restart = () => Alert.alert('Neues Szenario wählen?', 'Dein jetziges Depot wird gelöscht.', [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Neu starten', style: 'destructive', onPress: () => put(null) }]);
+  const restart = () => Alert.alert('Neues Szenario wählen?', 'Deine jetzige Zeitreise wird gelöscht.', [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Neu starten', style: 'destructive', onPress: () => put(null) }]);
 
   const tip = held === 0 ? 'Noch nichts investiert. Tippe unten auf eine Firma, um zu kaufen.'
     : held === 1 ? 'Nur eine Position: Hat diese Firma Pech, trifft es dein ganzes investiertes Geld. Probier Streuung!'
@@ -184,8 +203,8 @@ export default function Depot({ dep, onLearn }: any) {
 
   return (
     <>
-      <Text style={D.hi}>Mein Depot</Text>
-      <Text style={D.sub}>Woche {d.w} von {M.WEEKS} · {sc.name}</Text>
+      <Text style={D.hi}>Zeitreise</Text>
+      <Text style={D.sub}>Woche {d.w} von {M.WEEKS} · Szenario {sc.name} · ausgedachte Kurse</Text>
 
       <View style={D.total}>
         <Text style={D.totalL}>GESAMTWERT</Text>
@@ -296,6 +315,11 @@ const mkD = () => StyleSheet.create({
   sub: { fontSize: 14, color: C.mute, fontWeight: '500', marginTop: 2 },
   sub2: { fontSize: 13.5, color: C.mute, fontWeight: '500', marginTop: 2 },
   sec: { fontSize: 20, fontWeight: '900', color: C.ink, letterSpacing: -0.4, marginTop: 24, marginBottom: 2 },
+  intro: { backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 14, gap: 10 },
+  introRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  introT: { flex: 1, color: C.ink, fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  introLink: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.okBg, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, marginTop: 2 },
+  introLinkT: { flex: 1, color: C.green, fontSize: 14, fontWeight: '800' },
   total: { backgroundColor: C.deep, borderRadius: 26, padding: 18, marginTop: 16 },
   totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   totalN: { color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: -1.5, marginVertical: 2 },

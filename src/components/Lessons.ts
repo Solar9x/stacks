@@ -13,7 +13,7 @@ import { CHAPTERS } from '../lib/chapters';
 //   fill  { type: 'fill', q, text, bank, answer, why, hint }  Lückentext: ___ = eine Lücke, answer = die Wörter der Reihe nach, bank = alle Wörter zum Antippen
 //   match { type: 'match', q, pairs, why, hint }              Zuordnen: pairs = [['links', 'rechts'], ...], 2 bis 5 Paare
 // q = Frage oder Aufgabe, why = Erklärung bei "Richtig!", hint = Tipp nach einem Fehler
-// drill (optional) = Mini-Übung im simulierten Depot, die nach der richtigen Antwort angeboten wird.
+// drill (optional) = Mini-Übung mit simulierten Kursen, die nach der richtigen Antwort angeboten wird.
 //   Nur bei passenden Grundsatz-Fragen, nicht bei jeder. Die Übungen stehen in src/lib/drills.ts,
 //   jede Übung hängt an genau einer Frage.
 type Base = { q: string; why: string; hint: string; drill?: string };
@@ -67,7 +67,7 @@ export const LESSONS: Lesson[] = [
       { q: 'Alle wollen ihre Aktie loswerden und kaum jemand kauft. Was passiert?', o: ['Der Preis steigt', 'Der Preis bleibt gleich', 'Der Preis sinkt'], a: 2, why: 'Zu viele Verkäufer drücken den Preis.', hint: 'Stell dir ein Sammelkärtchen vor, das keiner mehr will.' },
       { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Eine ___ ist ein winziges Stück einer Firma.', bank: ['Steuer', 'Aktie', 'Rechnung'], answer: ['Aktie'], why: 'Mit einer Aktie gehört dir ein Mini-Stück der Firma.', hint: 'Denk an das Pizzastück.' },
     ],
-    reward: 'Du weißt jetzt, was eine Aktie ist.\nDein Depot ist frei: 1.000 € Spielgeld wartet!',
+    reward: 'Du weißt jetzt, was eine Aktie ist.\nIn der Zeitreise wartet Spielgeld auf dich!',
   },
   // 3 ------------------------------------------------------------
   {
@@ -84,7 +84,7 @@ export const LESSONS: Lesson[] = [
       { q: 'Wo liegen deine gekauften Aktien?', o: ['Im Briefkasten', 'In deinem Depot', 'Unter dem Kopfkissen'], a: 1, why: 'Das Depot ist das Konto für deine Aktien.', hint: 'Es ist wie ein Konto, nur für Aktien.' },
       { type: 'match', q: 'Verbinde jeden Begriff mit seiner Bedeutung.', pairs: [['Börse', 'Marktplatz für Aktien'], ['Depot', 'Konto für deine Aktien'], ['Kurs', 'Aktueller Preis einer Aktie']], why: 'Die Börse ist der Marktplatz, das Depot dein Konto und der Kurs der Preis.', hint: 'Marktplatz, Konto, Preis: Was passt wozu?' },
     ],
-    reward: 'Du kennst jetzt den Marktplatz der Aktien.\nIm Depot kannst du ihn live ausprobieren!',
+    reward: 'Du kennst jetzt den Marktplatz der Aktien.\nIn der Zeitreise kannst du ihn gefahrlos ausprobieren!',
   },
   // 4 ------------------------------------------------------------
   {
@@ -101,7 +101,7 @@ export const LESSONS: Lesson[] = [
       { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Geht der Kurs über längere Zeit nach oben, nennt man das einen ___.', bank: ['Abwärtstrend', 'Seitwärtstrend', 'Aufwärtstrend'], answer: ['Aufwärtstrend'], why: 'Steigt der Kurs über längere Zeit, ist das ein Aufwärtstrend.', hint: 'Die Linie geht nach oben.' },
       { type: 'match', q: 'Verbinde jeden Begriff mit seiner Bedeutung.', pairs: [['Aufwärtstrend', 'Kurs steigt über längere Zeit'], ['Abwärtstrend', 'Kurs fällt über längere Zeit'], ['Schwankung', 'Wie stark der Kurs springt'], ['Kerze', 'Start, Ende, Hoch und Tief']], why: 'Trend ist die Richtung, Schwankung die Sprunghaftigkeit und eine Kerze ein Zeitabschnitt.', hint: 'Richtung, Sprünge und Zeitabschnitt.' },
     ],
-    reward: 'Du kannst jetzt Charts lesen.\nIm Depot siehst du die Kurse gleich als Linie!',
+    reward: 'Du kannst jetzt Charts lesen.\nIn der Zeitreise siehst du die Kurse gleich als Linie!',
   },
   // 5 ------------------------------------------------------------
   {
@@ -118,7 +118,7 @@ export const LESSONS: Lesson[] = [
       { q: 'Deine Aktie zahlt keine Dividende. Wie kannst du trotzdem Gewinn machen?', o: ['Gar nicht, ohne Dividende gibt es nie Gewinn', 'Nur wenn die Firma pleitegeht', 'Wenn der Kurs steigt und du später verkaufst'], a: 2, why: 'Auch ein steigender Kurs bringt dir Gewinn.', hint: 'Es gibt noch Weg 1.' },
       { type: 'tf', q: 'Auch eine Aktie ohne Dividende kann dir Gewinn bringen.', a: true, why: 'Steigt der Kurs und du verkaufst später, hast du Kursgewinn.', hint: 'Es gibt noch den Kursgewinn.' },
     ],
-    reward: 'Du kennst jetzt beide Wege, mit Aktien Geld zu verdienen.\nIm Depot gibt es Dividenden alle 13 Wochen!',
+    reward: 'Du kennst jetzt beide Wege, mit Aktien Geld zu verdienen.\nIn der Zeitreise gibt es Dividenden alle 13 Wochen!',
   },
   // 6 ------------------------------------------------------------
   {
@@ -135,7 +135,7 @@ export const LESSONS: Lesson[] = [
       { q: 'Der ganze Markt rutscht wegen einer Krise ab. Was stimmt?', o: ['Streuung verhindert jeden Verlust', 'Auch ein gestreutes Depot kann fallen', 'Dann steigen alle Aktien sofort'], a: 1, why: 'Streuung hilft, aber sie ist kein Schutzschild.', hint: 'Streuung hilft gegen Firmen-Pech, nicht gegen alles.' },
       { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Wer sein Geld auf mehrere Firmen verteilt, nutzt die ___.', bank: ['Inflation', 'Streuung', 'Dividende'], answer: ['Streuung'], why: 'Streuung verteilt das Risiko auf mehrere Firmen.', hint: 'Nicht alle Eier in einen Korb.' },
     ],
-    reward: 'Du weißt jetzt, warum man nicht alles auf eine Karte setzt.\nProbier es im Depot aus!',
+    reward: 'Du weißt jetzt, warum man nicht alles auf eine Karte setzt.\nProbier es in der Zeitreise aus!',
   },
   // 7 ------------------------------------------------------------
   {
@@ -152,7 +152,7 @@ export const LESSONS: Lesson[] = [
       { q: 'Dein Welt-ETF fällt mal. Warum kann das passieren?', o: ['Weil er kaputt ist', 'Weil ihn jemand vergessen hat', 'Weil auch ganze Märkte mal fallen'], a: 2, why: 'Ein ETF folgt dem Markt, auch nach unten.', hint: 'Er folgt dem Markt, egal wohin der geht.' },
       { type: 'match', q: 'Was passt zusammen?', pairs: [['Einzelaktie', 'Ein einzelner Song'], ['ETF', 'Die ganze Playlist'], ['Welt-ETF', 'Firmen aus vielen Ländern']], why: 'Einzelaktie = Song, ETF = Playlist, Welt-ETF = Firmen aus aller Welt.', hint: 'Song, Playlist, Globus.' },
     ],
-    reward: 'Du kannst jetzt Einzelaktien und ETFs auseinanderhalten.\nDer Welt-ETF wartet im Depot auf dich!',
+    reward: 'Du kannst jetzt Einzelaktien und ETFs auseinanderhalten.\nDer Welt-ETF wartet in der Zeitreise auf dich!',
   },
   // 8 ------------------------------------------------------------
   {
@@ -186,7 +186,7 @@ export const LESSONS: Lesson[] = [
       { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Wer in der Panik verkauft, macht aus einem Verlust auf dem ___ einen echten Verlust.', bank: ['Konto', 'Papier', 'Sparbuch'], answer: ['Papier'], why: 'Ein Verlust auf dem Papier wird erst beim Verkauf echt.', hint: 'Der Verlust steht erst nur auf dem Kontoauszug, nicht in deiner Tasche.' },
       { type: 'match', q: 'Was passt zusammen?', pairs: [['Panikverkauf', 'Der Verlust wird echt'], ['Minus 50 %', 'Plus 100 % nötig'], ['Streuung', 'Firmen-Pech trifft nicht alles'], ['Plan vor dem Kauf', 'Hilft, ruhig zu bleiben']], why: 'Ein Plan und Streuung helfen dir, in Krisen ruhig zu bleiben.', hint: 'Überlege, was Panik auslöst und was dagegen hilft.' },
     ],
-    reward: 'Du weißt jetzt, warum Panik teuer wird.\nProbier im Depot das Szenario Börsen-Krise aus!',
+    reward: 'Du weißt jetzt, warum Panik teuer wird.\nProbier in der Zeitreise das Szenario Börsen-Krise aus!',
   },
   // 10 ------------------------------------------------------------
   {

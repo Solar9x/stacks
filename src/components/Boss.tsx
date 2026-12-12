@@ -335,12 +335,14 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
   const q = f.deck[f.n];
   const kind = q ? qType(q) : 'mc';
   const record = P.bossBest || 0;
-  const lives = hv.inf ? MAX_HEARTS : hv.hearts;
-  const canPlay = hv.inf || hv.hearts > 0;
+  // Leben bei jedem Zeichnen frisch lesen (useHearts sorgt nur fürs Neuzeichnen, wenn sich etwas ändert)
+  const now = view();
+  const lives = now.inf ? MAX_HEARTS : now.hearts;
+  const canPlay = now.inf || now.hearts > 0;
   const isReady = L.qs.length >= MIN_BOSS_QS;
 
   const back = <Tap onPress={onClose} style={B.back} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={28} color={C.ink} /></Tap>;
-  const heartsRow = hv.inf
+  const heartsRow = now.inf
     ? <Ionicons name="infinite" size={22} color="#FF6B5B" />
     : Array.from({ length: MAX_HEARTS }).map((_, i) => <Ionicons key={i} name={(i < lives ? 'heart' : 'heart-outline') as any} size={20} color={i < lives ? '#FF6B5B' : C.mute} />);
   const bubble = (

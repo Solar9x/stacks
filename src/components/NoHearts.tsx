@@ -46,7 +46,7 @@ export function NoHearts({ show, ms, coins, price, onBuy, onShop, onClose, onDep
           </Tap>
           <Text style={H.small}>{enough ? 'Du hast ' + coins + ' Münzen.' : 'Du hast ' + coins + ' Münzen, dir fehlen noch ' + (price - coins) + '.'}</Text>
           <Tap onPress={onShop} style={[H.btn, H.alt]}><Ionicons name="storefront" size={18} color={C.ink} /><Text style={[H.btnT, { color: C.ink }]}>Zum Shop</Text></Tap>
-          {onDepot ? <Tap onPress={onDepot} style={[H.btn, H.alt]}><Ionicons name="pie-chart" size={18} color={C.ink} /><Text style={[H.btnT, { color: C.ink }]}>Im Depot üben (ohne Leben)</Text></Tap> : null}
+          {onDepot ? <Tap onPress={onDepot} style={[H.btn, H.alt]}><Ionicons name="hourglass" size={18} color={C.ink} /><Text style={[H.btnT, { color: C.ink }]}>Zeitreise spielen (ohne Leben)</Text></Tap> : null}
           <Tap onPress={onClose} style={H.later} haptic={false}><Text style={H.laterT}>Später</Text></Tap>
         </Animated.View>
       </View>

@@ -236,7 +236,7 @@ const [pick, setPick] = useState<number | null>(null);
 const [busy, setBusy] = useState(false);
 const [gainCoins, setGainCoins] = useState(0);
 const [noHearts, setNoHearts] = useState(false); // Fenster „Keine Leben mehr“
-const [drillOffer, setDrillOffer] = useState<string | null>(null); // Angebot „Direkt im simulierten Depot testen?“
+const [drillOffer, setDrillOffer] = useState<string | null>(null); // Angebot „Direkt in einer Mini-Simulation testen?“
 const [drillOpen, setDrillOpen] = useState<string | null>(null); // gerade offene Mini-Übung
 const HP = useHearts(noHearts); // Leben laden mit der Zeit nach (lib/hearts.ts)
 const hearts = HP.hearts;
@@ -474,9 +474,9 @@ body = LOCAL_MODE ? <RealMarkets unlocked={realOpen} onLesson={learnLesson} onPa
 } else if (tab === 'depot' && (scen || LOCAL_MODE)) {
 body = (
 <>
-<View style={s.topRow}><BackBtn onPress={() => (LOCAL_MODE ? setTab('learn') : setScen(false))} /><Text style={s.sub}>Übungs-Szenarien · simulierte Kurse</Text></View>
+<View style={s.topRow}><BackBtn onPress={() => (LOCAL_MODE ? setTab('learn') : setScen(false))} /><Text style={s.sub}>{LOCAL_MODE ? 'Ausgedachte Kurse · kein echtes Geld' : 'Übungs-Szenarien · simulierte Kurse'}</Text></View>
 <View style={{ height: 14 }} />
-<Depot dep={dep} onLearn={() => setTab('learn')} />
+<Depot dep={dep} onLearn={() => setTab('learn')} onMarkets={() => setTab('markets')} />
 </>
 );
 } else if (tab === 'depot') {
@@ -607,7 +607,7 @@ state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} o
 const dm = drillMeta(qq.drill)!, solvedD = (P.drills || []).includes(dm.id);
 return (
 <Appear i={1}>
-<Tap onPress={() => setDrillOpen(dm.id)} style={s.drillCard} accessibilityLabel="Im simulierten Depot testen">
+<Tap onPress={() => setDrillOpen(dm.id)} style={s.drillCard} accessibilityLabel="In einer Mini-Simulation testen">
 <View style={s.drillIc}><Ionicons name={dm.icon as any} size={20} color={C.onAccent} /></View>
 <View style={{ flex: 1 }}>
 <Text style={s.drillK}>{solvedD ? 'ÜBUNG GELÖST' : 'IM SIMULIERTEN DEPOT TESTEN'}</Text>

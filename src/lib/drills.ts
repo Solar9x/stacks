@@ -1,4 +1,4 @@
-// Mini-Übungen im simulierten Depot. Sie hängen an einzelnen Grundsatz-Fragen (Feld "drill" in Lessons.ts).
+// Mini-Übungen mit simulierten Kursen. Sie hängen an einzelnen Grundsatz-Fragen (Feld "drill" in Lessons.ts).
 // Nach einer richtigen Antwort fragt die App, ob man das Gelernte direkt ausprobieren will.
 // Alle Zahlen sind ausgedacht und fest vorgegeben: Die Übung prüft eine Entscheidung, nie Glück.
 // Diese Datei enthält nur Daten und Regeln (kein React), damit auch der Server sie nutzen kann.

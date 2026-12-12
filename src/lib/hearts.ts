@@ -44,7 +44,7 @@ export const Hearts = {
   lose,
   // Die eine Regel für die ganze App: Jede falsche Antwort kostet ein Leben, egal wo
   // (Lektion, Lückentext, Zuordnen, Boss-Fight, Daily Story). Gibt die übrigen Leben zurück.
-  // Ausnahmen mit Absicht: der Einstufungstest beim Start und die Mini-Übungen im simulierten Depot.
+  // Ausnahmen mit Absicht: der Einstufungstest beim Start und die Mini-Übungen mit simulierten Kursen.
   miss(): number {
     if (st.inf) return MAX_HEARTS;
     lose();
@@ -63,12 +63,15 @@ export const Hearts = {
 
 // live = true: jede Sekunde neu zeichnen (für den Countdown), sonst nur alle 20 Sekunden und nur wenn Leben fehlen
 export function useHearts(live = false) {
-  const [, tick] = useState(0);
+  // Wichtig: Der React Compiler darf das Ergebnis nicht zwischenspeichern. view() liest den Stand außerhalb von React,
+  // sonst bliebe die Anzeige nach einem verlorenen Leben auf dem alten Wert stehen (zum Beispiel oben im Boss-Fight).
+  'use no memo';
+  const [n, tick] = useState(0);
   useEffect(() => {
     const f = () => tick((n: number) => n + 1);
     subs.add(f);
     const id = setInterval(() => { if (live || view().hearts < MAX_HEARTS) f(); }, live ? 1000 : 20000);
     return () => { subs.delete(f); clearInterval(id); };
   }, [live]);
-  return { ...view(), max: MAX_HEARTS, lose: Hearts.lose, fill: Hearts.fill };
+  return { ...view(), max: MAX_HEARTS, lose: Hearts.lose, fill: Hearts.fill, n }; // n: ändert sich bei jedem neuen Stand
 }

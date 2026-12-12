@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   Award, Bookmark, ChevronsLeft, ChevronsRight, LayoutDashboard, LineChart,
-  Map as MapIcon, Menu, Receipt, Route, Settings, Sparkles, User, Wallet, X, type LucideIcon,
+  Hourglass, Map as MapIcon, Menu, Receipt, Route, Settings, Sparkles, User, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Avatar, Text } from './Extras';
@@ -25,7 +25,8 @@ const GROUPS: { label: string; items: { id: NavId; label: string; icon: LucideIc
   { label: 'Investieren', items: [
     { id: 'markets', label: 'Märkte', icon: LineChart },
     { id: 'watch', label: 'Merkliste', icon: Bookmark },
-    { id: 'depot', label: 'Depot', icon: Wallet },
+    // Ohne Konto ist hier die Zeitreise (ein Börsenjahr mit ausgedachten Kursen). Das Spielgeld-Depot mit echten Kursen liegt unter Märkte.
+    { id: 'depot', label: LOCAL_MODE ? 'Zeitreise' : 'Depot', icon: LOCAL_MODE ? Hourglass : Wallet },
   ] },
   { label: 'Aktivität', items: [{ id: 'history', label: 'Verlauf', icon: Receipt }] },
   { label: 'Konto', items: [
@@ -148,14 +149,14 @@ export function Sidebar({ collapsed, onToggle, active, onSelect, name, avatar, l
   );
 }
 
-// Untere Leiste auf dem Handy: Lernen, Märkte und Depot (dunkle Pille, aktiver Reiter in Limette).
+// Untere Leiste auf dem Handy: Lernen, Märkte und Zeitreise (mit Konto: Depot) (dunkle Pille, aktiver Reiter in Limette).
 // Die Limetten-Markierung gleitet mit einer Feder zum gewählten Reiter, wie bei iOS.
 const B_PAD = 8, B_GAP = 6;
 export function BottomTabs({ active, onSelect }: { active: 'learn' | 'markets' | 'depot'; onSelect: (id: 'home' | 'markets' | 'depot') => void }) {
   const items = [
     { k: 'learn', id: 'home', label: 'Lernen', Icon: MapIcon },
     { k: 'markets', id: 'markets', label: 'Märkte', Icon: LineChart },
-    { k: 'depot', id: 'depot', label: 'Depot', Icon: Wallet },
+    { k: 'depot', id: 'depot', label: LOCAL_MODE ? 'Zeitreise' : 'Depot', Icon: LOCAL_MODE ? Hourglass : Wallet },
   ] as const;
   const idx = Math.max(0, items.findIndex((i) => i.k === active));
   const [w, setW] = useState(0);
