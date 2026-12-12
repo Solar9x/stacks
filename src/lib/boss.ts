@@ -1,10 +1,12 @@
 // Boss-Fight: Fragen mischen und Schaden berechnen. Nur Rechnen, nichts Sichtbares.
-import { GLOSSARY } from './glossary';
+import { GLOSSARY, linkify } from './glossary';
 import type { Term } from './glossary';
-import type { Fill, MC, Question } from '../components/Lessons';
+import type { Fill, Lesson, MC, Question } from '../components/Lessons';
 
 export const BOSS_HP = 100; // Lebenspunkte des Bosses
-export const BOSS_HEARTS = 3; // Herzen des Spielers
+// Im Kampf zählen die normalen Leben der App (lib/hearts.ts). Für die Belohnung zählen höchstens 3 übrige Leben.
+export const BOSS_HEARTS = 3;
+export const MIN_BOSS_QS = 8; // so viele gelernte Fragen braucht der Boss mindestens
 export const BASE_DMG = 10; // Schaden einer richtigen Antwort ohne Combo
 export const POOL = 20; // so viele Fragen werden gemischt bereitgelegt
 
@@ -36,7 +38,17 @@ function shuffle<T>(a: T[]): T[] {
   }
   return r;
 }
-const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
+// ---------- Nur Gelerntes ----------
+// Der Boss fragt nur ab, was du schon gelernt hast: die Quizfragen deiner abgeschlossenen Lektionen
+// und die Glossar-Begriffe, die in den Lernkarten dieser Lektionen vorkommen (dort sind sie auch antippbar).
+export type Learned = { qs: Question[]; terms: Term[]; lessons: number };
+
+export function learned(done: Lesson[]): Learned {
+  const qs = done.flatMap((l) => l.quiz).filter((q) => ((q as any).type || 'mc') !== 'match');
+  const ids = new Set<string>();
+  for (const l of done) for (const c of l.cards) for (const s of [c.t, c.x, c.fact]) for (const g of linkify(s)) if (g.id) ids.add(g.id);
+  return { qs, terms: GLOSSARY.filter((t) => ids.has(t.id)), lessons: done.length };
+}
 
 // ---------- Fragen vorbereiten ----------
 // Lektionsfrage für den Boss: Antworten neu mischen. Zuordnen-Fragen dauern zu lange und fliegen raus.
@@ -73,8 +85,8 @@ export function glossaryQuestion(t: Term, all: Term[] = GLOSSARY): Question {
   return { type: 'tf', q: '„' + t.n + '“ bedeutet: ' + (yes ? t.short : w[0].short), a: yes, why: t.n + ' bedeutet: ' + t.short, hint: t.ex };
 }
 
-// Der Fragen-Stapel für einen Kampf: gemischt aus allen freigeschalteten Lektionen und dem Glossar.
-// lessonQs = alle Quizfragen der freigeschalteten Lektionen. Bei jedem Start kommt eine neue Mischung heraus.
+// Der Fragen-Stapel für einen Kampf: gemischt aus den gelernten Lektionen und den gelernten Glossar-Begriffen.
+// lessonQs und terms kommen aus learned(). Bei jedem Start kommt eine neue Mischung heraus.
 export function buildPool(lessonQs: Question[], size = POOL, terms: Term[] = GLOSSARY): Question[] {
   const out: Question[] = [];
   const seen = new Set<string>();
@@ -90,6 +102,11 @@ export function buildPool(lessonQs: Question[], size = POOL, terms: Term[] = GLO
     const p = prep(q);
     if (p) add(p);
   });
-  for (let guard = 0; out.length < size && guard < 300; guard++) add(glossaryQuestion(pick(terms), terms));
+  // Glossar-Fragen: jeder gelernte Begriff kommt erst einmal dran, bevor sich einer wiederholt.
+  // Unter 3 Begriffen gibt es nicht genug falsche Antworten, dann bleibt es bei den Lektionsfragen.
+  if (terms.length >= 3) {
+    const order = shuffle(terms);
+    for (let i = 0; out.length < size && i < 300; i++) add(glossaryQuestion(order[i % order.length], terms));
+  }
   return shuffle(out);
 }

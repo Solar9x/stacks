@@ -18,6 +18,9 @@ import { syncReminders } from '../lib/reminders';
 import { ACH } from '../lib/achievements';
 import { GLOSSARY } from '../lib/glossary';
 import BossFight from './Boss';
+import { learned } from '../lib/boss';
+import { Stories } from './Stories';
+import { DailyGoal } from './DailyGoal';
 import { resumeText, savedValid } from '../lib/progress';
 import { Hearts, useHearts } from '../lib/hearts';
 import { ITEMS } from '../lib/shop';
@@ -223,7 +226,7 @@ const opened = navFromPath(pathname) ?? 'home';
 const [collapsed, setCollapsed] = useState(false);
 const [drawer, setDrawer] = useState(false);
 const [dest, setDest] = useState<NavId>(opened);
-const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' | 'shop' } | null>(opened === 'story' ? { n: 1, screen: 'story' } : opened === 'profile' ? { n: 1, screen: 'profile' } : opened === 'settings' ? { n: 1, screen: 'set' } : null);
+const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' | 'shop' | 'more' } | null>(opened === 'story' ? { n: 1, screen: 'story' } : opened === 'profile' ? { n: 1, screen: 'profile' } : opened === 'settings' ? { n: 1, screen: 'set' } : null);
 const [tab, setTabRaw] = useState(opened === 'markets' || opened === 'watch' ? 'markets' : opened === 'depot' || opened === 'history' ? 'depot' : 'learn');
 const [inst, setInst] = useState<string | null>(null); // geöffnetes Wertpapier (Märkte/Depot)
 const [scen, setScen] = useState(false); // Übungs-Szenarien geöffnet
@@ -347,7 +350,8 @@ const nextK = (() => { for (const id of pathOrder(LESSONS.map((x) => x.id))) { c
 // Gibt es für diese Lektion einen gemerkten Stand?
 const hasSaved = (k: number) => savedValid((P.prog || {})[LESSONS[k].id], LESSONS[k].cards.length, LESSONS[k].quiz.length);
 // Alle Quizfragen der freigeschalteten Lektionen (für den Boss-Fight)
-const bossQs = () => LESSONS.filter((x, k) => isOpen(k)).flatMap((x) => x.quiz);
+// Boss-Fight: nur Stoff aus abgeschlossenen Lektionen (im Entwickler-Modus „Alles freischalten“ auch alle offenen)
+const bossPool = () => learned(LESSONS.filter((x, k) => isDone(x.id) || (!!P.unlockAll && isOpen(k))));
 
 // ---------- Lernpfad: Kapitel, Knoten, Meilensteine (der gespeicherte Stand bleibt unverändert) ----------
 // Gemerkter Stand einer Lektion: Text und Fortschritt von 0 bis 1
@@ -505,15 +509,9 @@ body = [
 <Text style={s.heroL}>{LEVELS[lvl] ? xp + ' / ' + LEVELS[lvl].at + ' XP' : xp + ' XP · Höchstes Level'}</Text>
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Text style={s.heroL}>MEILENSTEINE</Text><Ionicons name="chevron-forward" size={14} color={C.lime} /></View>
 </View>
-{/* Tagesziel in derselben Karte: eine Karte weniger auf der Übersicht */}
-<View style={s.heroSep} />
-<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-<Ionicons name={dayXp >= goal ? 'checkmark-circle' : 'flag'} size={16} color={dayXp >= goal ? C.mint : C.lime} />
-<Text style={[s.heroL, { flex: 1 }]}>{dayXp >= goal ? 'TAGESZIEL GESCHAFFT' : 'TAGESZIEL'}</Text>
-<Text style={s.heroL}>{Math.min(dayXp, goal)} / {goal} XP</Text>
-</View>
-<View style={{ marginTop: 10 }}><Bar p={Math.min(100, (dayXp / goal) * 100)} dark /></View>
 </Tap>
+{/* Tagesziel als eigene Karte (im selben Listen-Eintrag, damit die Kapitel-Tabs Index 7 behalten). Antippen öffnet „Mehr“, dort lässt sich das Ziel ändern. */}
+<DailyGoal xp={dayXp} goal={goal} onPress={() => setHubReq({ n: Date.now(), screen: 'more' })} />
 </Appear>,
 <Appear key="next" i={3} style={{ marginTop: 4 }}>
 <NextBanner icon={nextK >= 0 ? LESSONS[nextK].icon : 'pie-chart'} label={nextK >= 0 ? (hasSaved(nextK) ? 'WEITER LERNEN' : 'JETZT LERNEN') : 'ALLES GESCHAFFT'} title={nextK >= 0 ? LESSONS[nextK].title : 'An echten Märkten üben'} sub={nextK >= 0 ? (savedInfo(nextK)?.text || LESSONS[nextK].min + ' Min · +' + LESSONS[nextK].xp + ' XP') : 'Wende dein Wissen mit echten Kursen an'} onPress={() => (nextK >= 0 ? start(nextK) : setTab('markets'))} />
@@ -544,7 +542,7 @@ body = [
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} color={actCh.color} edge={actCh.edge} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} story={<Stories act={act} P={P} />} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
@@ -682,7 +680,7 @@ onDepot={() => { setNoHearts(false); setTab('depot'); }} />
 onStart={() => { const d = drillOffer; setDrillOffer(null); setTimeout(() => setDrillOpen(d), 380); }} onLater={() => setDrillOffer(null)} />
 <DrillSheet id={drillOpen} solvedBefore={(P.drills || []).includes(drillOpen || '')} onClose={() => setDrillOpen(null)}
 onSolved={async (id) => { const r = await act.drill(id); return r ? r.events.xp : null; }} />
-<BossFight show={boss} onClose={() => setBoss(false)} getQs={bossQs} P={P} onResult={act.boss} />
+<BossFight show={boss} onClose={() => setBoss(false)} getPool={bossPool} P={P} onResult={act.boss} />
 <Confetti k={burst} />
 {toastMsg ? <View pointerEvents="none" style={s.pathToast}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
 </View>
@@ -713,7 +711,6 @@ hero: { backgroundColor: C.deep, borderRadius: 16, padding: 18, marginTop: 18, m
 heroL: { color: C.lime, fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
 heroT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: 2 },
 heroH: { color: '#fff', fontSize: 20, fontWeight: '800' },
-heroSep: { height: 1, backgroundColor: 'rgba(255,255,255,0.14)', marginVertical: 16 },
 secT: { fontSize: 20, fontWeight: '900', color: C.ink, letterSpacing: -0.4 },
 card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12, ...lift },
 cardT: { fontSize: 17, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },

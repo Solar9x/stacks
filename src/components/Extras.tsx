@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { Animated as RN, Dimensions, Easing as RNEase, Image, Modal, PanResponder, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, FadeInDown, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { C, feedback, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
 import { today } from '../lib/store';
 import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
@@ -374,167 +374,6 @@ return (
 );
 }
 
-// ---------- Daily Stories ----------
-const SL = [
-['cash', 'Inflation', 'Alles wird mit der Zeit teurer. Deine 10 € kaufen nächstes Jahr weniger. Darum lässt man Geld nicht nur rumliegen.'],
-['leaf', 'Zinseszins', 'Dein Geld verdient Geld. Und das Geld vom Geld verdient auch Geld. Je früher du startest, desto krasser.'],
-['basket', 'Streuung', 'Pack nie alles auf eine Karte. Verteile dein Geld auf mehrere Firmen, dann haut ein Flop nicht alles raus.'],
-['game-controller', 'Aktien', 'Mit einer Aktie gehört dir ein Mini-Stück einer Firma. Läuft sie gut, wird dein Stück mehr wert.'],
-['hourglass', 'Geduld', 'Börse ist kein Zocken. Wer langfristig denkt, schlägt die meisten Hypes.'],
-['search', 'Erst checken', 'Verstehe ich die Firma? Wenn nicht, lass die Finger weg. Kein Tipp von Fremden ist ein Plan.'],
-];
-const SH = Math.min(600, Dimensions.get('window').height - 260); // Höhe der Story-Karte
-const SW = Dimensions.get('window').width;
-const GR: [string, string][] = [['#6D3FD6', '#2F80ED'], ['#F2994A', '#EF5A45'], ['#1F9D6B', '#0F5B43']];
-const SQ = [
-{ q: 'Was passiert mit Geld, das nur rumliegt?', o: ['Es verliert langsam an Kaufkraft', 'Es wird von allein mehr', 'Es bleibt immer gleich viel wert'], a: 0, why: 'Alles wird teurer, darum kaufst du später weniger davon.' },
-{ q: 'Was ist ein kluger erster Schritt bei einer neuen Aktie?', o: ['Dem Tipp eines Fremden folgen', 'Erst checken, ob ich die Firma verstehe', 'Sofort alles Geld investieren'], a: 1, why: 'Wer die Firma versteht, entscheidet besser.' },
-];
-
-// Farbverlauf als Hintergrund (ohne Zusatzpaket, mit react-native-svg)
-function Grad({ a, b }: { a: string; b: string }) {
-const id = 'g' + a.slice(1) + b.slice(1);
-return (
-<Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-<Defs><LinearGradient id={id} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs>
-<Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
-</Svg>
-);
-}
-// Schwebendes, leicht wackelndes Symbol
-function Float({ children }: any) {
-const v = useRef(new RN.Value(0)).current;
-useEffect(() => {
-const loop = RN.loop(RN.sequence([
-RN.timing(v, { toValue: 1, duration: 1300, easing: RNEase.inOut(RNEase.sin), useNativeDriver: true }),
-RN.timing(v, { toValue: 0, duration: 1300, easing: RNEase.inOut(RNEase.sin), useNativeDriver: true }),
-]));
-loop.start();
-return () => loop.stop();
-}, []);
-return <RN.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -12] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-3deg', '3deg'] }) }] }}>{children}</RN.View>;
-}
-// Ein Segment des Story-Balkens: füllt und leert sich sanft
-function Seg({ st, auto }: { st: number; auto: boolean }) {
-const v = useRef(new RN.Value(0)).current;
-useEffect(() => {
-const t = (to: number, ms: number, easing: any = RNEase.out(RNEase.cubic)) => RN.timing(v, { toValue: to, duration: ms, easing, useNativeDriver: false });
-if (st === 2) t(1, 320).start();
-else if (st === 1 && auto) RN.sequence([t(0, 220), t(1, 5780, RNEase.linear)]).start();
-else if (st === 1) t(1, 450).start();
-else t(0, 260).start();
-return () => v.stopAnimation();
-}, [st]);
-return <View style={x.seg2}><RN.View style={[x.segF2, { width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} /></View>;
-}
-function Stories({ act }: any) {
-const day = today() % 2, set = SL.slice(day * 3, day * 3 + 3), q = SQ[day];
-const [i, setI] = useState(0); // 0-2 Story-Karten, 3 Mini-Frage, 4 fertig
-const [pick, setPick] = useState<number | null>(null);
-const [earned, setEarned] = useState<{ xp: number; coins: number } | null>(null);
-const [noLives, setNoLives] = useState(false); // Leben aufgebraucht: Frage gesperrt
-const drag = useRef(new RN.Value(0)).current; // Verschiebung der Karte (folgt dem Finger)
-const fade = useRef(new RN.Value(1)).current; // Durchsichtigkeit der Karte
-const busy = useRef(false);
-const live = useRef<any>({});
-
-// Kartenwechsel: alte Karte gleitet raus und verblasst, neue gleitet von der Gegenseite rein
-const nav = (n: number) => {
-if (busy.current || i > 3 || n < 0 || n > 3 || n === i) return false;
-busy.current = true;
-const dir = n > i ? 1 : -1; // 1 = weiter (Karte geht nach links raus), -1 = zurück (nach rechts raus)
-RN.parallel([
-RN.timing(drag, { toValue: -dir * SW * 0.5, duration: 180, easing: RNEase.in(RNEase.cubic), useNativeDriver: true }),
-RN.timing(fade, { toValue: 0, duration: 180, useNativeDriver: true }),
-]).start(() => {
-setI(n);
-drag.setValue(dir * SW * 0.5);
-RN.parallel([
-RN.timing(drag, { toValue: 0, duration: 300, easing: RNEase.out(RNEase.cubic), useNativeDriver: true }),
-RN.timing(fade, { toValue: 1, duration: 300, useNativeDriver: true }),
-]).start(() => { busy.current = false; });
-});
-return true;
-};
-const back = () => RN.parallel([RN.spring(drag, { toValue: 0, friction: 7, useNativeDriver: true }), RN.timing(fade, { toValue: 1, duration: 150, useNativeDriver: true })]).start();
-live.current = { i, nav, back };
-
-// Wischen mit dem Finger: Die Karte folgt dem Finger, beim Loslassen wechselt sie oder federt zurück
-const pan = useRef(PanResponder.create({
-onMoveShouldSetPanResponderCapture: (_, g) => !busy.current && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.3,
-onPanResponderMove: (_, g) => { if (busy.current) return; drag.setValue(g.dx * 0.7); fade.setValue(1 - Math.min(Math.abs(g.dx) / 320, 0.5)); },
-onPanResponderTerminationRequest: () => false,
-onPanResponderRelease: (_, g) => {
-const c = live.current;
-const go = g.dx < -55 || g.vx < -0.45 ? 1 : g.dx > 55 || g.vx > 0.45 ? -1 : 0;
-if (go && c.nav(c.i + go)) return;
-c.back();
-},
-onPanResponderTerminate: () => live.current.back(),
-})).current;
-
-const finish = async () => { const r = await act.story(); setEarned(r ? { xp: r.events.xp, coins: r.events.coins } : null); sound('done'); setI(4); };
-useEffect(() => { if (i > 2) return; const id = setTimeout(() => live.current.nav(i + 1), 6000); return () => clearTimeout(id); }, [i]);
-// Falsche Antwort kostet auch hier ein Leben (zentrale Regel in lib/hearts.ts). Ohne Leben ist die Frage gesperrt.
-const ans = (k: number) => {
-if (pick === q.a) return;
-if (!Hearts.canPlay()) { sound('bad'); setNoLives(true); return; }
-setPick(k); sound(k === q.a ? 'ok' : 'bad');
-if (k !== q.a && Hearts.miss() <= 0) setNoLives(true);
-};
-const cols = i < 3 ? GR[i] : i === 3 ? ['#10201A', '#0F5B43'] : ['#E8A100', '#EF5A45'];
-return (
-<View style={x.sc} {...pan.panHandlers}>
-<Grad a={cols[0]} b={cols[1]} />
-<View style={{ position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.10)', top: -90, right: -80 }} />
-<View style={{ position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.08)', bottom: -60, left: -60 }} />
-<View style={x.segs}>{[0, 1, 2, 3].map((k) => <Seg key={k} st={i > 3 || k < i ? 2 : k === i ? 1 : 0} auto={k < 3} />)}</View>
-<RN.View style={{ minHeight: SH, opacity: fade, transform: [{ translateX: drag }] }}>
-{i < 3 && (
-<View style={x.sbody}>
-<Text style={x.chipS}>TAGES-STORY {i + 1} VON 3</Text>
-<Float><View style={x.bubble}><Ionicons name={set[i][0] as any} size={72} color="#fff" /></View></Float>
-<Text style={x.sh}>{set[i][1]}</Text>
-<Text style={x.sp}>{set[i][2]}</Text>
-<Text style={x.hint}>Tippen oder wischen: rechts weiter, links zurück</Text>
-</View>
-)}
-{i === 3 && (
-<View style={x.qbody}>
-<Text style={x.chipS}>MINI-FRAGE</Text>
-<Text style={[x.sh, { fontSize: 26, marginBottom: 6, marginTop: 16 }]}>{q.q}</Text>
-{q.o.map((o, k) => (
-<Choice key={o} letter={'ABC'[k]} text={o} color={QC[k][0]} edge={QC[k][1]} disabled={pick === q.a} state={k === q.a && pick === q.a ? 'ok' : pick === k ? 'bad' : pick === q.a ? 'dim' : ''} onPress={() => ans(k)} />
-))}
-{pick === q.a && (
-<FadeUp>
-<Text style={x.fbOk}>Richtig! {q.why}</Text>
-<SpringPressable onPress={finish} style={x.wbtn}><Text style={x.wbtnT}>Story abschließen</Text></SpringPressable>
-</FadeUp>
-)}
-{pick !== null && pick !== q.a && <Text style={x.fbBad}>Nicht ganz. Versuch es nochmal!</Text>}
-</View>
-)}
-{i === 4 && (
-<View style={x.sbody}>
-<Float><View style={x.bubble}><Ionicons name="trophy" size={72} color="#fff" /></View></Float>
-<Text style={x.sh}>Story geschafft!</Text>
-<Text style={x.sp}>{earned && (earned.xp || earned.coins) ? 'Tagesbonus: +' + earned.xp + ' XP und +' + earned.coins + ' Münzen. Morgen gibt es neue Stories.' : 'Den Tagesbonus hast du heute schon. Morgen gibt es neue Stories.'}</Text>
-<SpringPressable onPress={() => { setI(0); setPick(null); }} style={[x.wbtn, { alignSelf: 'stretch' }]}><Text style={x.wbtnT}>Nochmal ansehen</Text></SpringPressable>
-</View>
-)}
-</RN.View>
-{i < 3 && (
-<View style={x.zones}>
-<Pressable style={{ flex: 1 }} onPress={() => nav(i - 1)} />
-<Pressable style={{ flex: 2 }} onPress={() => nav(i + 1)} />
-</View>
-)}
-{i === 3 && <Pressable onPress={() => nav(2)} hitSlop={14} style={{ position: 'absolute', top: 28, left: 14, zIndex: 6 }}><Ionicons name="chevron-back" size={24} color="#fff" /></Pressable>}
-</View>
-);
-}
-
 // ---------- Einstellungen ----------
 async function exportData() {
 try {
@@ -791,7 +630,8 @@ return (
 const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Text style={x.btnT}>{t}</Text></SpringPressable>;
 
 // ---------- Kacheln auf der Startseite ----------
-export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub, onSheet }: any) {
+// story = die Daily-Story-Ansicht (kommt aus MainApp, damit Stories.tsx und Extras.tsx sich nicht gegenseitig laden)
+export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub, onSheet, story }: any) {
 const [sc, setSc] = useState<string | null>(null);
 // MainApp wissen lassen, ob dieses Fenster offen ist: Dann öffnet sie kein zweites Fenster darüber (Einfrieren auf dem iPhone)
 useEffect(() => { onSheet?.(!!sc); }, [sc]);
@@ -810,7 +650,10 @@ return (
 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
 {T.map(([k, e, l]) => (
 <View key={k} style={{ flex: 1 }}>
-<SpringPressable onPress={() => (k === 'boss' && onBoss ? onBoss() : setSc(k))} style={x.tile}><Ionicons name={e as any} size={28} color={C.green} /><Text style={x.tl}>{l}</Text></SpringPressable>
+<SpringPressable onPress={() => (k === 'boss' && onBoss ? onBoss() : setSc(k))} style={x.tile}>
+<Ionicons name={e as any} size={28} color={C.green} /><Text style={x.tl}>{l}</Text>
+{k === 'story' && P.storyDay !== today() ? <View style={x.newDot} accessibilityLabel="Neue Story" /> : null}
+</SpringPressable>
 </View>
 ))}
 </View>
@@ -821,7 +664,7 @@ return (
 <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={sc !== 'story'}>
 {sc === 'shop' && <Shop P={P} upd={upd} act={act} />}
 {sc === 'liga' && <League P={P} />}
-{sc === 'story' && <Stories act={act} />}
+{sc === 'story' && story}
 {sc === 'profile' && (<><ProfileCard P={P} user={user} /><Account user={user} heading={false} onLogout={() => { close(); onLogout(); }} /></>)}
 {sc === 'more' && <More P={P} upd={upd} extra={settingsExtra} onSettings={() => setSc('set')} />}
 {sc === 'set' && <Settings P={P} cfg={cfg} user={user} onDev={() => setSc('dev')} onLogout={() => { close(); onLogout(); }} />}
@@ -852,6 +695,7 @@ logoT: { color: '#fff', fontWeight: '900', fontSize: 19 },
 chipT: { fontWeight: '800', color: C.ink, fontSize: 14 },
 tile: { backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, alignItems: 'center', paddingVertical: 14, gap: 4 },
 tl: { fontWeight: '800', color: C.ink, fontSize: 13 },
+newDot: { position: 'absolute', top: 9, right: 12, width: 11, height: 11, borderRadius: 6, backgroundColor: '#EF5A45', borderWidth: 2, borderColor: C.card },
 sheet: { flex: 1, backgroundColor: C.bg, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 20 },
 grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 22 },
 head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
@@ -871,23 +715,6 @@ rn: { fontSize: 16, fontWeight: '800', color: C.ink }, rd: { fontSize: 13, color
 buy: { backgroundColor: C.pill, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 }, buyT: { color: C.lime, fontWeight: '900', fontSize: 14.5 },
 glossShadow: { shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
 seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }, segF: { height: '100%', backgroundColor: C.deep },
-story: { borderRadius: 30, padding: 26, minHeight: 400, justifyContent: 'center', alignItems: 'center' },
-sc: { borderRadius: 32, minHeight: SH, overflow: 'hidden' },
-segs: { position: 'absolute', top: 16, left: 16, right: 16, flexDirection: 'row', gap: 6, zIndex: 5 },
-seg2: { flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
-segF2: { height: '100%', backgroundColor: '#fff', borderRadius: 3 },
-sbody: { flex: 1, minHeight: SH, justifyContent: 'center', alignItems: 'center', padding: 26, paddingTop: 50 },
-qbody: { padding: 22, paddingTop: 54, paddingBottom: 26 },
-bubble: { width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginVertical: 14 },
-chipS: { color: '#fff', fontWeight: '800', fontSize: 12, letterSpacing: 1.4, backgroundColor: 'rgba(0,0,0,0.22)', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, overflow: 'hidden', alignSelf: 'center' },
-sh: { color: '#fff', fontSize: 34, fontWeight: '900', letterSpacing: -1, textAlign: 'center', marginTop: 8 },
-sp: { color: 'rgba(255,255,255,0.95)', fontSize: 19.5, lineHeight: 28, textAlign: 'center', marginTop: 12, fontWeight: '600' },
-hint: { color: 'rgba(255,255,255,0.75)', marginTop: 22, fontWeight: '700', fontSize: 13 },
-zones: { position: 'absolute', top: 40, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
-fbOk: { color: '#fff', fontWeight: '800', fontSize: 16, marginTop: 16, lineHeight: 22 },
-fbBad: { color: '#FFD1CA', fontWeight: '800', fontSize: 15, marginTop: 14 },
-wbtn: { backgroundColor: '#fff', borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 16, shadowColor: '#10201A', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-wbtnT: { color: '#10201A', fontWeight: '900', fontSize: 17 },
 tabs: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 5, borderRadius: 19, backgroundColor: C.tile },
 tab: { flexGrow: 1, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center', minWidth: 64 },
 tabPill: { position: 'absolute', top: 5, bottom: 5, left: 0, borderRadius: 14, backgroundColor: C.accent },
