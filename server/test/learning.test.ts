@@ -161,3 +161,23 @@ describe('rewards that are not lessons', () => {
     expect(() => L.resetPath(ctx)).toThrow('Entwicklermodus');
   });
 });
+
+describe('Mini-Übungen', () => {
+  const chartLesson = LESSONS.findIndex((l) => l.quiz.some((q) => q.drill === 'chart'));
+  it('gibt Extra-XP nur beim ersten Lösen und nur, wenn die Lektion offen ist', () => {
+    expect(() => L.completeDrill(ctx, 'chart')).toThrow('Lektion davor');
+    for (let k = 0; k < chartLesson; k++) L.completeLesson(ctx, LESSONS[k].id, 0);
+    const before = L.getProfile(ctx).profile.xp;
+    const first = L.completeDrill(ctx, 'chart');
+    expect(first.events.xp).toBe(15);
+    expect(first.profile.xp).toBe(before + 15);
+    expect(first.profile.drills).toEqual(['chart']);
+    const again = L.completeDrill(ctx, 'chart');
+    expect(again.events.xp).toBe(0);
+    expect(again.profile.drills).toEqual(['chart']);
+  });
+
+  it('kennt nur echte Übungen', () => {
+    expect(() => L.completeDrill(ctx, 'gibtsnicht')).toThrow('Übung gibt es nicht');
+  });
+});

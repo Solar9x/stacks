@@ -83,6 +83,7 @@ export function useProfile(enabled: boolean) {
     claimChest: (id: string) => run('POST', '/api/learning/chests/' + encodeURIComponent(id) + '/claim'),
     boss: (r: { won: boolean; hearts: number; hits: number; best: number }) => run('POST', '/api/learning/boss', r),
     story: () => run('POST', '/api/learning/story'),
+    drill: (id: string) => run('POST', '/api/learning/drills/' + encodeURIComponent(id) + '/complete'), // Mini-Übung gelöst: Extra-XP beim ersten Mal
     shop: (item: string) => run('POST', '/api/shop/' + encodeURIComponent(item)),
     resetPath: () => run('POST', '/api/learning/reset'),
     devResetAll: () => run('POST', '/api/dev/reset-all'), // nur Entwicklermodus: wirklich alles auf Null

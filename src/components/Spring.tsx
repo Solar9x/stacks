@@ -10,7 +10,10 @@ const pressOut = { damping: 16, stiffness: 260, mass: 0.45 };
 export function SpringPressable({ onPress, style, children, disabled, haptic = true, accessibilityLabel }: any) {
   const scale = useSharedValue(1);
   const dim = useSharedValue(1);
-  const anim = useAnimatedStyle(() => ({ opacity: dim.value, transform: [{ scale: scale.value }] }));
+  // Eine Transparenz aus style (zum Beispiel bei gesperrten Knöpfen) bleibt erhalten und wird nur beim Drücken weiter gedimmt
+  const o = StyleSheet.flatten(style)?.opacity;
+  const base = typeof o === 'number' ? o : 1;
+  const anim = useAnimatedStyle(() => ({ opacity: dim.value * base, transform: [{ scale: scale.value }] }));
   return (
     <Pressable
       disabled={disabled}

@@ -3,6 +3,7 @@ import { LESSONS } from '../../../src/components/Lessons';
 import { ACH, isDone as achDone, type TradeStats } from '../../../src/lib/achievements';
 import { loseReward, winReward, BOSS_HEARTS } from '../../../src/lib/boss';
 import { CHAPTERS, unlocked } from '../../../src/lib/chapters';
+import { DRILL_XP, isDrillId } from '../../../src/lib/drills';
 import { GLOSSARY } from '../../../src/lib/glossary';
 import { LEVELS, levelOf } from '../../../src/lib/levels';
 import type { Depot } from '../../../src/lib/market';
@@ -169,6 +170,21 @@ export function bossResult(c: Ctx, r: { won: boolean; hearts: number; hits: numb
     if ((last && c.now - last.ts < BOSS_COOLDOWN_MS) || todayCount >= BOSS_DAILY_REWARDS) return n;
     const w = r.won ? winReward(r.hearts, r.best) : loseReward(r.hits);
     return grant(c, n, ev, 'boss', r.won ? 'win' : 'lose', w.xp, w.coins);
+  });
+}
+
+// Mini-Übung im simulierten Depot gelöst. Sie läuft auf dem Gerät, darum gibt es nur einmal pro Übung XP
+// und nur, wenn die Lektion mit der Übung offen ist.
+export function completeDrill(c: Ctx, drillId: string) {
+  if (!isDrillId(drillId)) throw new LearningError(422, 'unknown_drill', 'Diese Übung gibt es nicht.');
+  const k = LESSONS.findIndex((l) => l.quiz.some((q) => q.drill === drillId));
+  if (k < 0) throw new LearningError(422, 'unknown_drill', 'Diese Übung gibt es nicht.');
+  return action(c, (p, ev) => {
+    const done = (id: string) => p.lessons.includes(id) || (id === 'aktie' && p.lessonDone);
+    if (!unlocked(k, LESSONS, done, c.devTools && p.unlockAll)) throw new LearningError(403, 'locked', 'Schließe zuerst die Lektion davor ab.');
+    const solved = p.drills || [];
+    if (solved.includes(drillId)) return p;
+    return grant(c, { ...p, drills: [...solved, drillId] }, ev, 'drill', drillId, DRILL_XP, 0);
   });
 }
 

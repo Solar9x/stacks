@@ -6,6 +6,7 @@ import { ACH, isDone as achDone, type TradeStats } from './achievements';
 import { ApiError } from './apiError';
 import { BOSS_HEARTS, loseReward, winReward } from './boss';
 import { CHAPTERS, unlocked } from './chapters';
+import { DRILL_XP, isDrillId } from './drills';
 import { GLOSSARY } from './glossary';
 import { LEVELS, levelOf } from './levels';
 import type { Depot } from './market';
@@ -146,6 +147,20 @@ function bossResult(r: { won: boolean; hearts: number; hits: number; best: numbe
   });
 }
 
+// Mini-Übung gelöst: Extra-XP nur beim ersten Mal und nur, wenn die Lektion mit der Übung offen ist.
+function completeDrill(id: string) {
+  if (!isDrillId(id)) throw err(422, 'unknown_drill', 'Diese Übung gibt es nicht.');
+  const k = LESSONS.findIndex((l) => l.quiz.some((q) => q.drill === id));
+  if (k < 0) throw err(422, 'unknown_drill', 'Diese Übung gibt es nicht.');
+  return action((d, p, ev) => {
+    const done = (x: string) => p.lessons.includes(x) || (x === 'aktie' && p.lessonDone);
+    if (!unlocked(k, LESSONS, done, p.unlockAll)) throw err(403, 'locked', 'Schließe zuerst die Lektion davor ab.');
+    const solved = p.drills || [];
+    if (solved.includes(id)) return p;
+    return grant(d, { ...p, drills: [...solved, id] }, ev, 'drill', id, DRILL_XP, 0);
+  });
+}
+
 function storyDone() {
   return action((d, p, ev) => (p.storyDay === today() ? p : grant(d, { ...p, storyDay: today() }, ev, 'story', null, STORY.xp, STORY.coins)));
 }
@@ -224,6 +239,7 @@ export async function localApi(method: string, rawPath: string, body?: any): Pro
   if (method === 'POST' && (m = path.match(/^\/api\/learning\/chests\/([^/]+)\/claim$/))) return claimChest(decodeURIComponent(m[1]));
   if (method === 'POST' && path === '/api/learning/boss') return bossResult(body);
   if (method === 'POST' && path === '/api/learning/story') return storyDone();
+  if (method === 'POST' && (m = path.match(/^\/api\/learning\/drills\/([^/]+)\/complete$/))) return completeDrill(decodeURIComponent(m[1]));
   if (method === 'POST' && (m = path.match(/^\/api\/shop\/([^/]+)$/))) return shop(decodeURIComponent(m[1]));
   if (method === 'POST' && path === '/api/learning/reset') return action((_d, p) => freshProfile(p));
   if (method === 'POST' && path === '/api/dev/reset-all') { mem = fresh(); persist(); return action((_d, p) => p); }

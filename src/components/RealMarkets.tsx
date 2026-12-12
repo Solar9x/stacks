@@ -248,9 +248,12 @@ function Detail({ k, quotes, dep, canTrade, onBack, onLesson, onDepot }: {
         <>
           <View style={s.chips}>
             {AMOUNTS.map((a) => (
-              <Tap key={a} onPress={() => doBuy(a)} disabled={a > dep.cash} style={[s.chip, a > dep.cash && { opacity: 0.4 }]} accessibilityLabel={'Für ' + a + ' Euro kaufen'}>
-                <Text style={s.chipT}>{a} €</Text>
-              </Tap>
+              // Transparenz auf der Hülle: Tap setzt beim Antippen seine eigene Transparenz
+              <View key={a} style={a > dep.cash ? { opacity: 0.4 } : undefined}>
+                <Tap onPress={() => doBuy(a)} disabled={a > dep.cash} style={s.chip} accessibilityLabel={'Für ' + a + ' Euro kaufen'}>
+                  <Text style={s.chipT}>{a} €</Text>
+                </Tap>
+              </View>
             ))}
           </View>
           {own ? <Btn t="Alles verkaufen" alt go={doSell} /> : null}

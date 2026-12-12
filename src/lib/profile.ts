@@ -8,11 +8,13 @@ export type Profile = {
   avatar: string; badge: string; theme: string; owned: string[]; weekXp: number; weekId: number; storyDay: number; lessonDone: boolean; quizzes: number; lessons: string[]; lvlPaid: number; unlockAll: boolean; ach: string[]; terms: string[]; perfect: number; prog: Record<string, Saved>; bossBest: number; chests: string[];
   // Daily goal: XP earned today (dayId = local day number) and the chosen target.
   dayXp: number; dayId: number; dailyGoal: number; goalDay: number;
+  // Gelöste Mini-Übungen (src/lib/drills.ts). Optional, damit ältere gespeicherte Profile gültig bleiben.
+  drills?: string[];
 };
 
 export const DAILY_GOALS = [10, 20, 30, 50];
 
-export const emptyProfile: Profile = { name: '', onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: 'robot', badge: '', theme: 'wald', owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0 };
+export const emptyProfile: Profile = { name: '', onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: 'robot', badge: '', theme: 'wald', owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0, drills: [] };
 
 // Local day number for a UTC timestamp and the client's timezone offset (minutes, as Date#getTimezoneOffset).
 export const dayNumber = (ms: number, tzOffsetMin = 0) => Math.floor((ms - tzOffsetMin * 60000) / 864e5);

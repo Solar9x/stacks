@@ -10,7 +10,7 @@ export const MORE_LESSONS: Lesson[] = [
       { e: 'time', t: 'Gültigkeit', x: 'Manche Orders gelten nur für den Tag, andere bis zu einem Datum. Eine vergessene Limitorder kann Tage später ausgeführt werden, wenn der Kurs deine Grenze berührt. Prüfe offene Orders, bevor du eine neue aufgibst.', fact: 'Eine offene Order kann später noch ausgeführt werden.' },
     ],
     quiz: [
-      { q: 'Du willst eine Aktie kaufen, aber höchstens für 40 €. Welche Order passt?', o: ['Limitorder mit Limit 40 €', 'Marktorder', 'Eine Order ohne Preisgrenze'], a: 0, why: 'Das Limit setzt die Obergrenze. Eine Marktorder nimmt den nächsten Kurs, auch wenn er über 40 € liegt.', hint: 'Welche Order nennt eine Preisgrenze?' },
+      { q: 'Du willst eine Aktie kaufen, aber höchstens für 40 €. Welche Order passt?', o: ['Limitorder mit Limit 40 €', 'Marktorder', 'Eine Order ohne Preisgrenze'], a: 0, why: 'Das Limit setzt die Obergrenze. Eine Marktorder nimmt den nächsten Kurs, auch wenn er über 40 € liegt.', hint: 'Welche Order nennt eine Preisgrenze?', drill: 'limit' },
       { type: 'tf', q: 'Eine Limitorder wird immer sofort ausgeführt.', a: false, why: 'Nur wenn der Markt deine Grenze erreicht. Sonst bleibt die Order offen oder verfällt.', hint: 'Was passiert, wenn der Kurs dein Limit nicht berührt?' },
       { type: 'match', q: 'Ordne jede Order ihrer Folge zu.', pairs: [['Marktorder', 'Nächster verfügbarer Kurs'], ['Kauf-Limit', 'Nicht teurer als die Grenze'], ['Verkaufs-Limit', 'Nicht billiger als die Grenze']], why: 'Die Orderart entscheidet, ob der Preis oder die Ausführung Vorrang hat.', hint: 'Grenze oder nächster Kurs?' },
     ],
@@ -192,7 +192,7 @@ export const MORE_LESSONS: Lesson[] = [
       { e: 'receipt', t: 'Kosten und Steuern', x: 'Jeder Verkauf kann Gebühren und, außerhalb dieses Lernspiels, Steuern auslösen. Wer zu oft umschichtet, zahlt mehr, als die Regel ihm nützt. Ein fester Rhythmus, zum Beispiel einmal im Jahr, oder eine Schwelle, zum Beispiel 5 Prozentpunkte Abweichung, begrenzt die Trades.', fact: 'Häufiges Umschichten kostet.' },
     ],
     quiz: [
-      { q: 'Aus geplanten 70 % Aktien sind durch einen Anstieg 80 % geworden. Was tut ein Rebalancing auf 70 %?', o: ['Es verringert den Aktienanteil wieder auf die Regel', 'Es kauft noch mehr von dem, was gestiegen ist', 'Es lässt die Mischung, weil der Markt recht hat'], a: 0, why: 'Die Regel stellt den geplanten Anteil wieder her, statt den Anstieg automatisch zu verstärken.', hint: 'Wohin soll der Anteil zurück?' },
+      { q: 'Aus geplanten 70 % Aktien sind durch einen Anstieg 80 % geworden. Was tut ein Rebalancing auf 70 %?', o: ['Es verringert den Aktienanteil wieder auf die Regel', 'Es kauft noch mehr von dem, was gestiegen ist', 'Es lässt die Mischung, weil der Markt recht hat'], a: 0, why: 'Die Regel stellt den geplanten Anteil wieder her, statt den Anstieg automatisch zu verstärken.', hint: 'Wohin soll der Anteil zurück?', drill: 'rebalance' },
       { type: 'tf', q: 'Rebalancing ist kostenlos, egal wie oft du handelst.', a: false, why: 'Orders können Gebühren und Steuern auslösen. Der Rhythmus gehört zur Regel.', hint: 'Was kostet ein Verkauf?' },
       { type: 'match', q: 'Ordne den Schritt zu.', pairs: [['Drift', 'Die Kurse verschieben die Anteile'], ['Regel', 'Die Mischung, die du willst'], ['Rebalancing', 'Zurück zu dieser Mischung']], why: 'Erst siehst du die Verschiebung, dann stellst du die Regel wieder her.', hint: 'Verschiebung, Ziel oder Handlung?' },
     ],

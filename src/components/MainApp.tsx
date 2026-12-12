@@ -21,6 +21,8 @@ import BossFight from './Boss';
 import { resumeText, savedValid } from '../lib/progress';
 import { useHearts } from '../lib/hearts';
 import { NoHearts } from './NoHearts';
+import { DrillOffer, DrillSheet } from './Drill';
+import { DRILL_XP, drillMeta } from '../lib/drills';
 import { RealMarkets } from './RealMarkets';
 import { UNLOCK_LESSON } from '../lib/realMarket';
 import { LOCAL_MODE } from '../lib/localMode';
@@ -214,6 +216,8 @@ const [pick, setPick] = useState<number | null>(null);
 const [busy, setBusy] = useState(false);
 const [gainCoins, setGainCoins] = useState(0);
 const [noHearts, setNoHearts] = useState(false); // Fenster „Keine Leben mehr“
+const [drillOffer, setDrillOffer] = useState<string | null>(null); // Angebot „Direkt im simulierten Depot testen?“
+const [drillOpen, setDrillOpen] = useState<string | null>(null); // gerade offene Mini-Übung
 const HP = useHearts(noHearts); // Leben laden mit der Zeit nach (lib/hearts.ts)
 const hearts = HP.hearts;
 const [li, setLi] = useState(0); // welche Lektion läuft gerade
@@ -391,8 +395,13 @@ HP.lose();
 if (HP.hearts - 1 <= 0 && !HP.inf) setTimeout(() => { setScr('home'); setNoHearts(true); }, 900); // keine Leben mehr: zurück zur Startseite, die Lektion bleibt gemerkt
 Animated.sequence([9, -9, 6, -6, 0].map((x) => Animated.timing(shake, { toValue: x, duration: 55, useNativeDriver: true }))).start();
 };
-// Richtige Antwort: Konfetti, die Frage gilt als gelöst
-const right = () => { buzz('ok'); setBurst((b) => b + 1); setBad(false); setOk(true); };
+// Richtige Antwort: Konfetti, die Frage gilt als gelöst.
+// Hängt an der Frage eine Mini-Übung, die noch nicht gelöst ist, kommt kurz danach das Angebot dazu.
+const right = () => {
+buzz('ok'); setBurst((b) => b + 1); setBad(false); setOk(true);
+const d = qq.drill;
+if (d && drillMeta(d) && !(P.drills || []).includes(d)) setTimeout(() => setDrillOffer(d), 750);
+};
 const answer = (i: number) => { setPick(i); if (i === (qq as MC).a) right(); else wrong(); };
 // Lektion starten. Wer früher mittendrin aufgehört hat, macht genau dort weiter (Karte oder Quizfrage)
 const start = (k: number) => {
@@ -547,6 +556,22 @@ state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} o
 )) : <QuestionBody q={qq} onWrong={wrong} onSolved={right} />}
 </Animated.View>
 {ok && <Text style={[s.fb, { color: C.mint }]}>Richtig! {qq.why}</Text>}
+{ok && qq.drill && drillMeta(qq.drill) ? (() => {
+const dm = drillMeta(qq.drill)!, solvedD = (P.drills || []).includes(dm.id);
+return (
+<Appear i={1}>
+<Tap onPress={() => setDrillOpen(dm.id)} style={s.drillCard} accessibilityLabel="Im simulierten Depot testen">
+<View style={s.drillIc}><Ionicons name={dm.icon as any} size={20} color={C.onAccent} /></View>
+<View style={{ flex: 1 }}>
+<Text style={s.drillK}>{solvedD ? 'ÜBUNG GELÖST' : 'IM SIMULIERTEN DEPOT TESTEN'}</Text>
+<Text style={s.drillT}>{dm.title}</Text>
+</View>
+{solvedD ? <Ionicons name="checkmark-circle" size={22} color={C.mint} /> : <View style={s.drillXp}><Text style={s.drillXpT}>+{DRILL_XP} XP</Text></View>}
+<Ionicons name="chevron-forward" size={18} color={C.mute} />
+</Tap>
+</Appear>
+);
+})() : null}
 {bad && !ok && <Text style={[s.fb, { color: C.coral }]}>Nicht ganz, noch {hearts} Leben. {qq.hint}</Text>}
 {ok && <Btn t={qi < cur.quiz.length - 1 ? 'Weiter' : busy ? 'Wird gespeichert …' : 'Lektion abschließen'} off={busy} go={nextQ} />}
 </Appear>
@@ -598,6 +623,11 @@ return (
 <TermSheetHost onSeen={seenTerm} />
 <AchPopup list={up || boss ? null : achPop} onClose={() => setAchPop(null)} />
 <NoHearts show={noHearts} ms={HP.ms} onClose={() => setNoHearts(false)} onDepot={() => { setNoHearts(false); setTab('depot'); }} />
+{/* Mini-Übungen: Angebot nur, solange die Frage mit der Übung gerade richtig beantwortet auf dem Schirm ist */}
+<DrillOffer id={scr === 'quiz' && ok && drillOffer === qq.drill ? drillOffer : null} solved={(P.drills || []).includes(drillOffer || '')}
+onStart={() => { const d = drillOffer; setDrillOffer(null); setTimeout(() => setDrillOpen(d), 380); }} onLater={() => setDrillOffer(null)} />
+<DrillSheet id={drillOpen} solvedBefore={(P.drills || []).includes(drillOpen || '')} onClose={() => setDrillOpen(null)}
+onSolved={async (id) => { const r = await act.drill(id); return r ? r.events.xp : null; }} />
 <BossFight show={boss} onClose={() => setBoss(false)} getQs={bossQs} P={P} onResult={act.boss} />
 <Confetti k={burst} />
 {toastMsg ? <View pointerEvents="none" style={s.pathToast}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
@@ -652,6 +682,12 @@ letter: { width: 30, height: 30, borderRadius: 10, backgroundColor: C.tile, alig
 letterT: { fontWeight: '900', color: C.ink },
 optT: { flex: 1, fontSize: 16.5, color: C.ink, fontWeight: '600' },
 fb: { fontWeight: '800', marginTop: 16, fontSize: 16 },
+drillCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.accent, padding: 12, marginTop: 14 },
+drillIc: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+drillK: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
+drillT: { color: C.ink, fontSize: 16, fontWeight: '900', marginTop: 1 },
+drillXp: { backgroundColor: C.accent, borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9 },
+drillXpT: { color: C.onAccent, fontSize: 12.5, fontWeight: '900' },
 xp: { textAlign: 'center', fontSize: 30, fontWeight: '900', color: C.green, marginTop: 6 },
 total: { backgroundColor: C.deep, borderRadius: 24, padding: 18, marginTop: 16, ...lift },
 totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },

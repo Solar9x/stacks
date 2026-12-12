@@ -23131,7 +23131,7 @@ var MORE_LESSONS = [
       { e: "time", t: "G\xFCltigkeit", x: "Manche Orders gelten nur f\xFCr den Tag, andere bis zu einem Datum. Eine vergessene Limitorder kann Tage sp\xE4ter ausgef\xFChrt werden, wenn der Kurs deine Grenze ber\xFChrt. Pr\xFCfe offene Orders, bevor du eine neue aufgibst.", fact: "Eine offene Order kann sp\xE4ter noch ausgef\xFChrt werden." }
     ],
     quiz: [
-      { q: "Du willst eine Aktie kaufen, aber h\xF6chstens f\xFCr 40 \u20AC. Welche Order passt?", o: ["Limitorder mit Limit 40 \u20AC", "Marktorder", "Eine Order ohne Preisgrenze"], a: 0, why: "Das Limit setzt die Obergrenze. Eine Marktorder nimmt den n\xE4chsten Kurs, auch wenn er \xFCber 40 \u20AC liegt.", hint: "Welche Order nennt eine Preisgrenze?" },
+      { q: "Du willst eine Aktie kaufen, aber h\xF6chstens f\xFCr 40 \u20AC. Welche Order passt?", o: ["Limitorder mit Limit 40 \u20AC", "Marktorder", "Eine Order ohne Preisgrenze"], a: 0, why: "Das Limit setzt die Obergrenze. Eine Marktorder nimmt den n\xE4chsten Kurs, auch wenn er \xFCber 40 \u20AC liegt.", hint: "Welche Order nennt eine Preisgrenze?", drill: "limit" },
       { type: "tf", q: "Eine Limitorder wird immer sofort ausgef\xFChrt.", a: false, why: "Nur wenn der Markt deine Grenze erreicht. Sonst bleibt die Order offen oder verf\xE4llt.", hint: "Was passiert, wenn der Kurs dein Limit nicht ber\xFChrt?" },
       { type: "match", q: "Ordne jede Order ihrer Folge zu.", pairs: [["Marktorder", "N\xE4chster verf\xFCgbarer Kurs"], ["Kauf-Limit", "Nicht teurer als die Grenze"], ["Verkaufs-Limit", "Nicht billiger als die Grenze"]], why: "Die Orderart entscheidet, ob der Preis oder die Ausf\xFChrung Vorrang hat.", hint: "Grenze oder n\xE4chster Kurs?" }
     ],
@@ -23378,7 +23378,7 @@ var MORE_LESSONS = [
       { e: "receipt", t: "Kosten und Steuern", x: "Jeder Verkauf kann Geb\xFChren und, au\xDFerhalb dieses Lernspiels, Steuern ausl\xF6sen. Wer zu oft umschichtet, zahlt mehr, als die Regel ihm n\xFCtzt. Ein fester Rhythmus, zum Beispiel einmal im Jahr, oder eine Schwelle, zum Beispiel 5 Prozentpunkte Abweichung, begrenzt die Trades.", fact: "H\xE4ufiges Umschichten kostet." }
     ],
     quiz: [
-      { q: "Aus geplanten 70 % Aktien sind durch einen Anstieg 80 % geworden. Was tut ein Rebalancing auf 70 %?", o: ["Es verringert den Aktienanteil wieder auf die Regel", "Es kauft noch mehr von dem, was gestiegen ist", "Es l\xE4sst die Mischung, weil der Markt recht hat"], a: 0, why: "Die Regel stellt den geplanten Anteil wieder her, statt den Anstieg automatisch zu verst\xE4rken.", hint: "Wohin soll der Anteil zur\xFCck?" },
+      { q: "Aus geplanten 70 % Aktien sind durch einen Anstieg 80 % geworden. Was tut ein Rebalancing auf 70 %?", o: ["Es verringert den Aktienanteil wieder auf die Regel", "Es kauft noch mehr von dem, was gestiegen ist", "Es l\xE4sst die Mischung, weil der Markt recht hat"], a: 0, why: "Die Regel stellt den geplanten Anteil wieder her, statt den Anstieg automatisch zu verst\xE4rken.", hint: "Wohin soll der Anteil zur\xFCck?", drill: "rebalance" },
       { type: "tf", q: "Rebalancing ist kostenlos, egal wie oft du handelst.", a: false, why: "Orders k\xF6nnen Geb\xFChren und Steuern ausl\xF6sen. Der Rhythmus geh\xF6rt zur Regel.", hint: "Was kostet ein Verkauf?" },
       { type: "match", q: "Ordne den Schritt zu.", pairs: [["Drift", "Die Kurse verschieben die Anteile"], ["Regel", "Die Mischung, die du willst"], ["Rebalancing", "Zur\xFCck zu dieser Mischung"]], why: "Erst siehst du die Verschiebung, dann stellst du die Regel wieder her.", hint: "Verschiebung, Ziel oder Handlung?" }
     ],
@@ -23667,7 +23667,7 @@ var LESSONS = [
       { e: "pulse", t: "Schwankung und Vorsicht", x: "Wie stark der Kurs hin und her springt, nennt man Schwankung. Ein Chart zeigt aber nur, was schon passiert ist. Er kann dir Muster zeigen, doch die Zukunft verr\xE4t er nicht. Auch ein langer Aufw\xE4rtstrend kann drehen.", fact: "Ein Chart zeigt die Vergangenheit, keine Garantie." }
     ],
     quiz: [
-      { q: "Was zeigt ein Chart?", o: ["Wie sich ein Kurs \xFCber die Zeit ver\xE4ndert", "Wie viele Leute in einer Firma arbeiten", "Was ein Unternehmen herstellt"], a: 0, why: "Ein Chart zeigt den Kurs im Zeitverlauf.", hint: "Denk an das Kurs-Tagebuch." },
+      { q: "Was zeigt ein Chart?", o: ["Wie sich ein Kurs \xFCber die Zeit ver\xE4ndert", "Wie viele Leute in einer Firma arbeiten", "Was ein Unternehmen herstellt"], a: 0, why: "Ein Chart zeigt den Kurs im Zeitverlauf.", hint: "Denk an das Kurs-Tagebuch.", drill: "chart" },
       { type: "tf", q: "Ein Chart zeigt dir, was schon passiert ist. Die Zukunft verr\xE4t er nicht sicher.", a: true, why: "Genau: Charts zeigen die Vergangenheit. Eine Garantie f\xFCr morgen gibt es nie.", hint: "Schaut ein Chart nach vorn oder zur\xFCck?" },
       { type: "fill", q: "Setze das richtige Wort ein.", text: "Geht der Kurs \xFCber l\xE4ngere Zeit nach oben, nennt man das einen ___.", bank: ["Abw\xE4rtstrend", "Seitw\xE4rtstrend", "Aufw\xE4rtstrend"], answer: ["Aufw\xE4rtstrend"], why: "Steigt der Kurs \xFCber l\xE4ngere Zeit, ist das ein Aufw\xE4rtstrend.", hint: "Die Linie geht nach oben." },
       { type: "match", q: "Verbinde jeden Begriff mit seiner Bedeutung.", pairs: [["Aufw\xE4rtstrend", "Kurs steigt \xFCber l\xE4ngere Zeit"], ["Abw\xE4rtstrend", "Kurs f\xE4llt \xFCber l\xE4ngere Zeit"], ["Schwankung", "Wie stark der Kurs springt"], ["Kerze", "Start, Ende, Hoch und Tief"]], why: "Trend ist die Richtung, Schwankung die Sprunghaftigkeit und eine Kerze ein Zeitabschnitt.", hint: "Richtung, Spr\xFCnge und Zeitabschnitt." }
@@ -23712,7 +23712,7 @@ var LESSONS = [
     ],
     quiz: [
       { q: "Dein ganzes Taschengeld steckt in einer einzigen Firma. Die hat Pech. Was passiert?", o: ["Fast dein ganzes Geld ist betroffen", "Nichts, Aktien sind immer sicher", "Die Bank zahlt alles zur\xFCck"], a: 0, why: "Ein Korb bedeutet ein Risiko.", hint: "Denk an den Korb mit den Eiern." },
-      { q: "Welcher Plan verteilt das Risiko am besten?", o: ["Alles in Nintendo", "Alles in Adidas, weil der Kurs gerade f\xE4llt", "Etwas in Nintendo, Adidas und Spotify"], a: 2, why: "Drei Firmen sind drei K\xF6rbe, nicht nur einer.", hint: "Nicht alles auf eine Karte setzen." },
+      { q: "Welcher Plan verteilt das Risiko am besten?", o: ["Alles in Nintendo", "Alles in Adidas, weil der Kurs gerade f\xE4llt", "Etwas in Nintendo, Adidas und Spotify"], a: 2, why: "Drei Firmen sind drei K\xF6rbe, nicht nur einer.", hint: "Nicht alles auf eine Karte setzen.", drill: "streuen" },
       { q: "Der ganze Markt rutscht wegen einer Krise ab. Was stimmt?", o: ["Streuung verhindert jeden Verlust", "Auch ein gestreutes Depot kann fallen", "Dann steigen alle Aktien sofort"], a: 1, why: "Streuung hilft, aber sie ist kein Schutzschild.", hint: "Streuung hilft gegen Firmen-Pech, nicht gegen alles." },
       { type: "fill", q: "Setze das richtige Wort ein.", text: "Wer sein Geld auf mehrere Firmen verteilt, nutzt die ___.", bank: ["Inflation", "Streuung", "Dividende"], answer: ["Streuung"], why: "Streuung verteilt das Risiko auf mehrere Firmen.", hint: "Nicht alle Eier in einen Korb." }
     ],
@@ -23778,7 +23778,7 @@ var LESSONS = [
     ],
     quiz: [
       { q: "Dein Depot ist um 50 % gefallen. Wie viel Plus brauchst du, um wieder auf den Startwert zu kommen?", o: ["50 %", "75 %", "100 %"], a: 2, why: "Aus 50 \u20AC brauchst du 100 % Plus, damit wieder 100 \u20AC daraus werden.", hint: "Rechne: Aus 100 \u20AC werden 50 \u20AC. Wie viel muss dazukommen, um wieder 100 \u20AC zu haben?" },
-      { type: "tf", q: "Ein Kursverlust wird erst echt, wenn du die Aktie verkaufst.", a: true, why: "Bis dahin ist es ein Verlust auf dem Papier. Ob sich der Kurs erholt, wei\xDF aber niemand sicher.", hint: "Was \xE4ndert sich, solange du deine Aktie beh\xE4ltst?" },
+      { type: "tf", q: "Ein Kursverlust wird erst echt, wenn du die Aktie verkaufst.", a: true, why: "Bis dahin ist es ein Verlust auf dem Papier. Ob sich der Kurs erholt, wei\xDF aber niemand sicher.", hint: "Was \xE4ndert sich, solange du deine Aktie beh\xE4ltst?", drill: "panik" },
       { type: "fill", q: "Setze das richtige Wort ein.", text: "Wer in der Panik verkauft, macht aus einem Verlust auf dem ___ einen echten Verlust.", bank: ["Konto", "Papier", "Sparbuch"], answer: ["Papier"], why: "Ein Verlust auf dem Papier wird erst beim Verkauf echt.", hint: "Der Verlust steht erst nur auf dem Kontoauszug, nicht in deiner Tasche." },
       { type: "match", q: "Was passt zusammen?", pairs: [["Panikverkauf", "Der Verlust wird echt"], ["Minus 50 %", "Plus 100 % n\xF6tig"], ["Streuung", "Firmen-Pech trifft nicht alles"], ["Plan vor dem Kauf", "Hilft, ruhig zu bleiben"]], why: "Ein Plan und Streuung helfen dir, in Krisen ruhig zu bleiben.", hint: "\xDCberlege, was Panik ausl\xF6st und was dagegen hilft." }
     ],
@@ -23800,7 +23800,7 @@ var LESSONS = [
       { e: "shield-checkmark", t: "Das solltest du vorher wissen", x: "F\xFCr ein echtes Depot brauchst du unter 18 deine Eltern. Vergleiche vorher die Geb\xFChren und lege nur Geld an, das du lange nicht brauchst. Diese App ist ein Lernspiel und keine Anlageberatung.", fact: "Geb\xFChren pr\xFCfen und nur Geld anlegen, das du lange nicht brauchst." }
     ],
     quiz: [
-      { q: "Du sparst jeden Monat 25 \u20AC. Der Kurs f\xE4llt. Was passiert beim n\xE4chsten Kauf?", o: ["Du bekommst f\xFCr 25 \u20AC mehr Anteile", "Der Sparplan wird gel\xF6scht", "Du bekommst f\xFCr 25 \u20AC weniger Anteile"], a: 0, why: "Ist der Kurs niedriger, bekommst du f\xFCr denselben Betrag mehr Anteile.", hint: "Niedriger Preis: Wie viele St\xFCcke bekommst du f\xFCr 25 \u20AC?" },
+      { q: "Du sparst jeden Monat 25 \u20AC. Der Kurs f\xE4llt. Was passiert beim n\xE4chsten Kauf?", o: ["Du bekommst f\xFCr 25 \u20AC mehr Anteile", "Der Sparplan wird gel\xF6scht", "Du bekommst f\xFCr 25 \u20AC weniger Anteile"], a: 0, why: "Ist der Kurs niedriger, bekommst du f\xFCr denselben Betrag mehr Anteile.", hint: "Niedriger Preis: Wie viele St\xFCcke bekommst du f\xFCr 25 \u20AC?", drill: "sparplan" },
       { type: "tf", q: "F\xFCr einen Sparplan musst du den perfekten Einstiegszeitpunkt finden.", a: false, why: "Genau das musst du nicht: Du kaufst regelm\xE4\xDFig und musst nicht raten, wann der Kurs am tiefsten ist.", hint: "Wann kaufst du bei einem Sparplan: einmal oder regelm\xE4\xDFig?" },
       { type: "fill", q: "Setze die richtigen W\xF6rter ein.", text: "Ein Sparplan in einen ___ verteilt dein Geld auf viele ___.", bank: ["Firmen", "Steuern", "ETF"], answer: ["ETF", "Firmen"], why: "Ein ETF b\xFCndelt viele Firmen, so streust du dein Geld.", hint: "Welches Paket enth\xE4lt viele Firmen?" },
       { type: "match", q: "Verbinde jeden Begriff mit seiner Bedeutung.", pairs: [["Sparplan", "Fester Betrag, jeden Monat"], ["ETF", "Ein Paket aus vielen Aktien"], ["Zinseszins", "Zinsen auf deine Zinsen"], ["Streuung", "Nicht alles in einen Korb"]], why: "Mit einem Sparplan in einen ETF nutzt du Streuung und Zinseszins.", hint: "Regelm\xE4\xDFig, Paket, Schneeball, Korb." }
@@ -24314,6 +24314,66 @@ var BOSS_HEARTS = 3;
 var winReward = (hearts, best) => ({ xp: 25 + hearts * 5, coins: 20 + hearts * 5 + Math.min(best, 6) * 3 });
 var loseReward = (hits) => ({ xp: Math.min(hits, 7) * 2, coins: hits * 3 });
 
+// src/lib/drills.ts
+var DRILL_XP = 15;
+var DRILLS = [
+  {
+    id: "streuen",
+    icon: "pie-chart",
+    title: "Verteile dein Risiko",
+    teaser: "Verteile 1.000 \u20AC Spielgeld auf mehrere Firmen und schau, was passiert, wenn eine Pech hat.",
+    goal: "Verteile 1.000 \u20AC auf mindestens drei Firmen. Keine Firma bekommt mehr als 500 \u20AC.",
+    steps: ["Tippe auf Plus und Minus, um Geld zu verschieben.", "Verteile das ganze Geld.", "Tippe auf \u201EDepot kaufen\u201C."],
+    explain: "Welche Firma Pech hat, wei\xDF vorher niemand. Wenn du verteilst, trifft dich ein Absturz nur zum Teil. Streuung verhindert nicht jeden Verlust, aber sie macht ihn kleiner."
+  },
+  {
+    id: "chart",
+    icon: "stats-chart",
+    title: "Lies den Chart",
+    teaser: "Finde im Chart einer Firma den tiefsten Punkt und erkenne, wie das Jahr gelaufen ist.",
+    goal: "Schau dir den Kurs von Klangwelle \xFCber ein Jahr an und beantworte zwei kurze Fragen.",
+    steps: ["Tippe im Chart auf einen Monat.", "W\xE4hle danach, wie das Jahr insgesamt lief."],
+    explain: "Ein Chart zeigt, wie sich ein Kurs entwickelt hat. Auch in einem Jahr mit Plus gibt es Monate mit Minus. Was als N\xE4chstes passiert, verr\xE4t der Chart nicht."
+  },
+  {
+    id: "panik",
+    icon: "pulse",
+    title: "Ruhig bleiben im Absturz",
+    teaser: "Dein Depot f\xE4llt pl\xF6tzlich stark. Entscheide, was du tust, und sieh, wie es weitergeht.",
+    goal: "Dein Welt-Fonds ist in einer Krise von 1.000 \u20AC auf 750 \u20AC gefallen. Was tust du?",
+    steps: ["Lies, was passiert ist.", "W\xE4hle eine Entscheidung.", "Schau dir an, wie es weitergeht."],
+    explain: "Ein Minus im Depot ist erst ein Verlust, wenn du verkaufst. Wer in Panik verkauft, macht ihn sicher. Dieses Beispiel ist ausgedacht: M\xE4rkte k\xF6nnen sich erholen, manchmal dauert das aber lange."
+  },
+  {
+    id: "limit",
+    icon: "pricetag",
+    title: "Setze ein Limit",
+    teaser: "Kauf eine Aktie, ohne mehr als 40 \u20AC zu zahlen. Mit der richtigen Order klappt das.",
+    goal: "Pixelwerk kostet gerade 44 \u20AC. Kauf eine Aktie, aber zahl h\xF6chstens 40 \u20AC.",
+    steps: ["W\xE4hle die Orderart.", "Stell bei einer Limitorder den H\xF6chstpreis ein.", "Tippe auf \u201EOrder aufgeben\u201C und schau dir die Woche an."],
+    explain: "Eine Marktorder kauft sofort zum aktuellen Preis. Eine Limitorder kauft nur zu deinem Preis oder g\xFCnstiger. Ist das Limit zu niedrig, wird sie vielleicht gar nicht ausgef\xFChrt."
+  },
+  {
+    id: "sparplan",
+    icon: "calendar",
+    title: "Spare jeden Monat",
+    teaser: "Kaufe vier Monate lang f\xFCr 25 \u20AC und finde heraus, wann du am meisten bekommst.",
+    goal: "Kaufe vier Monate lang jeden Monat Anteile f\xFCr 25 \u20AC. Der Preis \xE4ndert sich jeden Monat.",
+    steps: ["Tippe jeden Monat auf \u201EKaufen\u201C.", "Schau, wie viele Anteile du bekommst.", "Beantworte danach die Frage."],
+    explain: "Mit einem festen Betrag bekommst du bei niedrigen Preisen mehr Anteile und bei hohen weniger. Du musst also nicht den perfekten Zeitpunkt finden."
+  },
+  {
+    id: "rebalance",
+    icon: "swap-horizontal",
+    title: "Bring dein Depot ins Gleichgewicht",
+    teaser: "Dein Plan war 70 zu 30. Schichte so um, dass er wieder stimmt.",
+    goal: "Dein Plan: 70 % im Aktien-Fonds, 30 % auf dem Tagesgeldkonto. Nach einem guten Jahr ist die Mischung verrutscht. Stell 70 zu 30 wieder her.",
+    steps: ["Schau, wie viel gerade wo liegt.", "Schiebe Geld mit den Pfeilen hin und her.", "Tippe auf \u201EFertig\u201C."],
+    explain: "Rebalancing bringt die Mischung zur\xFCck zu deinem Plan. Dabei verkaufst du etwas von dem, was gestiegen ist. In echt kostet jeder Verkauf Geb\xFChren, darum schichtet man nur ab und zu um."
+  }
+];
+var isDrillId = (id) => DRILLS.some((d) => d.id === id);
+
 // src/lib/levels.ts
 var LEVELS = [
   { n: "B\xF6rsen-Azubi", at: 0, icon: "leaf", color: "#1F9D6B", coins: 0 },
@@ -24333,7 +24393,7 @@ var levelOf = (xp) => {
 
 // src/lib/profile.ts
 var DAILY_GOALS = [10, 20, 30, 50];
-var emptyProfile = { name: "", onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: "robot", badge: "", theme: "wald", owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0 };
+var emptyProfile = { name: "", onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: "robot", badge: "", theme: "wald", owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0, drills: [] };
 var dayNumber = (ms, tzOffsetMin = 0) => Math.floor((ms - tzOffsetMin * 6e4) / 864e5);
 var weekNumber = (day2) => Math.floor((day2 + 3) / 7);
 var freshProfile = (o) => ({
@@ -24568,6 +24628,18 @@ function bossResult(c, r) {
     if (last && c.now - last.ts < BOSS_COOLDOWN_MS || todayCount >= BOSS_DAILY_REWARDS) return n;
     const w = r.won ? winReward(r.hearts, r.best) : loseReward(r.hits);
     return grant(c, n, ev, "boss", r.won ? "win" : "lose", w.xp, w.coins);
+  });
+}
+function completeDrill(c, drillId) {
+  if (!isDrillId(drillId)) throw new LearningError(422, "unknown_drill", "Diese \xDCbung gibt es nicht.");
+  const k = LESSONS.findIndex((l) => l.quiz.some((q) => q.drill === drillId));
+  if (k < 0) throw new LearningError(422, "unknown_drill", "Diese \xDCbung gibt es nicht.");
+  return action(c, (p, ev) => {
+    const done = (id) => p.lessons.includes(id) || id === "aktie" && p.lessonDone;
+    if (!unlocked(k, LESSONS, done, c.devTools && p.unlockAll)) throw new LearningError(403, "locked", "Schlie\xDFe zuerst die Lektion davor ab.");
+    const solved = p.drills || [];
+    if (solved.includes(drillId)) return p;
+    return grant(c, { ...p, drills: [...solved, drillId] }, ev, "drill", drillId, DRILL_XP, 0);
   });
 }
 function storyDone(c) {
@@ -29529,6 +29601,7 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
     return c.json(withStats(c, bossResult(lctx(c), b)));
   });
   app2.post("/api/learning/story", (c) => c.json(withStats(c, storyDone(lctx(c)))));
+  app2.post("/api/learning/drills/:id/complete", (c) => c.json(withStats(c, completeDrill(lctx(c), c.req.param("id")))));
   app2.post("/api/learning/reset", (c) => c.json(withStats(c, resetPath(lctx(c)))));
   app2.post("/api/dev/reset-all", (c) => c.json(withStats(c, resetAll(lctx(c)))));
   app2.post("/api/dev/grant", async (c) => {

@@ -13,10 +13,14 @@ import { CHAPTERS } from '../lib/chapters';
 //   fill  { type: 'fill', q, text, bank, answer, why, hint }  Lückentext: ___ = eine Lücke, answer = die Wörter der Reihe nach, bank = alle Wörter zum Antippen
 //   match { type: 'match', q, pairs, why, hint }              Zuordnen: pairs = [['links', 'rechts'], ...], 2 bis 5 Paare
 // q = Frage oder Aufgabe, why = Erklärung bei "Richtig!", hint = Tipp nach einem Fehler
-export type MC = { type?: 'mc'; q: string; o: string[]; a: number; why: string; hint: string };
-export type TF = { type: 'tf'; q: string; a: boolean; why: string; hint: string };
-export type Fill = { type: 'fill'; q: string; text: string; bank: string[]; answer: string[]; why: string; hint: string };
-export type Match = { type: 'match'; q: string; pairs: [string, string][]; why: string; hint: string };
+// drill (optional) = Mini-Übung im simulierten Depot, die nach der richtigen Antwort angeboten wird.
+//   Nur bei passenden Grundsatz-Fragen, nicht bei jeder. Die Übungen stehen in src/lib/drills.ts,
+//   jede Übung hängt an genau einer Frage.
+type Base = { q: string; why: string; hint: string; drill?: string };
+export type MC = Base & { type?: 'mc'; o: string[]; a: number };
+export type TF = Base & { type: 'tf'; a: boolean };
+export type Fill = Base & { type: 'fill'; text: string; bank: string[]; answer: string[] };
+export type Match = Base & { type: 'match'; pairs: [string, string][] };
 export type Question = MC | TF | Fill | Match;
 export type Lesson = {
   id: string;
@@ -92,7 +96,7 @@ export const LESSONS: Lesson[] = [
       { e: 'pulse', t: 'Schwankung und Vorsicht', x: 'Wie stark der Kurs hin und her springt, nennt man Schwankung. Ein Chart zeigt aber nur, was schon passiert ist. Er kann dir Muster zeigen, doch die Zukunft verrät er nicht. Auch ein langer Aufwärtstrend kann drehen.', fact: 'Ein Chart zeigt die Vergangenheit, keine Garantie.' },
     ],
     quiz: [
-      { q: 'Was zeigt ein Chart?', o: ['Wie sich ein Kurs über die Zeit verändert', 'Wie viele Leute in einer Firma arbeiten', 'Was ein Unternehmen herstellt'], a: 0, why: 'Ein Chart zeigt den Kurs im Zeitverlauf.', hint: 'Denk an das Kurs-Tagebuch.' },
+      { q: 'Was zeigt ein Chart?', o: ['Wie sich ein Kurs über die Zeit verändert', 'Wie viele Leute in einer Firma arbeiten', 'Was ein Unternehmen herstellt'], a: 0, why: 'Ein Chart zeigt den Kurs im Zeitverlauf.', hint: 'Denk an das Kurs-Tagebuch.', drill: 'chart' },
       { type: 'tf', q: 'Ein Chart zeigt dir, was schon passiert ist. Die Zukunft verrät er nicht sicher.', a: true, why: 'Genau: Charts zeigen die Vergangenheit. Eine Garantie für morgen gibt es nie.', hint: 'Schaut ein Chart nach vorn oder zurück?' },
       { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Geht der Kurs über längere Zeit nach oben, nennt man das einen ___.', bank: ['Abwärtstrend', 'Seitwärtstrend', 'Aufwärtstrend'], answer: ['Aufwärtstrend'], why: 'Steigt der Kurs über längere Zeit, ist das ein Aufwärtstrend.', hint: 'Die Linie geht nach oben.' },
       { type: 'match', q: 'Verbinde jeden Begriff mit seiner Bedeutung.', pairs: [['Aufwärtstrend', 'Kurs steigt über längere Zeit'], ['Abwärtstrend', 'Kurs fällt über längere Zeit'], ['Schwankung', 'Wie stark der Kurs springt'], ['Kerze', 'Start, Ende, Hoch und Tief']], why: 'Trend ist die Richtung, Schwankung die Sprunghaftigkeit und eine Kerze ein Zeitabschnitt.', hint: 'Richtung, Sprünge und Zeitabschnitt.' },
@@ -127,7 +131,7 @@ export const LESSONS: Lesson[] = [
     ],
     quiz: [
       { q: 'Dein ganzes Taschengeld steckt in einer einzigen Firma. Die hat Pech. Was passiert?', o: ['Fast dein ganzes Geld ist betroffen', 'Nichts, Aktien sind immer sicher', 'Die Bank zahlt alles zurück'], a: 0, why: 'Ein Korb bedeutet ein Risiko.', hint: 'Denk an den Korb mit den Eiern.' },
-      { q: 'Welcher Plan verteilt das Risiko am besten?', o: ['Alles in Nintendo', 'Alles in Adidas, weil der Kurs gerade fällt', 'Etwas in Nintendo, Adidas und Spotify'], a: 2, why: 'Drei Firmen sind drei Körbe, nicht nur einer.', hint: 'Nicht alles auf eine Karte setzen.' },
+      { q: 'Welcher Plan verteilt das Risiko am besten?', o: ['Alles in Nintendo', 'Alles in Adidas, weil der Kurs gerade fällt', 'Etwas in Nintendo, Adidas und Spotify'], a: 2, why: 'Drei Firmen sind drei Körbe, nicht nur einer.', hint: 'Nicht alles auf eine Karte setzen.', drill: 'streuen' },
       { q: 'Der ganze Markt rutscht wegen einer Krise ab. Was stimmt?', o: ['Streuung verhindert jeden Verlust', 'Auch ein gestreutes Depot kann fallen', 'Dann steigen alle Aktien sofort'], a: 1, why: 'Streuung hilft, aber sie ist kein Schutzschild.', hint: 'Streuung hilft gegen Firmen-Pech, nicht gegen alles.' },
       { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Wer sein Geld auf mehrere Firmen verteilt, nutzt die ___.', bank: ['Inflation', 'Streuung', 'Dividende'], answer: ['Streuung'], why: 'Streuung verteilt das Risiko auf mehrere Firmen.', hint: 'Nicht alle Eier in einen Korb.' },
     ],
@@ -178,7 +182,7 @@ export const LESSONS: Lesson[] = [
     ],
     quiz: [
       { q: 'Dein Depot ist um 50 % gefallen. Wie viel Plus brauchst du, um wieder auf den Startwert zu kommen?', o: ['50 %', '75 %', '100 %'], a: 2, why: 'Aus 50 € brauchst du 100 % Plus, damit wieder 100 € daraus werden.', hint: 'Rechne: Aus 100 € werden 50 €. Wie viel muss dazukommen, um wieder 100 € zu haben?' },
-      { type: 'tf', q: 'Ein Kursverlust wird erst echt, wenn du die Aktie verkaufst.', a: true, why: 'Bis dahin ist es ein Verlust auf dem Papier. Ob sich der Kurs erholt, weiß aber niemand sicher.', hint: 'Was ändert sich, solange du deine Aktie behältst?' },
+      { type: 'tf', q: 'Ein Kursverlust wird erst echt, wenn du die Aktie verkaufst.', a: true, why: 'Bis dahin ist es ein Verlust auf dem Papier. Ob sich der Kurs erholt, weiß aber niemand sicher.', hint: 'Was ändert sich, solange du deine Aktie behältst?', drill: 'panik' },
       { type: 'fill', q: 'Setze das richtige Wort ein.', text: 'Wer in der Panik verkauft, macht aus einem Verlust auf dem ___ einen echten Verlust.', bank: ['Konto', 'Papier', 'Sparbuch'], answer: ['Papier'], why: 'Ein Verlust auf dem Papier wird erst beim Verkauf echt.', hint: 'Der Verlust steht erst nur auf dem Kontoauszug, nicht in deiner Tasche.' },
       { type: 'match', q: 'Was passt zusammen?', pairs: [['Panikverkauf', 'Der Verlust wird echt'], ['Minus 50 %', 'Plus 100 % nötig'], ['Streuung', 'Firmen-Pech trifft nicht alles'], ['Plan vor dem Kauf', 'Hilft, ruhig zu bleiben']], why: 'Ein Plan und Streuung helfen dir, in Krisen ruhig zu bleiben.', hint: 'Überlege, was Panik auslöst und was dagegen hilft.' },
     ],
@@ -195,7 +199,7 @@ export const LESSONS: Lesson[] = [
       { e: 'shield-checkmark', t: 'Das solltest du vorher wissen', x: 'Für ein echtes Depot brauchst du unter 18 deine Eltern. Vergleiche vorher die Gebühren und lege nur Geld an, das du lange nicht brauchst. Diese App ist ein Lernspiel und keine Anlageberatung.', fact: 'Gebühren prüfen und nur Geld anlegen, das du lange nicht brauchst.' },
     ],
     quiz: [
-      { q: 'Du sparst jeden Monat 25 €. Der Kurs fällt. Was passiert beim nächsten Kauf?', o: ['Du bekommst für 25 € mehr Anteile', 'Der Sparplan wird gelöscht', 'Du bekommst für 25 € weniger Anteile'], a: 0, why: 'Ist der Kurs niedriger, bekommst du für denselben Betrag mehr Anteile.', hint: 'Niedriger Preis: Wie viele Stücke bekommst du für 25 €?' },
+      { q: 'Du sparst jeden Monat 25 €. Der Kurs fällt. Was passiert beim nächsten Kauf?', o: ['Du bekommst für 25 € mehr Anteile', 'Der Sparplan wird gelöscht', 'Du bekommst für 25 € weniger Anteile'], a: 0, why: 'Ist der Kurs niedriger, bekommst du für denselben Betrag mehr Anteile.', hint: 'Niedriger Preis: Wie viele Stücke bekommst du für 25 €?', drill: 'sparplan' },
       { type: 'tf', q: 'Für einen Sparplan musst du den perfekten Einstiegszeitpunkt finden.', a: false, why: 'Genau das musst du nicht: Du kaufst regelmäßig und musst nicht raten, wann der Kurs am tiefsten ist.', hint: 'Wann kaufst du bei einem Sparplan: einmal oder regelmäßig?' },
       { type: 'fill', q: 'Setze die richtigen Wörter ein.', text: 'Ein Sparplan in einen ___ verteilt dein Geld auf viele ___.', bank: ['Firmen', 'Steuern', 'ETF'], answer: ['ETF', 'Firmen'], why: 'Ein ETF bündelt viele Firmen, so streust du dein Geld.', hint: 'Welches Paket enthält viele Firmen?' },
       { type: 'match', q: 'Verbinde jeden Begriff mit seiner Bedeutung.', pairs: [['Sparplan', 'Fester Betrag, jeden Monat'], ['ETF', 'Ein Paket aus vielen Aktien'], ['Zinseszins', 'Zinsen auf deine Zinsen'], ['Streuung', 'Nicht alles in einen Korb']], why: 'Mit einem Sparplan in einen ETF nutzt du Streuung und Zinseszins.', hint: 'Regelmäßig, Paket, Schneeball, Korb.' },
