@@ -49,8 +49,8 @@ const Btn = ({ t, go, alt, off, icon }: any) => (
 function Picker({ onPick, onMarkets }: any) {
   return (
     <>
-      <Text style={D.hi}>Zeitreise</Text>
-      <Text style={D.sub}>Spiel ein ganzes Börsenjahr in ein paar Minuten durch.</Text>
+      <Text style={D.hi}>Freies Börsenjahr</Text>
+      <Text style={D.sub}>Ohne Mission: Du kaufst und verkaufst selbst und spulst ein ganzes Jahr vor.</Text>
       <View style={D.intro}>
         {[
           ['play-forward', 'Du spulst Woche für Woche vor und siehst, was mit deinem Geld passiert.'],
@@ -203,7 +203,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
 
   return (
     <>
-      <Text style={D.hi}>Zeitreise</Text>
+      <Text style={D.hi}>Freies Börsenjahr</Text>
       <Text style={D.sub}>Woche {d.w} von {M.WEEKS} · Szenario {sc.name} · ausgedachte Kurse</Text>
 
       <View style={D.total}>

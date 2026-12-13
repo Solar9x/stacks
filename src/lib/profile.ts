@@ -10,11 +10,13 @@ export type Profile = {
   dayXp: number; dayId: number; dailyGoal: number; goalDay: number;
   // Gelöste Mini-Übungen (src/lib/drills.ts). Optional, damit ältere gespeicherte Profile gültig bleiben.
   drills?: string[];
+  // Zeitreise: beste Sterne pro Mission (src/lib/timetravel.ts). Optional, damit ältere gespeicherte Profile gültig bleiben.
+  missions?: Record<string, number>;
 };
 
 export const DAILY_GOALS = [10, 20, 30, 50];
 
-export const emptyProfile: Profile = { name: '', onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: 'robot', badge: '', theme: 'wald', owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0, drills: [] };
+export const emptyProfile: Profile = { name: '', onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: 'robot', badge: '', theme: 'wald', owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0, drills: [], missions: {} };
 
 // Local day number for a UTC timestamp and the client's timezone offset (minutes, as Date#getTimezoneOffset).
 export const dayNumber = (ms: number, tzOffsetMin = 0) => Math.floor((ms - tzOffsetMin * 60000) / 864e5);

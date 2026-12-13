@@ -181,3 +181,29 @@ describe('Mini-Übungen', () => {
     expect(() => L.completeDrill(ctx, 'gibtsnicht')).toThrow('Übung gibt es nicht');
   });
 });
+
+describe('Zeitreise-Missionen', () => {
+  it('belohnt nur neue Sterne und nur nach der passenden Lektion', () => {
+    expect(() => L.completeMission(ctx, 'start', 2)).toThrow('passende Lektion');
+    L.completeLesson(ctx, 'inflation', 0);
+    L.completeLesson(ctx, 'aktie', 0);
+    const first = L.completeMission(ctx, 'start', 2);
+    // 20 Münzen für zwei Sterne (dazu können Münzen aus Level-up oder Abzeichen kommen, die die 15 XP auslösen)
+    expect(first.events.coins).toBeGreaterThanOrEqual(20);
+    expect(first.events.xp).toBe(15);
+    expect(first.profile.missions).toEqual({ start: 2 });
+    const same = L.completeMission(ctx, 'start', 2);
+    expect(same.events.coins).toBe(0);
+    expect(same.events.xp).toBe(0);
+    const coins = L.getProfile(ctx).profile.coins;
+    const better = L.completeMission(ctx, 'start', 3);
+    expect(better.profile.coins - coins).toBeGreaterThanOrEqual(10);
+    expect(better.events.xp).toBe(0);
+    expect(better.profile.missions).toEqual({ start: 3 });
+  });
+
+  it('prüft Mission und Sterne', () => {
+    expect(() => L.completeMission(ctx, 'gibtsnicht', 3)).toThrow('Mission gibt es nicht');
+    expect(() => L.completeMission(ctx, 'start', 4)).toThrow('Ungültiges Ergebnis');
+  });
+});

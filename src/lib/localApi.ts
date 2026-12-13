@@ -12,6 +12,7 @@ import { LEVELS, levelOf } from './levels';
 import type { Depot } from './market';
 import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, rollover, type Profile } from './profile';
 import { FREE, ITEMS, slotValue } from './shop';
+import { missionById, missionReward } from './timetravel';
 
 const PRACTICE_XP = 5, GOAL_BONUS_COINS = 5, STORY = { xp: 5, coins: 10 }, BOSS_COOLDOWN_MS = 90_000, BOSS_DAILY_REWARDS = 10;
 type Events = { levelUp: { lv: number; lines: string[] } | null; achievements: string[]; goalReached: boolean; xp: number; coins: number };
@@ -161,6 +162,21 @@ function completeDrill(id: string) {
   });
 }
 
+// Zeitreise-Mission geschafft: 10 Münzen pro neuem Stern, beim ersten Mal 15 XP. Nur wenn die passende Lektion geschafft ist.
+function completeMission(id: string, stars: number) {
+  const m = missionById(id);
+  if (!m) throw err(422, 'unknown_mission', 'Diese Mission gibt es nicht.');
+  if (!Number.isInteger(stars) || stars < 1 || stars > 3) throw err(422, 'invalid', 'Ungültiges Ergebnis.');
+  return action((d, p, ev) => {
+    const done = (x: string) => p.lessons.includes(x) || (x === 'aktie' && p.lessonDone);
+    if (!done(m.lesson) && !p.unlockAll) throw err(403, 'locked', 'Schließe zuerst die passende Lektion ab.');
+    const best = (p.missions || {})[id] || 0;
+    if (stars <= best) return p;
+    const r = missionReward(best, stars);
+    return grant(d, { ...p, missions: { ...(p.missions || {}), [id]: stars } }, ev, 'mission', id, r.xp, r.coins);
+  });
+}
+
 function storyDone() {
   return action((d, p, ev) => (p.storyDay === today() ? p : grant(d, { ...p, storyDay: today() }, ev, 'story', null, STORY.xp, STORY.coins)));
 }
@@ -240,6 +256,7 @@ export async function localApi(method: string, rawPath: string, body?: any): Pro
   if (method === 'POST' && path === '/api/learning/boss') return bossResult(body);
   if (method === 'POST' && path === '/api/learning/story') return storyDone();
   if (method === 'POST' && (m = path.match(/^\/api\/learning\/drills\/([^/]+)\/complete$/))) return completeDrill(decodeURIComponent(m[1]));
+  if (method === 'POST' && (m = path.match(/^\/api\/learning\/missions\/([^/]+)\/complete$/))) return completeMission(decodeURIComponent(m[1]), Number(body?.stars));
   if (method === 'POST' && (m = path.match(/^\/api\/shop\/([^/]+)$/))) return shop(decodeURIComponent(m[1]));
   if (method === 'POST' && path === '/api/learning/reset') return action((_d, p) => freshProfile(p));
   if (method === 'POST' && path === '/api/dev/reset-all') { mem = fresh(); persist(); return action((_d, p) => p); }

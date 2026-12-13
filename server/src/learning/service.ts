@@ -9,6 +9,7 @@ import { LEVELS, levelOf } from '../../../src/lib/levels';
 import type { Depot } from '../../../src/lib/market';
 import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, rollover, type Profile } from '../../../src/lib/profile';
 import { FREE, ITEMS, slotValue } from '../../../src/lib/shop';
+import { missionById, missionReward } from '../../../src/lib/timetravel';
 
 export const PRACTICE_XP = 5; // repeating a finished lesson, once per lesson and day
 export const STORY = { xp: 5, coins: 10 };
@@ -185,6 +186,22 @@ export function completeDrill(c: Ctx, drillId: string) {
     const solved = p.drills || [];
     if (solved.includes(drillId)) return p;
     return grant(c, { ...p, drills: [...solved, drillId] }, ev, 'drill', drillId, DRILL_XP, 0);
+  });
+}
+
+// Zeitreise-Mission geschafft. Sie läuft auf dem Gerät, darum gibt es Münzen nur für neue Sterne (höchstens 3 pro Mission)
+// und nur, wenn die passende Lektion geschafft ist.
+export function completeMission(c: Ctx, missionId: string, stars: number) {
+  const m = missionById(missionId);
+  if (!m) throw new LearningError(422, 'unknown_mission', 'Diese Mission gibt es nicht.');
+  if (!Number.isInteger(stars) || stars < 1 || stars > 3) throw new LearningError(422, 'invalid', 'Ungültiges Ergebnis.');
+  return action(c, (p, ev) => {
+    const done = (id: string) => p.lessons.includes(id) || (id === 'aktie' && p.lessonDone);
+    if (!done(m.lesson) && !(c.devTools && p.unlockAll)) throw new LearningError(403, 'locked', 'Schließe zuerst die passende Lektion ab.');
+    const best = (p.missions || {})[missionId] || 0;
+    if (stars <= best) return p;
+    const r = missionReward(best, stars);
+    return grant(c, { ...p, missions: { ...(p.missions || {}), [missionId]: stars } }, ev, 'mission', missionId, r.xp, r.coins);
   });
 }
 

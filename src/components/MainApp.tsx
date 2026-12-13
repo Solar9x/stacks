@@ -21,6 +21,8 @@ import BossFight from './Boss';
 import { learned } from '../lib/boss';
 import { Stories } from './Stories';
 import { DailyGoal } from './DailyGoal';
+import TimeTravel from './TimeTravel';
+import { MISSIONS } from '../lib/timetravel';
 import { resumeText, savedValid } from '../lib/progress';
 import { Hearts, useHearts } from '../lib/hearts';
 import { ITEMS } from '../lib/shop';
@@ -257,7 +259,9 @@ const [boss, setBoss] = useState(false); // Boss-Fight offen?
 const [hubSheet, setHubSheet] = useState(false); // Fenster aus „Mehr“ offen (Shop, Ränge, Story, Einstellungen)?
 // Nur ein Fenster auf einmal: Auf dem iPhone friert die App ein, wenn sich ein Fenster über ein anderes legt.
 // Glückwünsche und „Keine Leben mehr“ warten, bis alle anderen Fenster zu sind, plus eine kurze Pause fürs Schließen.
-const sheetOpen = hubSheet || boss || !!drillOpen || !!drillOffer || lvOpen;
+const [ttSheet, setTtSheet] = useState(false); // Zeitreise-Mission im Vollbild offen?
+const [ttReq, setTtReq] = useState<{ n: number; id: string } | null>(null); // Mission von außen öffnen (nach einer Lektion)
+const sheetOpen = hubSheet || boss || !!drillOpen || !!drillOffer || lvOpen || ttSheet;
 const [overlayFree, setOverlayFree] = useState(true);
 useEffect(() => {
 if (sheetOpen) { setOverlayFree(false); return; }
@@ -471,10 +475,13 @@ if (tab !== 'learn' && inst) {
 body = <InstrumentScreen key={inst} k={inst} cfg={cfg} portfolio={pf.p} onBack={() => setInst(null)} onTraded={onTraded} onLearn={learnLesson} onEvents={act.apply} onReload={() => { pf.reload(); }} />;
 } else if (tab === 'markets') {
 body = LOCAL_MODE ? <RealMarkets unlocked={realOpen} onLesson={learnLesson} onPath={() => go('path')} /> : <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
+} else if (tab === 'depot' && LOCAL_MODE && !scen) {
+// Ohne Konto ist der dritte Reiter die Zeitreise mit Missionen. Das freie Börsenjahr (scen) liegt darunter.
+body = <TimeTravel P={P} act={act} canPlay={(id) => isDone(id) || !!P.unlockAll} onLesson={learnLesson} onFree={() => setScen(true)} onSheet={setTtSheet} req={ttReq} />;
 } else if (tab === 'depot' && (scen || LOCAL_MODE)) {
 body = (
 <>
-<View style={s.topRow}><BackBtn onPress={() => (LOCAL_MODE ? setTab('learn') : setScen(false))} /><Text style={s.sub}>{LOCAL_MODE ? 'Ausgedachte Kurse · kein echtes Geld' : 'Übungs-Szenarien · simulierte Kurse'}</Text></View>
+<View style={s.topRow}><BackBtn onPress={() => setScen(false)} /><Text style={s.sub}>{LOCAL_MODE ? 'Freies Börsenjahr · ausgedachte Kurse' : 'Übungs-Szenarien · simulierte Kurse'}</Text></View>
 <View style={{ height: 14 }} />
 <Depot dep={dep} onLearn={() => setTab('learn')} onMarkets={() => setTab('markets')} />
 </>
@@ -636,6 +643,18 @@ body = (
 {gainCoins > 0 && <Text style={[s.sub, { textAlign: 'center' }]}>+{gainCoins} Münzen</Text>}
 {gain > 0 && isDone(cur.id) && gain < cur.xp && <Text style={[s.sub, { textAlign: 'center' }]}>Wiederholen bringt einmal am Tag Übungs-XP.</Text>}
 <View style={[s.card, { marginTop: 18, justifyContent: 'center' }]}><Text style={[s.p, { textAlign: 'center', marginTop: 0 }]}>{cur.reward}</Text></View>
+{/* Lektion und Übung hängen zusammen: Passt eine Zeitreise-Mission zu dieser Lektion, wird sie hier angeboten */}
+{LOCAL_MODE && MISSIONS.filter((mi) => mi.lesson === cur.id).map((mi) => (
+<Tap key={mi.id} onPress={() => { setScr('home'); setTab('depot'); setTimeout(() => setTtReq({ n: Date.now(), id: mi.id }), 450); }} style={s.ttOffer} accessibilityLabel={'Zeitreise: ' + mi.n}>
+<View style={[s.ttOfferIc, { backgroundColor: mi.c[0] }]}><Ionicons name={mi.icon as any} size={24} color="#fff" /></View>
+<View style={{ flex: 1 }}>
+<Text style={s.ttOfferK}>{(P.missions || {})[mi.id] ? 'Zeitreise-Mission' : 'Neue Zeitreise-Mission frei!'}</Text>
+<Text style={s.ttOfferT}>{mi.n}</Text>
+<Text style={s.ttOfferS}>{mi.pitch}</Text>
+</View>
+<Ionicons name="play-circle" size={30} color={C.green} />
+</Tap>
+))}
 {(!LOCAL_MODE || realOpen) && <Btn t="An echten Märkten ausprobieren" go={() => { setScr('home'); setTab('markets'); }} />}
 <Btn t="Zurück zur Übersicht" alt go={() => setScr('home')} />
 </Appear>
@@ -744,6 +763,12 @@ total: { backgroundColor: C.deep, borderRadius: 24, padding: 18, marginTop: 16, 
 totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
 totalN: { color: '#fff', fontSize: 42, fontWeight: '900', letterSpacing: -1.5, marginVertical: 2 },
 toast: { position: 'absolute', top: 56, left: 16, right: 16, backgroundColor: C.pill, borderRadius: 16, padding: 16, ...floatLift },
+// Angebot der passenden Zeitreise-Mission nach einer Lektion
+ttOffer: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 2, borderColor: C.accent, padding: 14, marginTop: 14 },
+ttOfferIc: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+ttOfferK: { color: C.green, fontSize: 12.5, fontWeight: '900' },
+ttOfferT: { color: C.ink, fontSize: 17, fontWeight: '900', marginTop: 1 },
+ttOfferS: { color: C.mute, fontSize: 13.5, lineHeight: 18, marginTop: 2 },
 toastT: { color: '#fff', fontWeight: '700', fontSize: 15.5, lineHeight: 21 },
 sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 24, paddingBottom: 36, alignItems: 'center' },
 });

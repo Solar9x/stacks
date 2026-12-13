@@ -602,6 +602,10 @@ export function createApp(deps: AppDeps) {
   });
   app.post('/api/learning/story', (c) => c.json(withStats(c, L.storyDone(lctx(c)))));
   app.post('/api/learning/drills/:id/complete', (c) => c.json(withStats(c, L.completeDrill(lctx(c), c.req.param('id')))));
+  app.post('/api/learning/missions/:id/complete', async (c) => {
+    const b = await body(c, z.object({ stars: z.number().int() }));
+    return c.json(withStats(c, L.completeMission(lctx(c), c.req.param('id'), b.stars)));
+  });
   app.post('/api/learning/reset', (c) => c.json(withStats(c, L.resetPath(lctx(c)))));
   app.post('/api/dev/reset-all', (c) => c.json(withStats(c, L.resetAll(lctx(c)))));
   app.post('/api/dev/grant', async (c) => {

@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { MISSIONS, missionReward, path, whatIf } from '../../src/lib/timetravel';
+import { LESSONS } from '../../src/components/Lessons';
+
+const combos = (m: (typeof MISSIONS)[number]) =>
+  m.decisions.reduce<Record<string, string>[]>((acc, d) => acc.flatMap((p) => d.choices.map((c) => ({ ...p, [d.id]: c.id }))), [{}]);
+
+describe('Zeitreise', () => {
+  it('path hits the fixed points exactly', () => {
+    const p = path([[0, 1], [10, 0.7], [20, 1.2]], 20, 0.05, 3);
+    expect(p).toHaveLength(21);
+    expect(p[0]).toBeCloseTo(1, 6);
+    expect(p[10]).toBeCloseTo(0.7, 6);
+    expect(p[20]).toBeCloseTo(1.2, 6);
+  });
+
+  it('every mission belongs to a real lesson and has a full timeline', () => {
+    const ids = new Set(LESSONS.map((l) => l.id));
+    for (const m of MISSIONS) {
+      expect(ids.has(m.lesson)).toBe(true);
+      for (const p of combos(m)) {
+        const r = m.run(p);
+        expect(r.v).toHaveLength(m.steps + 1);
+        expect(r.v.every((x) => Number.isFinite(x) && x >= 0)).toBe(true);
+        expect([1, 2, 3]).toContain(m.stars(p));
+        expect(m.verdict(p).length).toBeGreaterThan(10);
+      }
+    }
+  });
+
+  it('a decision never changes what happened before it', () => {
+    for (const m of MISSIONS) {
+      for (const d of m.decisions) {
+        const runs = d.choices.map((c) => m.run({ [d.id]: c.id }).v);
+        for (const v of runs) expect(v.slice(0, d.at + 1)).toEqual(runs[0].slice(0, d.at + 1));
+      }
+    }
+  });
+
+  it('the choice that fits the lesson gets 3 stars', () => {
+    const best = (id: string) => MISSIONS.find((m) => m.id === id)!;
+    expect(best('crash').stars({ move: 'sell' })).toBe(1);
+    expect(best('crash').stars({ move: 'hold' })).toBe(3);
+    expect(best('gebuehren').stars({ fund: 'cheap' })).toBe(3);
+    expect(best('schneeball').stars({ start: 'now', gains: 'keep' })).toBe(3);
+    expect(whatIf(best('hype'), { jump: 'plan' }).find((x) => x.mine)?.stars).toBe(3);
+  });
+
+  it('rewards only new stars', () => {
+    expect(missionReward(0, 2)).toEqual({ xp: 15, coins: 20 });
+    expect(missionReward(2, 3)).toEqual({ xp: 0, coins: 10 });
+    expect(missionReward(3, 2)).toEqual({ xp: 0, coins: 0 });
+  });
+
+  it('prints the end values for a quick look', () => {
+    for (const m of MISSIONS) {
+      const out = combos(m).map((p) => JSON.stringify(p) + ' -> ' + Math.round(m.run(p).v[m.steps]) + ' (' + m.stars(p) + '*)');
+      console.log(m.id, '\n  ' + out.join('\n  '));
+    }
+  });
+});

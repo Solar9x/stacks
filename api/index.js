@@ -270,26 +270,26 @@ var throwNestingLimitExceeded = () => {
 };
 
 // server/node_modules/hono/dist/utils/url.js
-var splitPath = (path) => {
-  const paths = path.split("/");
+var splitPath = (path2) => {
+  const paths = path2.split("/");
   if (paths[0] === "") paths.shift();
   return paths;
 };
 var splitRoutingPath = (routePath) => {
-  const { groups, path } = extractGroupsFromPath(routePath);
-  const paths = splitPath(path);
+  const { groups, path: path2 } = extractGroupsFromPath(routePath);
+  const paths = splitPath(path2);
   return replaceGroupMarks(paths, groups);
 };
-var extractGroupsFromPath = (path) => {
+var extractGroupsFromPath = (path2) => {
   const groups = [];
-  path = path.replace(/\{[^}]+\}/g, (match2, index) => {
+  path2 = path2.replace(/\{[^}]+\}/g, (match2, index) => {
     const mark = `@${index}`;
     groups.push([mark, match2]);
     return mark;
   });
   return {
     groups,
-    path
+    path: path2
   };
 };
 var replaceGroupMarks = (paths, groups) => {
@@ -352,8 +352,8 @@ var getPath = (request) => {
       const queryIndex = url2.indexOf("?", i);
       const hashIndex = url2.indexOf("#", i);
       const end = queryIndex === -1 ? hashIndex === -1 ? void 0 : hashIndex : hashIndex === -1 ? queryIndex : Math.min(queryIndex, hashIndex);
-      const path = url2.slice(start, end);
-      return tryDecodeURI(path.includes("%25") ? path.replace(/%25/g, "%2525") : path);
+      const path2 = url2.slice(start, end);
+      return tryDecodeURI(path2.includes("%25") ? path2.replace(/%25/g, "%2525") : path2);
     } else if (charCode === 63 || charCode === 35) break;
   }
   return url2.slice(start, i);
@@ -375,9 +375,9 @@ var mergePath = (base, sub2, ...rest) => {
   if (rest.length) sub2 = mergePath(sub2, ...rest);
   return `${base?.[0] === "/" ? "" : "/"}${base}${sub2 === "/" ? "" : `${base?.at(-1) === "/" ? "" : "/"}${sub2?.[0] === "/" ? sub2.slice(1) : sub2}`}`;
 };
-var checkOptionalParameter = (path) => {
-  if (path.charCodeAt(path.length - 1) !== 63 || !path.includes(":")) return null;
-  const segments = path.split("/");
+var checkOptionalParameter = (path2) => {
+  if (path2.charCodeAt(path2.length - 1) !== 63 || !path2.includes(":")) return null;
+  const segments = path2.split("/");
   const results = [];
   let basePath = "";
   segments.forEach((segment) => {
@@ -488,9 +488,9 @@ var HonoRequest = class {
   */
   path;
   bodyCache = {};
-  constructor(request, path = "/", matchResult = [[]]) {
+  constructor(request, path2 = "/", matchResult = [[]]) {
     this.raw = request;
-    this.path = path;
+    this.path = path2;
     this.#matchResult = matchResult;
   }
   param(key) {
@@ -1183,7 +1183,7 @@ var COMPOSED_HANDLER = "__COMPOSED_HANDLER";
 // server/node_modules/hono/dist/utils/mount.js
 var getPathPrefixLength = (c, pathPrefix, routePath) => {
   if (!/[:*]/.test(pathPrefix)) return pathPrefix.length;
-  const path = c.req.path;
+  const path2 = c.req.path;
   const matchResult = c.req[GET_MATCH_RESULT];
   const paramNames = /* @__PURE__ */ new Set();
   let length = 0;
@@ -1198,8 +1198,8 @@ var getPathPrefixLength = (c, pathPrefix, routePath) => {
       const value = matchResult.length === 2 ? matchResult[1][matchResult[0][c.req.routeIndex][1][pattern[1]]] : matchResult[0][c.req.routeIndex][1][pattern[1]];
       length += value.length + 1;
     } else if (pattern || part.endsWith("*")) {
-      const end = path.indexOf("/", length + 1);
-      length = end === -1 ? path.length : end;
+      const end = path2.indexOf("/", length + 1);
+      length = end === -1 ? path2.length : end;
     } else length += part.length + 1;
   }
   return length;
@@ -1251,8 +1251,8 @@ var Hono = class Hono2 {
         return this;
       };
     });
-    this.on = (method, path, ...handlers) => {
-      for (const p of [path].flat()) {
+    this.on = (method, path2, ...handlers) => {
+      for (const p of [path2].flat()) {
         this.#path = p;
         for (const m of [method].flat()) {
           const methodName = m.toUpperCase();
@@ -1306,8 +1306,8 @@ var Hono = class Hono2 {
   * app.route("/api", app2) // GET /api/user
   * ```
   */
-  route(path, app2) {
-    const subApp = this.basePath(path);
+  route(path2, app2) {
+    const subApp = this.basePath(path2);
     app2.routes.map((r) => {
       let handler;
       if (app2.errorHandler === errorHandler) handler = r.handler;
@@ -1332,9 +1332,9 @@ var Hono = class Hono2 {
   * const api = new Hono().basePath('/api')
   * ```
   */
-  basePath(path) {
+  basePath(path2) {
     const subApp = this.#clone();
-    subApp._basePath = mergePath(this._basePath, path);
+    subApp._basePath = mergePath(this._basePath, path2);
     return subApp;
   }
   /**
@@ -1410,7 +1410,7 @@ var Hono = class Hono2 {
   * })
   * ```
   */
-  mount(path, applicationHandler, options) {
+  mount(path2, applicationHandler, options) {
     let replaceRequest;
     let optionHandler;
     if (options) {
@@ -1432,25 +1432,25 @@ var Hono = class Hono2 {
       }
       return [c.env, executionContext];
     };
-    const mergedPath = mergePath(this._basePath, path);
+    const mergedPath = mergePath(this._basePath, path2);
     const defaultReplaceRequest = (c) => createMountedRequest(c, mergedPath.replace(/\/$/, ""), mergePath(mergedPath, "*"));
     const handler = async (c, next) => {
       const res = await applicationHandler(replaceRequest ? replaceRequest(c.req.raw) : defaultReplaceRequest(c), ...getOptions(c));
       if (res) return res;
       await next();
     };
-    this.#addRoute("ALL", mergePath(path, "*"), handler);
+    this.#addRoute("ALL", mergePath(path2, "*"), handler);
     return this;
   }
-  #addRoute(method, path, handler, baseRoutePath) {
-    path = mergePath(this._basePath, path);
+  #addRoute(method, path2, handler, baseRoutePath) {
+    path2 = mergePath(this._basePath, path2);
     const r = {
       basePath: baseRoutePath !== void 0 ? mergePath(this._basePath, baseRoutePath) : this._basePath,
-      path,
+      path: path2,
       method,
       handler
     };
-    this.router.add(method, path, [handler, r]);
+    this.router.add(method, path2, [handler, r]);
     this.routes.push(r);
   }
   #handleError(err2, c) {
@@ -1459,10 +1459,10 @@ var Hono = class Hono2 {
   }
   #dispatch(request, executionCtx, env, method) {
     if (method === "HEAD") return (async () => new Response(null, await this.#dispatch(request, executionCtx, env, "GET")))();
-    const path = this.getPath(request, { env });
-    const matchResult = this.router.match(method, path);
+    const path2 = this.getPath(request, { env });
+    const matchResult = this.router.match(method, path2);
     const c = new Context(request, {
-      path,
+      path: path2,
       matchResult,
       env,
       executionCtx,
@@ -1550,19 +1550,19 @@ var createNullObject = () => /* @__PURE__ */ Object.create(null);
 
 // server/node_modules/hono/dist/router/reg-exp-router/matcher.js
 var emptyParam = [];
-function match(method, path) {
+function match(method, path2) {
   const matchers = this.buildAllMatchers();
-  const match2 = ((method2, path2) => {
+  const match2 = ((method2, path3) => {
     const matcher = matchers[method2] || matchers["ALL"];
-    const staticMatch = matcher[2][path2];
+    const staticMatch = matcher[2][path3];
     if (staticMatch) return staticMatch;
-    const match3 = path2.match(matcher[0]);
+    const match3 = path3.match(matcher[0]);
     if (!match3) return [[], emptyParam];
     const index = match3.indexOf("", 1);
     return [matcher[1][index], match3];
   });
   this.match = match2;
-  return match2(method, path);
+  return match2(method, path2);
 }
 
 // server/node_modules/hono/dist/router/reg-exp-router/node.js
@@ -1655,11 +1655,11 @@ var Trie = class {
   #root = new Node();
   #index = 0;
   paths = createNullObject();
-  insert(path, isStatic) {
+  insert(path2, isStatic) {
     const keys = [];
     if (isStatic) {
-      this.#root.insert(path.split(""), -1, [], this.#context, keys);
-      this.paths[path] = [
+      this.#root.insert(path2.split(""), -1, [], this.#context, keys);
+      this.paths[path2] = [
         -1,
         [],
         keys
@@ -1668,7 +1668,7 @@ var Trie = class {
     }
     const paramAssoc = [];
     const groups = [];
-    let markedPath = path;
+    let markedPath = path2;
     for (let i = 0; ; ) {
       let replaced = false;
       markedPath = markedPath.replace(/\{(?:\{[\d,]+\}|[^}])+\}/g, (m) => {
@@ -1689,7 +1689,7 @@ var Trie = class {
       }
     }
     this.#root.insert(tokens, this.#index, paramAssoc, this.#context, keys);
-    this.paths[path] = [
+    this.paths[path2] = [
       this.#index++,
       paramAssoc,
       keys
@@ -1742,14 +1742,14 @@ var RegExpRouter = class {
     this.#handlers = { ["ALL"]: [] };
     this.#tries = { ["ALL"]: new Trie() };
   }
-  #insertPath(method, path) {
+  #insertPath(method, path2) {
     try {
-      this.#tries[method].insert(path, !/\*|\/:/.test(path));
+      this.#tries[method].insert(path2, !/\*|\/:/.test(path2));
     } catch (e) {
-      throw e === PATH_ERROR ? new UnsupportedPathError(path) : e;
+      throw e === PATH_ERROR ? new UnsupportedPathError(path2) : e;
     }
   }
-  add(method, path, handler) {
+  add(method, path2, handler) {
     const handlers = this.#handlers;
     if (!handlers) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
     const tries = this.#tries;
@@ -1758,12 +1758,12 @@ var RegExpRouter = class {
       handlers[method] = [...handlers["ALL"]];
       for (const p in tries["ALL"].paths) this.#insertPath(method, p);
     }
-    if (path === "/*") path = "*";
+    if (path2 === "/*") path2 = "*";
     const methods = method === "ALL" ? Object.keys(handlers) : [method];
-    const paths = checkOptionalParameter(path) || [path];
-    for (const path2 of paths) for (const m of methods) {
-      if (!tries[m].paths[path2]) this.#insertPath(m, path2);
-      handlers[m].push([handler, path2]);
+    const paths = checkOptionalParameter(path2) || [path2];
+    for (const path3 of paths) for (const m of methods) {
+      if (!tries[m].paths[path3]) this.#insertPath(m, path3);
+      handlers[m].push([handler, path3]);
     }
   }
   match = match;
@@ -1788,14 +1788,14 @@ var RegExpRouter = class {
       }, createNullObject())];
     });
     const wildcards = Object.keys(own2).filter((p) => endsWithWildcard(trie.paths[p][2]));
-    for (const path in trie.paths) {
-      const [index, , keys] = trie.paths[path];
-      const indexes = [...own2[path]];
-      for (const p of wildcards) if (p !== path && covers(trie.paths[p][2], keys)) indexes.push(...own2[p]);
+    for (const path2 in trie.paths) {
+      const [index, , keys] = trie.paths[path2];
+      const indexes = [...own2[path2]];
+      for (const p of wildcards) if (p !== path2 && covers(trie.paths[p][2], keys)) indexes.push(...own2[p]);
       const data = indexes.sort((a, b) => a - b).map((i) => entries[i]);
       if (index === -1) {
         const last = Math.max(-1, ...data.flatMap(([, map2]) => Object.values(map2)));
-        staticMap[path] = [data, last === -1 ? emptyParam : path.match(regexp).slice(0, last + 1)];
+        staticMap[path2] = [data, last === -1 ? emptyParam : path2.match(regexp).slice(0, last + 1)];
       } else handlerData[index] = data;
     }
     return [
@@ -1814,15 +1814,15 @@ var SmartRouter = class {
   constructor(init) {
     this.#routers = init.routers;
   }
-  add(method, path, handler) {
+  add(method, path2, handler) {
     if (!this.#routes) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
     this.#routes.push([
       method,
-      path,
+      path2,
       handler
     ]);
   }
-  match(method, path) {
+  match(method, path2) {
     if (!this.#routes) throw new Error("Fatal error");
     const routers = this.#routers;
     const routes = this.#routes;
@@ -1833,7 +1833,7 @@ var SmartRouter = class {
       const router = routers[i];
       try {
         for (let i2 = 0, len3 = routes.length; i2 < len3; i2++) router.add(...routes[i2]);
-        res = router.match(method, path);
+        res = router.match(method, path2);
       } catch (e) {
         if (e instanceof UnsupportedPathError) continue;
         throw e;
@@ -1862,9 +1862,9 @@ var Node3 = class Node4 {
   #patterns = [];
   #pattern;
   #params = emptyParams;
-  insert(method, path, handler) {
+  insert(method, path2, handler) {
     let curNode = this;
-    const parts = splitRoutingPath(path);
+    const parts = splitRoutingPath(path2);
     const possibleKeys = /* @__PURE__ */ new Set();
     let i = 0;
     for (const p of parts) {
@@ -1900,11 +1900,11 @@ var Node3 = class Node4 {
       }
     }
   }
-  search(method, path) {
+  search(method, path2) {
     const handlerSets = [];
     this.#params = emptyParams;
     let curNodes = [this];
-    const parts = splitPath(path);
+    const parts = splitPath(path2);
     const curNodesQueue = [];
     const len2 = parts.length;
     let partOffsets = null;
@@ -1940,13 +1940,13 @@ var Node3 = class Node4 {
           if (matcher !== true) {
             if (!partOffsets) {
               partOffsets = [];
-              let offset = path[0] === "/" ? 1 : 0;
+              let offset = path2[0] === "/" ? 1 : 0;
               for (let p = 0; p < len2; p++) {
                 partOffsets[p] = offset;
                 offset += parts[p].length + 1;
               }
             }
-            const restPathString = path.slice(partOffsets[i]);
+            const restPathString = path2.slice(partOffsets[i]);
             const m = matcher.exec(restPathString);
             if (m) {
               if (!Object.hasOwn(params, name)) params[name] = m[0];
@@ -1987,11 +1987,11 @@ var Node3 = class Node4 {
 var TrieRouter = class {
   name = "TrieRouter";
   #node = new Node3();
-  add(method, path, handler) {
-    for (const result of checkOptionalParameter(path) || [path]) this.#node.insert(method, result, handler);
+  add(method, path2, handler) {
+    for (const result of checkOptionalParameter(path2) || [path2]) this.#node.insert(method, result, handler);
   }
-  match(method, path) {
-    return this.#node.search(method, path);
+  match(method, path2) {
+    return this.#node.search(method, path2);
   }
 };
 
@@ -3045,10 +3045,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path) {
-  if (!path)
+function getElementAtPath(obj, path2) {
+  if (!path2)
     return obj;
-  return path.reduce((acc, key) => acc?.[key], obj);
+  return path2.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -3388,11 +3388,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path, issues) {
+function prefixIssues(path2, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path);
+    iss.path.unshift(path2);
     return iss;
   });
 }
@@ -3854,16 +3854,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path = []) => {
+  const processError = (error63, path2 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else {
-        const fullpath = [...path, ...issue2.path];
+        const fullpath = [...path2, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -3902,17 +3902,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path = []) => {
+  const processError = (error63, path2 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path2, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path2, ...issue2.path]);
       } else {
-        const fullpath = [...path, ...issue2.path];
+        const fullpath = [...path2, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -3951,8 +3951,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path) {
+  const path2 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path2) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -5737,7 +5737,7 @@ function handleCatchall(proms, input2, payload, ctx, def, inst, abortEarly) {
     }
     const r = _catchall.run({ value: input2[key], issues: [] }, ctx);
     if (r instanceof Promise) {
-      proms.push(r.then((r2) => handlePropertyResult(r2, payload, key, input2, optin, optout)));
+      proms.push(r.then((r3) => handlePropertyResult(r3, payload, key, input2, optin, optout)));
     } else {
       handlePropertyResult(r, payload, key, input2, optin, optout);
     }
@@ -5825,7 +5825,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
       const optout = el._zod.optout;
       const r = el._zod.run({ value: input2[key], issues: [] }, ctx);
       if (r instanceof Promise) {
-        proms.push(r.then((r2) => handlePropertyResult(r2, payload, key, input2, optin, optout)));
+        proms.push(r.then((r3) => handlePropertyResult(r3, payload, key, input2, optin, optout)));
       } else {
         handlePropertyResult(r, payload, key, input2, optin, optout);
       }
@@ -7252,7 +7252,7 @@ var $ZodCustom = /* @__PURE__ */ $constructor("$ZodCustom", (inst, def) => {
     const input2 = payload.value;
     const r = def.fn(input2);
     if (r instanceof Promise) {
-      return r.then((r2) => handleRefineResult(r2, payload, input2, inst));
+      return r.then((r3) => handleRefineResult(r3, payload, input2, inst));
     }
     handleRefineResult(r, payload, input2, inst);
     return;
@@ -21090,13 +21090,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path = ref.slice(1).split("/").filter(Boolean);
-  if (path.length === 0) {
+  const path2 = ref.slice(1).split("/").filter(Boolean);
+  if (path2.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path[0] === defsKey) {
-    const key = path[1] === void 0 ? void 0 : decodeJSONPointerSegment(path[1]);
+  if (path2[0] === defsKey) {
+    const key = path2[1] === void 0 ? void 0 : decodeJSONPointerSegment(path2[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -22694,17 +22694,17 @@ var MIGRATIONS = [
   ALTER TABLE positions ADD COLUMN stop_loss TEXT;
   `
 ];
-function openDb(path, options) {
+function openDb(path2, options) {
   if (options?.readOnly) {
-    const db2 = new import_node_sqlite.DatabaseSync(path, { readOnly: true });
+    const db2 = new import_node_sqlite.DatabaseSync(path2, { readOnly: true });
     db2.exec("PRAGMA foreign_keys = ON;");
     db2.exec("PRAGMA query_only = ON;");
     return db2;
   }
-  if (path !== ":memory:") (0, import_node_fs.mkdirSync)((0, import_node_path.dirname)(path), { recursive: true });
-  const db = new import_node_sqlite.DatabaseSync(path);
+  if (path2 !== ":memory:") (0, import_node_fs.mkdirSync)((0, import_node_path.dirname)(path2), { recursive: true });
+  const db = new import_node_sqlite.DatabaseSync(path2);
   db.exec("PRAGMA foreign_keys = ON;");
-  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+  if (path2 !== ":memory:") db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
   migrate(db);
   return db;
 }
@@ -23629,7 +23629,7 @@ var LESSONS = [
       { q: "Alle wollen ihre Aktie loswerden und kaum jemand kauft. Was passiert?", o: ["Der Preis steigt", "Der Preis bleibt gleich", "Der Preis sinkt"], a: 2, why: "Zu viele Verk\xE4ufer dr\xFCcken den Preis.", hint: "Stell dir ein Sammelk\xE4rtchen vor, das keiner mehr will." },
       { type: "fill", q: "Setze das richtige Wort ein.", text: "Eine ___ ist ein winziges St\xFCck einer Firma.", bank: ["Steuer", "Aktie", "Rechnung"], answer: ["Aktie"], why: "Mit einer Aktie geh\xF6rt dir ein Mini-St\xFCck der Firma.", hint: "Denk an das Pizzast\xFCck." }
     ],
-    reward: "Du wei\xDFt jetzt, was eine Aktie ist.\nDein Depot ist frei: 1.000 \u20AC Spielgeld wartet!"
+    reward: "Du wei\xDFt jetzt, was eine Aktie ist.\nIn der Zeitreise wartet Spielgeld auf dich!"
   },
   // 3 ------------------------------------------------------------
   {
@@ -23651,7 +23651,7 @@ var LESSONS = [
       { q: "Wo liegen deine gekauften Aktien?", o: ["Im Briefkasten", "In deinem Depot", "Unter dem Kopfkissen"], a: 1, why: "Das Depot ist das Konto f\xFCr deine Aktien.", hint: "Es ist wie ein Konto, nur f\xFCr Aktien." },
       { type: "match", q: "Verbinde jeden Begriff mit seiner Bedeutung.", pairs: [["B\xF6rse", "Marktplatz f\xFCr Aktien"], ["Depot", "Konto f\xFCr deine Aktien"], ["Kurs", "Aktueller Preis einer Aktie"]], why: "Die B\xF6rse ist der Marktplatz, das Depot dein Konto und der Kurs der Preis.", hint: "Marktplatz, Konto, Preis: Was passt wozu?" }
     ],
-    reward: "Du kennst jetzt den Marktplatz der Aktien.\nIm Depot kannst du ihn live ausprobieren!"
+    reward: "Du kennst jetzt den Marktplatz der Aktien.\nIn der Zeitreise kannst du ihn gefahrlos ausprobieren!"
   },
   // 4 ------------------------------------------------------------
   {
@@ -23673,7 +23673,7 @@ var LESSONS = [
       { type: "fill", q: "Setze das richtige Wort ein.", text: "Geht der Kurs \xFCber l\xE4ngere Zeit nach oben, nennt man das einen ___.", bank: ["Abw\xE4rtstrend", "Seitw\xE4rtstrend", "Aufw\xE4rtstrend"], answer: ["Aufw\xE4rtstrend"], why: "Steigt der Kurs \xFCber l\xE4ngere Zeit, ist das ein Aufw\xE4rtstrend.", hint: "Die Linie geht nach oben." },
       { type: "match", q: "Verbinde jeden Begriff mit seiner Bedeutung.", pairs: [["Aufw\xE4rtstrend", "Kurs steigt \xFCber l\xE4ngere Zeit"], ["Abw\xE4rtstrend", "Kurs f\xE4llt \xFCber l\xE4ngere Zeit"], ["Schwankung", "Wie stark der Kurs springt"], ["Kerze", "Start, Ende, Hoch und Tief"]], why: "Trend ist die Richtung, Schwankung die Sprunghaftigkeit und eine Kerze ein Zeitabschnitt.", hint: "Richtung, Spr\xFCnge und Zeitabschnitt." }
     ],
-    reward: "Du kannst jetzt Charts lesen.\nIm Depot siehst du die Kurse gleich als Linie!"
+    reward: "Du kannst jetzt Charts lesen.\nIn der Zeitreise siehst du die Kurse gleich als Linie!"
   },
   // 5 ------------------------------------------------------------
   {
@@ -23695,7 +23695,7 @@ var LESSONS = [
       { q: "Deine Aktie zahlt keine Dividende. Wie kannst du trotzdem Gewinn machen?", o: ["Gar nicht, ohne Dividende gibt es nie Gewinn", "Nur wenn die Firma pleitegeht", "Wenn der Kurs steigt und du sp\xE4ter verkaufst"], a: 2, why: "Auch ein steigender Kurs bringt dir Gewinn.", hint: "Es gibt noch Weg 1." },
       { type: "tf", q: "Auch eine Aktie ohne Dividende kann dir Gewinn bringen.", a: true, why: "Steigt der Kurs und du verkaufst sp\xE4ter, hast du Kursgewinn.", hint: "Es gibt noch den Kursgewinn." }
     ],
-    reward: "Du kennst jetzt beide Wege, mit Aktien Geld zu verdienen.\nIm Depot gibt es Dividenden alle 13 Wochen!"
+    reward: "Du kennst jetzt beide Wege, mit Aktien Geld zu verdienen.\nIn der Zeitreise gibt es Dividenden alle 13 Wochen!"
   },
   // 6 ------------------------------------------------------------
   {
@@ -23717,7 +23717,7 @@ var LESSONS = [
       { q: "Der ganze Markt rutscht wegen einer Krise ab. Was stimmt?", o: ["Streuung verhindert jeden Verlust", "Auch ein gestreutes Depot kann fallen", "Dann steigen alle Aktien sofort"], a: 1, why: "Streuung hilft, aber sie ist kein Schutzschild.", hint: "Streuung hilft gegen Firmen-Pech, nicht gegen alles." },
       { type: "fill", q: "Setze das richtige Wort ein.", text: "Wer sein Geld auf mehrere Firmen verteilt, nutzt die ___.", bank: ["Inflation", "Streuung", "Dividende"], answer: ["Streuung"], why: "Streuung verteilt das Risiko auf mehrere Firmen.", hint: "Nicht alle Eier in einen Korb." }
     ],
-    reward: "Du wei\xDFt jetzt, warum man nicht alles auf eine Karte setzt.\nProbier es im Depot aus!"
+    reward: "Du wei\xDFt jetzt, warum man nicht alles auf eine Karte setzt.\nProbier es in der Zeitreise aus!"
   },
   // 7 ------------------------------------------------------------
   {
@@ -23739,7 +23739,7 @@ var LESSONS = [
       { q: "Dein Welt-ETF f\xE4llt mal. Warum kann das passieren?", o: ["Weil er kaputt ist", "Weil ihn jemand vergessen hat", "Weil auch ganze M\xE4rkte mal fallen"], a: 2, why: "Ein ETF folgt dem Markt, auch nach unten.", hint: "Er folgt dem Markt, egal wohin der geht." },
       { type: "match", q: "Was passt zusammen?", pairs: [["Einzelaktie", "Ein einzelner Song"], ["ETF", "Die ganze Playlist"], ["Welt-ETF", "Firmen aus vielen L\xE4ndern"]], why: "Einzelaktie = Song, ETF = Playlist, Welt-ETF = Firmen aus aller Welt.", hint: "Song, Playlist, Globus." }
     ],
-    reward: "Du kannst jetzt Einzelaktien und ETFs auseinanderhalten.\nDer Welt-ETF wartet im Depot auf dich!"
+    reward: "Du kannst jetzt Einzelaktien und ETFs auseinanderhalten.\nDer Welt-ETF wartet in der Zeitreise auf dich!"
   },
   // 8 ------------------------------------------------------------
   {
@@ -23783,7 +23783,7 @@ var LESSONS = [
       { type: "fill", q: "Setze das richtige Wort ein.", text: "Wer in der Panik verkauft, macht aus einem Verlust auf dem ___ einen echten Verlust.", bank: ["Konto", "Papier", "Sparbuch"], answer: ["Papier"], why: "Ein Verlust auf dem Papier wird erst beim Verkauf echt.", hint: "Der Verlust steht erst nur auf dem Kontoauszug, nicht in deiner Tasche." },
       { type: "match", q: "Was passt zusammen?", pairs: [["Panikverkauf", "Der Verlust wird echt"], ["Minus 50 %", "Plus 100 % n\xF6tig"], ["Streuung", "Firmen-Pech trifft nicht alles"], ["Plan vor dem Kauf", "Hilft, ruhig zu bleiben"]], why: "Ein Plan und Streuung helfen dir, in Krisen ruhig zu bleiben.", hint: "\xDCberlege, was Panik ausl\xF6st und was dagegen hilft." }
     ],
-    reward: "Du wei\xDFt jetzt, warum Panik teuer wird.\nProbier im Depot das Szenario B\xF6rsen-Krise aus!"
+    reward: "Du wei\xDFt jetzt, warum Panik teuer wird.\nProbier in der Zeitreise das Szenario B\xF6rsen-Krise aus!"
   },
   // 10 ------------------------------------------------------------
   {
@@ -23865,14 +23865,14 @@ var ACH = [
   { id: "reallimit", cat: "boerse", n: "Geduldig mit Limit", d: "Lass eine Limit-Order ausf\xFChren.", icon: "options", color: "#E8A100", coins: 25, prog: (c) => [c.t?.limitFilled || 0, 1] },
   { id: "realprofit", cat: "boerse", n: "Echter Kursgewinn", d: "Verkaufe ein Wertpapier mit Gewinn (nach Geb\xFChren).", icon: "trending-up", color: "#1F9D6B", coins: 30, prog: (c) => [c.t?.profitableSells || 0, 1] },
   { id: "realwatch", cat: "boerse", n: "Marktbeobachter", d: "Setze 3 Wertpapiere auf deine Watchlist.", icon: "eye", color: "#2F80ED", coins: 10, prog: (c) => [c.t?.watchlist || 0, 3] },
-  // ---- Szenarien (simulierte Kurse) ----
-  { id: "buy1", cat: "depot", n: "Erste Aktie gekauft", d: "Kaufe im \xDCbungs-Szenario deine erste Aktie.", icon: "cart", color: "#1F9D6B", coins: 15, prog: (c) => flag(bought(c)) },
-  { id: "spread3", cat: "depot", n: "Streuer", d: "Halte 3 verschiedene Firmen gleichzeitig im Depot.", icon: "pie-chart", color: "#8B5CF6", coins: 25, prog: (c) => [c.d ? Object.keys(c.d.pos).length : 0, 3] },
-  { id: "div1", cat: "depot", n: "Dividenden-Kassierer", d: "Erhalte deine erste Dividende.", icon: "gift", color: "#E8A100", coins: 20, prog: (c) => flag(!!c.d && c.d.divs > 0) },
-  { id: "profit1", cat: "depot", n: "Gewinn mitgenommen", d: "Verkaufe Aktien mit Gewinn.", icon: "cash", color: "#1F9D6B", coins: 20, prog: (c) => flag(!!c.d && c.d.real > 0) },
-  { id: "year1", cat: "depot", n: "Jahr \xFCberstanden", d: "Spiele ein komplettes Depot-Jahr durch (52 Wochen).", icon: "calendar", color: "#2F80ED", coins: 40, prog: (c) => [c.d ? c.d.w : 0, WEEKS] },
-  { id: "plus1", cat: "depot", n: "Im Plus", d: "Beende ein Depot-Jahr mit Gewinn.", icon: "trending-up", color: "#1F9D6B", coins: 50, prog: (c) => flag(yearDone(c) && total(c.d) > c.d.start) },
-  { id: "krise1", cat: "depot", n: "Nerven aus Stahl", d: "Behalte in der B\xF6rsen-Krise deine Aktien und beende das Jahr mit fast deinem ganzen Geld.", icon: "shield-checkmark", color: "#EF5A45", coins: 60, prog: (c) => flag(yearDone(c) && survived(c.d)) },
+  // ---- Zeitreise (Börsenjahr mit ausgedachten Kursen) ----
+  { id: "buy1", cat: "depot", n: "Erste Aktie gekauft", d: "Kaufe in der Zeitreise deine erste Aktie.", icon: "cart", color: "#1F9D6B", coins: 15, prog: (c) => flag(bought(c)) },
+  { id: "spread3", cat: "depot", n: "Streuer", d: "Halte in der Zeitreise 3 verschiedene Firmen gleichzeitig.", icon: "pie-chart", color: "#8B5CF6", coins: 25, prog: (c) => [c.d ? Object.keys(c.d.pos).length : 0, 3] },
+  { id: "div1", cat: "depot", n: "Dividenden-Kassierer", d: "Erhalte in der Zeitreise deine erste Dividende.", icon: "gift", color: "#E8A100", coins: 20, prog: (c) => flag(!!c.d && c.d.divs > 0) },
+  { id: "profit1", cat: "depot", n: "Gewinn mitgenommen", d: "Verkaufe in der Zeitreise Aktien mit Gewinn.", icon: "cash", color: "#1F9D6B", coins: 20, prog: (c) => flag(!!c.d && c.d.real > 0) },
+  { id: "year1", cat: "depot", n: "Jahr \xFCberstanden", d: "Spiele in der Zeitreise ein ganzes Jahr durch (52 Wochen).", icon: "calendar", color: "#2F80ED", coins: 40, prog: (c) => [c.d ? c.d.w : 0, WEEKS] },
+  { id: "plus1", cat: "depot", n: "Im Plus", d: "Beende ein Zeitreise-Jahr mit Gewinn.", icon: "trending-up", color: "#1F9D6B", coins: 50, prog: (c) => flag(yearDone(c) && total(c.d) > c.d.start) },
+  { id: "krise1", cat: "depot", n: "Nerven aus Stahl", d: "Behalte in der Zeitreise-Krise deine Aktien und beende das Jahr mit fast deinem ganzen Geld.", icon: "shield-checkmark", color: "#EF5A45", coins: 60, prog: (c) => flag(yearDone(c) && survived(c.d)) },
   // ---- Extras ----
   { id: "savefox", cat: "extras", n: "Sparfuchs", d: "Habe 100 M\xFCnzen gleichzeitig gespart.", icon: "paw", color: "#F28C28", coins: 20, prog: (c) => [c.P.coins || 0, 100] },
   { id: "collect3", cat: "extras", n: "Sammler", d: "Besitze 3 Items aus Shop oder Level-Belohnungen.", icon: "bag-handle", color: "#8B5CF6", coins: 20, prog: (c) => [len(c.P.owned), 3] }
@@ -24736,7 +24736,7 @@ var levelOf = (xp) => {
 
 // src/lib/profile.ts
 var DAILY_GOALS = [10, 20, 30, 50];
-var emptyProfile = { name: "", onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: "robot", badge: "", theme: "wald", owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0, drills: [] };
+var emptyProfile = { name: "", onboarded: false, level: 1, xp: 0, coins: 20, streak: 0, lastDay: 0, freezes: 0, avatar: "robot", badge: "", theme: "wald", owned: [], weekXp: 0, weekId: 0, storyDay: 0, lessonDone: false, quizzes: 0, lessons: [], lvlPaid: 1, unlockAll: false, ach: [], terms: [], perfect: 0, prog: {}, bossBest: 0, chests: [], dayXp: 0, dayId: 0, dailyGoal: 30, goalDay: 0, drills: [], missions: {} };
 var dayNumber = (ms, tzOffsetMin = 0) => Math.floor((ms - tzOffsetMin * 6e4) / 864e5);
 var weekNumber = (day2) => Math.floor((day2 + 3) / 7);
 var freshProfile = (o) => ({
@@ -24825,6 +24825,422 @@ var ITEMS = [
 ];
 var slotValue = (it) => it.k === "theme" ? it.id : it.e;
 var FREE = /* @__PURE__ */ new Set(["robot", "wald"]);
+
+// src/lib/timetravel.ts
+function rng(seed) {
+  let r = seed >>> 0;
+  return () => {
+    r = r + 1831565813 >>> 0;
+    let t = r;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function path(keys, steps, vol, seed) {
+  const rnd = rng(seed);
+  const out = [];
+  for (let k = 0; k < keys.length - 1; k++) {
+    const [a, pa] = keys[k], [b, pb] = keys[k + 1];
+    const n = b - a;
+    const walk = [0];
+    for (let i = 1; i <= n; i++) walk.push(walk[i - 1] + (rnd() + rnd() + rnd() - 1.5) * vol);
+    for (let i = k === 0 ? 0 : 1; i <= n; i++) {
+      const t = i / n;
+      const noise = walk[i] - t * walk[n];
+      out.push(Math.exp(Math.log(pa) + t * (Math.log(pb) - Math.log(pa)) + noise));
+    }
+  }
+  while (out.length <= steps) out.push(out[out.length - 1]);
+  return out.slice(0, steps + 1);
+}
+var r2 = (x) => Math.round(x * 100) / 100;
+var pct = (x) => (x >= 0 ? "+" : "") + Math.round(x * 100) + " %";
+var eur = (x) => (x < 0 ? "-" : "") + String(Math.round(Math.abs(x))).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " \u20AC";
+var pick2 = (p, id, fallback) => p[id] || fallback;
+var maxDrop = (v) => {
+  let hi = v[0], dd = 0;
+  for (const x of v) {
+    hi = Math.max(hi, x);
+    dd = Math.min(dd, x / hi - 1);
+  }
+  return dd;
+};
+var W52 = (i) => "Woche " + i;
+var game = path([[0, 1], [10, 1.18], [22, 0.84], [36, 1.04], [52, 1.12]], 52, 0.045, 11);
+var drink = path([[0, 1], [20, 1.03], [34, 0.98], [52, 1.06]], 52, 0.014, 12);
+var START = {
+  id: "start",
+  n: "Dein erstes B\xF6rsenjahr",
+  icon: "rocket",
+  c: ["#2F80ED", "#1B2A4A"],
+  lesson: "aktie",
+  unit: "Woche",
+  steps: 52,
+  label: W52,
+  pitch: "Erlebe ein ganzes Jahr an der B\xF6rse in einer Minute.",
+  story: ["Du hast 1.000 \u20AC Spielgeld.", "Die Zeitmaschine spult ein ganzes Jahr vor, Woche f\xFCr Woche.", "Du siehst live, wie dein Geld schwankt."],
+  goal: "Kurse gehen rauf und runter. Wichtig ist, was am Ende rauskommt.",
+  setup: "1.000 \u20AC Spielgeld",
+  decisions: [{
+    id: "buy",
+    at: 0,
+    title: "Worin steckst du dein Geld?",
+    text: "Du kannst nur einmal am Anfang entscheiden.",
+    icon: "cart",
+    choices: [
+      { id: "game", t: "Alles in eine Gaming-Firma", sub: "Spannend, aber wild", icon: "game-controller", c: "#E60012" },
+      { id: "drink", t: "Alles in eine Getr\xE4nke-Firma", sub: "Eher ruhig", icon: "water", c: "#F2994A" },
+      { id: "mix", t: "Halb und halb", sub: "Auf beide verteilen", icon: "pie-chart", c: "#1F9D6B" }
+    ]
+  }],
+  run: (p) => {
+    const b = pick2(p, "buy", "mix");
+    const v = game.map((g, i) => r2(1e3 * (b === "game" ? g : b === "drink" ? drink[i] : (g + drink[i]) / 2)));
+    return { v, marks: [
+      { at: 10, text: "Neues Spiel wird ein Hit", icon: "game-controller", up: true },
+      { at: 22, text: "Konsole verschoben: Gaming-Aktien fallen", icon: "trending-down", up: false },
+      { at: 35, text: "Hei\xDFer Sommer: Getr\xE4nke sind gefragt", icon: "sunny", up: true }
+    ] };
+  },
+  stars: (p) => pick2(p, "buy", "mix") === "mix" ? 3 : 2,
+  verdict: (p) => {
+    const b = pick2(p, "buy", "mix"), r = START.run(p);
+    const dd = maxDrop(r.v);
+    if (b === "game") return "Wilde Fahrt! Zwischendurch lag dein Geld " + pct(dd) + " unter dem H\xF6chststand. Mit zwei Firmen w\xE4re es ruhiger gewesen.";
+    if (b === "drink") return "Sch\xF6n ruhig. Daf\xFCr ging es auch nur wenig nach oben. Ruhig hei\xDFt nicht automatisch besser.";
+    return "Klug verteilt: Als die Gaming-Aktie fiel, hat die Getr\xE4nke-Firma dich abgefedert.";
+  },
+  takeaway: "Ein Kurs l\xE4uft nie in einer geraden Linie. Wer zwischendurch nerv\xF6s wird, verpasst oft das Ende der Geschichte.",
+  compare: "buy"
+};
+var taxi = path([[0, 1], [12, 1.24], [20, 0.52], [52, 0.6]], 52, 0.04, 21);
+var others = path([[0, 1], [26, 1.03], [52, 1.09]], 52, 0.018, 22);
+var world = path([[0, 1], [20, 0.99], [52, 1.07]], 52, 0.012, 23);
+var KORB = {
+  id: "korb",
+  n: "Alles auf eine Karte?",
+  icon: "basket",
+  c: ["#8B5CF6", "#3A1C71"],
+  lesson: "risiko",
+  unit: "Woche",
+  steps: 52,
+  label: W52,
+  pitch: "Ein Hype, eine Entscheidung und ein Jahr, das alles zeigt.",
+  story: ["Alle reden \xFCber die FlugTaxi AG: Taxis, die fliegen!", "Du hast 1.000 \u20AC und entscheidest einmal am Anfang.", "Dann spult die Zeitmaschine ein Jahr vor."],
+  goal: "Streuung sch\xFCtzt dich davor, dass ein einzelner Flop alles mitrei\xDFt.",
+  setup: "1.000 \u20AC Spielgeld",
+  decisions: [{
+    id: "buy",
+    at: 0,
+    title: "Wie legst du die 1.000 \u20AC an?",
+    text: "Die FlugTaxi AG ist gerade in aller Munde.",
+    icon: "airplane",
+    choices: [
+      { id: "one", t: "Alles in die FlugTaxi AG", sub: "Volles Risiko auf eine Firma", icon: "airplane", c: "#EF5A45" },
+      { id: "four", t: "Auf 4 Firmen verteilen", sub: "Eine davon ist die FlugTaxi AG", icon: "grid", c: "#E8A100" },
+      { id: "etf", t: "Welt-ETF", sub: "Hunderte Firmen auf einmal", icon: "earth", c: "#2F80ED" }
+    ]
+  }],
+  run: (p) => {
+    const b = pick2(p, "buy", "etf");
+    const v = taxi.map((t, i) => r2(1e3 * (b === "one" ? t : b === "four" ? 0.25 * t + 0.75 * others[i] : world[i])));
+    return { v, marks: [
+      { at: 8, text: "FlugTaxi zeigt den ersten Prototyp", icon: "airplane", up: true },
+      { at: 18, text: "R\xFCckruf! Die Flugtaxis bleiben am Boden", icon: "warning", up: false },
+      { at: 40, text: "Der Rest des Marktes l\xE4uft ruhig weiter", icon: "sunny", up: true }
+    ] };
+  },
+  stars: (p) => pick2(p, "buy", "etf") === "one" ? 1 : 3,
+  verdict: (p) => {
+    const b = pick2(p, "buy", "etf");
+    if (b === "one") return "Autsch. Ein einziger R\xFCckruf hat fast die H\xE4lfte deines Geldes gekostet. Alles auf eine Karte ist riskant.";
+    if (b === "four") return "Der Flop hat dich nur zu einem Viertel getroffen. Die anderen drei Firmen haben dich aufgefangen.";
+    return "Im Welt-ETF war die FlugTaxi AG nur ein winziger Teil. Der R\xFCckruf ist kaum aufgefallen.";
+  },
+  takeaway: "Streuung verteilt dein Geld auf viele K\xF6rbe. Ein einzelner Flop kann dann nicht mehr alles mitrei\xDFen. Eine Garantie ist sie aber nicht.",
+  compare: "buy",
+  ghost: (p) => pick2(p, "buy", "etf") === "etf" ? null : { pick: { buy: "etf" }, label: "Welt-ETF" }
+};
+var ZINS = 0.05;
+var SCHNEEBALL = {
+  id: "schneeball",
+  n: "Der Zinseszins-Turbo",
+  icon: "snow",
+  c: ["#1F9D6B", "#0F5B43"],
+  lesson: "zins",
+  unit: "Jahr",
+  steps: 30,
+  label: (i) => "Alter " + (15 + i),
+  pitch: "Reise 30 Jahre in die Zukunft und sieh den Schneeball wachsen.",
+  story: ["Du bist 15 und kannst 25 \u20AC im Monat zur Seite legen.", "Im Beispiel w\xE4chst das Geld um 5 % pro Jahr. Echte M\xE4rkte schwanken, aber das Prinzip bleibt.", "Die Zeitmaschine springt Jahr f\xFCr Jahr, bis du 45 bist."],
+  goal: "Beim Zinseszins z\xE4hlt vor allem die Zeit.",
+  setup: "25 \u20AC pro Monat \xB7 Beispiel: 5 % pro Jahr",
+  decisions: [
+    {
+      id: "start",
+      at: 0,
+      title: "Wann f\xE4ngst du an?",
+      text: "Du kannst jetzt loslegen oder erst sp\xE4ter.",
+      icon: "time",
+      choices: [
+        { id: "now", t: "Jetzt, mit 15", sub: "25 \u20AC jeden Monat ab heute", icon: "flash", c: "#1F9D6B" },
+        { id: "later", t: "Sp\xE4ter, mit 25", sub: "Erst mal das Leben genie\xDFen", icon: "bed", c: "#8E9B95" }
+      ]
+    },
+    {
+      id: "gains",
+      at: 10,
+      title: "Du bist jetzt 25.",
+      text: "Dein Geld hat Ertr\xE4ge gebracht. Was machst du damit?",
+      icon: "cash",
+      choices: [
+        { id: "keep", t: "Drin lassen", sub: "Die Ertr\xE4ge arbeiten weiter", icon: "repeat", c: "#1F9D6B" },
+        { id: "spend", t: "Jedes Jahr auszahlen", sub: "Und f\xFCr Sch\xF6nes ausgeben", icon: "bag-handle", c: "#E8A100" }
+      ]
+    }
+  ],
+  run: (p) => {
+    const late = pick2(p, "start", "now") === "later", spend = pick2(p, "gains", "keep") === "spend";
+    const v = [0], paid = [0];
+    let bal = 0, inn = 0;
+    for (let y = 1; y <= 30; y++) {
+      const save2 = late && y <= 10 ? 0 : 300;
+      const gain = bal * ZINS;
+      bal += save2 + gain * (spend && y > 10 ? 0 : 1) + save2 * ZINS * 0.5;
+      inn += save2;
+      v.push(r2(bal));
+      paid.push(inn);
+    }
+    return { v, paid, marks: [
+      { at: 10, text: "Du bist 25: Zeit f\xFCr eine Entscheidung", icon: "flag", up: true },
+      { at: 20, text: "Der Schneeball rollt immer schneller", icon: "snow", up: true }
+    ] };
+  },
+  stars: (p) => {
+    const now = pick2(p, "start", "now") === "now", keep = pick2(p, "gains", "keep") === "keep";
+    return now && keep ? 3 : now || keep ? 2 : 1;
+  },
+  verdict: (p) => {
+    const r = SCHNEEBALL.run(p), last = r.v[30], paid = r.paid[30];
+    return "Eingezahlt hast du " + eur(paid) + ". Daraus wurden " + eur(last) + ". Die Differenz von " + eur(last - paid) + " hat dein Geld selbst verdient.";
+  },
+  takeaway: "Wer fr\xFCh startet und Ertr\xE4ge drin l\xE4sst, gibt dem Schneeball mehr Jahre zum Rollen. Die letzten Jahre bringen dann am meisten.",
+  compare: "start",
+  note: "Beispielrechnung mit festen 5 % pro Jahr. Echte Ertr\xE4ge schwanken und k\xF6nnen auch negativ sein."
+};
+var crash = path([[0, 1], [6, 1.02], [10, 0.82], [14, 0.7], [20, 0.74], [32, 0.88], [44, 0.98], [52, 1.06]], 52, 0.014, 41);
+var CRASH = {
+  id: "crash",
+  n: "Der Crash-Test",
+  icon: "thunderstorm",
+  c: ["#C23F2E", "#3A1020"],
+  lesson: "panik",
+  unit: "Woche",
+  steps: 52,
+  label: W52,
+  pitch: "Alles f\xE4llt. Beh\xE4ltst du die Nerven?",
+  story: ["Deine 1.000 \u20AC stecken in einem Welt-ETF.", "Pl\xF6tzlich kommt eine Krise. Die Kurse rauschen nach unten.", "Was machst du, wenn alles rot ist?"],
+  goal: "Ein Verlust ist erst echt, wenn du verkaufst.",
+  setup: "1.000 \u20AC im Welt-ETF \xB7 200 \u20AC R\xFCcklage auf dem Konto",
+  decisions: [{
+    id: "move",
+    at: 14,
+    title: "Dein ETF ist 30 % im Minus!",
+    text: "Die Nachrichten sind voller Angst. Freunde verkaufen.",
+    icon: "alert-circle",
+    choices: [
+      { id: "sell", t: "Alles verkaufen", sub: "Raus, bevor es noch schlimmer wird", icon: "exit", c: "#EF5A45" },
+      { id: "hold", t: "Ruhig bleiben", sub: "Ich bleibe bei meinem Plan", icon: "shield-checkmark", c: "#2F80ED" },
+      { id: "add", t: "200 \u20AC R\xFCcklage nachkaufen", sub: "Geld, das ich lange nicht brauche", icon: "add-circle", c: "#1F9D6B" }
+    ]
+  }],
+  run: (p) => {
+    const m = pick2(p, "move", "hold");
+    const sh = 1e3 / crash[0], extra = 200 / crash[14];
+    const v = crash.map((c, i) => {
+      if (i < 14) return r2(200 + sh * c);
+      if (m === "sell") return r2(200 + sh * crash[14]);
+      if (m === "add") return r2((sh + extra) * c);
+      return r2(200 + sh * c);
+    });
+    return { v, marks: [
+      { at: 8, text: "Krise! Die B\xF6rsen fallen weltweit", icon: "thunderstorm", up: false },
+      { at: 13, text: "Schlagzeilen voller Angst", icon: "newspaper", up: false },
+      { at: 30, text: "Die Lage beruhigt sich", icon: "partly-sunny", up: true },
+      { at: 47, text: "Der Markt hat sich erholt", icon: "sunny", up: true }
+    ] };
+  },
+  stars: (p) => pick2(p, "move", "hold") === "sell" ? 1 : 3,
+  verdict: (p) => {
+    const m = pick2(p, "move", "hold");
+    if (m === "sell") return "Du hast im Tief verkauft. Damit war der Verlust endg\xFCltig, und die Erholung danach hast du verpasst.";
+    if (m === "add") return "Mutig und mit Plan: Du hast g\xFCnstig nachgekauft, und zwar nur mit Geld, das du lange nicht brauchst.";
+    return "Starke Nerven! Du bist bei deinem Plan geblieben und hast die Erholung mitgenommen.";
+  },
+  takeaway: "Wer in Panik verkauft, macht einen Verlust auf dem Papier zu einem echten Verlust. Darum vorher planen und nur Geld anlegen, das man lange nicht braucht.",
+  compare: "move",
+  ghost: (p) => pick2(p, "move", "hold") === "hold" ? null : { pick: { move: "hold" }, label: "Markt" },
+  note: "In dieser Zeitreise hat sich der Markt erholt. Das passiert oft, aber nicht immer und nicht immer so schnell."
+};
+var plan = path([[0, 1], [4, 1.02], [7, 0.78], [12, 0.8], [18, 0.96], [24, 1.08]], 24, 0.02, 51);
+var SPARPLAN = {
+  id: "sparplan",
+  n: "Sparplan im Auf und Ab",
+  icon: "repeat",
+  c: ["#0CA678", "#1C7ED6"],
+  lesson: "sparplan",
+  unit: "Monat",
+  steps: 24,
+  label: (i) => "Monat " + i,
+  pitch: "Zwei Jahre Sparplan, mitten durch ein Kurstief.",
+  story: ["Du sparst jeden Monat 25 \u20AC in einen ETF.", "Nach ein paar Monaten f\xE4llt der Kurs deutlich.", "L\xE4sst du den Sparplan weiterlaufen?"],
+  goal: "Im Tief bekommst du f\xFCr dieselben 25 \u20AC mehr Anteile.",
+  setup: "25 \u20AC pro Monat in einen ETF",
+  decisions: [{
+    id: "dip",
+    at: 7,
+    title: "Der Kurs ist 22 % gefallen.",
+    text: "Dein Sparplan ist gerade im Minus.",
+    icon: "trending-down",
+    choices: [
+      { id: "pause", t: "Sparplan pausieren", sub: "Erst weiter, wenn es wieder gut aussieht", icon: "pause-circle", c: "#EF5A45" },
+      { id: "keep", t: "Weiterlaufen lassen", sub: "Jeden Monat 25 \u20AC, egal was passiert", icon: "play-circle", c: "#1F9D6B" }
+    ]
+  }],
+  run: (p) => {
+    const pause = pick2(p, "dip", "keep") === "pause";
+    let sh = 0, inn = 0;
+    const v = [0], paid = [0];
+    for (let m = 1; m <= 24; m++) {
+      const buy = !(pause && m > 7 && m < 18);
+      if (buy) {
+        sh += 25 / plan[m - 1];
+        inn += 25;
+      }
+      v.push(r2(sh * plan[m]));
+      paid.push(inn);
+    }
+    return { v, paid, marks: [
+      { at: 6, text: "Der Kurs f\xE4llt: F\xFCr 25 \u20AC gibt es jetzt mehr Anteile", icon: "pricetag", up: false },
+      { at: 17, text: "Der Kurs erholt sich langsam", icon: "trending-up", up: true }
+    ] };
+  },
+  stars: (p) => pick2(p, "dip", "keep") === "keep" ? 3 : 1,
+  verdict: (p) => {
+    const r = SPARPLAN.run(p), gain = r.v[24] - r.paid[24];
+    return pick2(p, "dip", "keep") === "keep" ? "Dein Sparplan hat im Tief g\xFCnstig eingekauft. Plus am Ende: " + eur(gain) + "." : "Du hast genau die g\xFCnstigen Monate verpasst. Plus am Ende: " + eur(gain) + ".";
+  },
+  takeaway: "Ein Sparplan kauft bei tiefen Kursen automatisch mehr Anteile. Wer im Tief pausiert, verpasst genau die g\xFCnstigen Monate.",
+  compare: "dip",
+  ghost: (p) => pick2(p, "dip", "keep") === "keep" ? { pick: { dip: "pause" }, label: "mit Pause" } : { pick: { dip: "keep" }, label: "ohne Pause" },
+  note: "Ausgedachter Kursverlauf. Ob und wann sich ein Kurs erholt, wei\xDF vorher niemand."
+};
+var market20 = path([[0, 1], [20, Math.pow(1.06, 20)]], 20, 0.05, 61);
+var GEBUEHREN = {
+  id: "gebuehren",
+  n: "Der Geb\xFChren-Fresser",
+  icon: "receipt",
+  c: ["#7C3AED", "#3A1C71"],
+  lesson: "gebuehren",
+  unit: "Jahr",
+  steps: 20,
+  label: (i) => "Jahr " + i,
+  pitch: "Zwei Fonds, gleiche Rendite, 20 Jahre. Wer gewinnt?",
+  story: ["Du legst 2.000 \u20AC f\xFCr 20 Jahre an.", "Zwei Fonds machen im Beispiel genau dieselben Kursspr\xFCnge.", "Der einzige Unterschied: die Kosten pro Jahr."],
+  goal: "Kleine Kosten wirken jedes Jahr und wachsen mit.",
+  setup: "2.000 \u20AC \xB7 20 Jahre \xB7 Beispiel: rund 6 % pro Jahr",
+  decisions: [{
+    id: "fund",
+    at: 0,
+    title: "Welchen Fonds nimmst du?",
+    text: "Beide investieren in dieselben Firmen.",
+    icon: "documents",
+    choices: [
+      { id: "pricey", t: "Fonds A: 2 % Kosten pro Jahr", sub: "Mit schicker Werbung", icon: "sparkles", c: "#EF5A45" },
+      { id: "cheap", t: "Fonds B: 0,2 % Kosten pro Jahr", sub: "Ein schlichter ETF", icon: "leaf", c: "#1F9D6B" }
+    ]
+  }],
+  run: (p) => {
+    const fee = pick2(p, "fund", "cheap") === "pricey" ? 0.02 : 2e-3;
+    return { v: market20.map((m, i) => r2(2e3 * m * Math.pow(1 - fee, i))), marks: [
+      { at: 5, text: "Die Kosten werden jedes Jahr abgezogen", icon: "receipt", up: false },
+      { at: 15, text: "Der Abstand wird immer gr\xF6\xDFer", icon: "resize", up: true }
+    ] };
+  },
+  stars: (p) => pick2(p, "fund", "cheap") === "cheap" ? 3 : 1,
+  verdict: (p) => {
+    const a = GEBUEHREN.run({ fund: "pricey" }).v[20], b = GEBUEHREN.run({ fund: "cheap" }).v[20];
+    return pick2(p, "fund", "cheap") === "cheap" ? "Gute Wahl! Der g\xFCnstige Fonds hat dir " + eur(b - a) + " mehr gelassen." : "Die Werbung war teuer: Fonds A hat dich " + eur(b - a) + " gekostet, bei genau denselben Kursen.";
+  },
+  takeaway: "Kosten fallen jedes Jahr an und wachsen mit deinem Geld mit. Aus einem kleinen Prozent-Unterschied wird \xFCber Jahre ein gro\xDFer Betrag.",
+  compare: "fund",
+  ghost: (p) => pick2(p, "fund", "cheap") === "cheap" ? { pick: { fund: "pricey" }, label: "Fonds A" } : { pick: { fund: "cheap" }, label: "Fonds B" },
+  note: "Beispielrechnung. Echte Fonds entwickeln sich unterschiedlich."
+};
+var hype = path([[0, 1], [3, 1.35], [6, 2.2], [9, 1.6], [14, 0.9], [26, 0.75]], 26, 0.05, 71);
+var calm = path([[0, 1], [26, 1.03]], 26, 0.01, 72);
+var HYPE = {
+  id: "hype",
+  n: "Die Hype-Falle",
+  icon: "flame",
+  c: ["#EC4899", "#7C3AED"],
+  lesson: "schlagzeile",
+  unit: "Woche",
+  steps: 26,
+  label: W52,
+  pitch: "Alle reden \xFCber eine Aktie. Springst du auf?",
+  story: ["Deine 1.000 \u20AC liegen ruhig in einem ETF.", "Dann geht ein Video viral: Die Aktie von HypeCam schie\xDFt nach oben.", "Alle in deiner Klasse reden davon."],
+  goal: "Wenn alle \xFCber eine Aktie reden, ist der gro\xDFe Anstieg oft schon vorbei.",
+  setup: "1.000 \u20AC in einem ruhigen ETF",
+  decisions: [{
+    id: "jump",
+    at: 6,
+    title: "HypeCam: +120 % in 6 Wochen!",
+    text: "\xDCberall Videos und Kommentare. Alle wollen rein.",
+    icon: "flame",
+    choices: [
+      { id: "all", t: "Alles in HypeCam", sub: "Ich will auch dabei sein!", icon: "rocket", c: "#EF5A45" },
+      { id: "some", t: "Nur 100 \u20AC als Versuch", sub: "Der Rest bleibt im ETF", icon: "flask", c: "#E8A100" },
+      { id: "plan", t: "Bei meinem Plan bleiben", sub: "Ich lasse mich nicht hetzen", icon: "shield-checkmark", c: "#1F9D6B" }
+    ]
+  }],
+  run: (p) => {
+    const j = pick2(p, "jump", "plan");
+    const at = 6, base = 1e3 / calm[0];
+    const v = hype.map((h, i) => {
+      if (i <= at || j === "plan") return r2(base * calm[i]);
+      const etfAt = base * calm[at];
+      if (j === "all") return r2(etfAt / hype[at] * h);
+      return r2((etfAt - 100) / calm[at] * calm[i] + 100 / hype[at] * h);
+    });
+    return { v, marks: [
+      { at: 3, text: "Video geht viral: HypeCam hebt ab", icon: "videocam", up: true },
+      { at: 9, text: "Die Ersten nehmen Gewinne mit", icon: "trending-down", up: false },
+      { at: 14, text: "Ern\xFCchterung: Die Zahlen sind schwach", icon: "newspaper", up: false }
+    ] };
+  },
+  stars: (p) => {
+    const j = pick2(p, "jump", "plan");
+    return j === "plan" ? 3 : j === "some" ? 2 : 1;
+  },
+  verdict: (p) => {
+    const j = pick2(p, "jump", "plan");
+    if (j === "all") return "Du bist ganz oben eingestiegen. Als der Hype vorbei war, fiel HypeCam weit unter deinen Kaufpreis.";
+    if (j === "some") return "Lehrgeld mit kleinem Einsatz: Die 100 \u20AC haben gelitten, der Rest war sicher im Plan.";
+    return "Cool geblieben! Der Hype ist an dir vorbeigezogen, und dein Plan lief einfach weiter.";
+  },
+  takeaway: "Hypes leben von Aufregung. Wer erst einsteigt, wenn alle davon reden, kauft oft ganz oben. Ein Plan sch\xFCtzt vor teuren Bauchentscheidungen.",
+  compare: "jump",
+  ghost: (p) => pick2(p, "jump", "plan") === "plan" ? { pick: { jump: "all" }, label: "HypeCam" } : { pick: { jump: "plan" }, label: "ETF" }
+};
+var MISSIONS = [START, KORB, SCHNEEBALL, CRASH, SPARPLAN, GEBUEHREN, HYPE];
+var missionById = (id) => MISSIONS.find((m) => m.id === id);
+var MAX_STARS = MISSIONS.length * 3;
+function missionReward(best, stars) {
+  const add2 = Math.max(0, stars - best);
+  return { xp: best === 0 && stars > 0 ? 15 : 0, coins: add2 * 10 };
+}
 
 // server/src/learning/service.ts
 var PRACTICE_XP = 5;
@@ -24983,6 +25399,19 @@ function completeDrill(c, drillId) {
     const solved = p.drills || [];
     if (solved.includes(drillId)) return p;
     return grant(c, { ...p, drills: [...solved, drillId] }, ev, "drill", drillId, DRILL_XP, 0);
+  });
+}
+function completeMission(c, missionId, stars) {
+  const m = missionById(missionId);
+  if (!m) throw new LearningError(422, "unknown_mission", "Diese Mission gibt es nicht.");
+  if (!Number.isInteger(stars) || stars < 1 || stars > 3) throw new LearningError(422, "invalid", "Ung\xFCltiges Ergebnis.");
+  return action(c, (p, ev) => {
+    const done = (id) => p.lessons.includes(id) || id === "aktie" && p.lessonDone;
+    if (!done(m.lesson) && !(c.devTools && p.unlockAll)) throw new LearningError(403, "locked", "Schlie\xDFe zuerst die passende Lektion ab.");
+    const best = (p.missions || {})[missionId] || 0;
+    if (stars <= best) return p;
+    const r = missionReward(best, stars);
+    return grant(c, { ...p, missions: { ...p.missions || {}, [missionId]: stars } }, ev, "mission", missionId, r.xp, r.coins);
   });
 }
 function storyDone(c) {
@@ -25332,7 +25761,7 @@ async function getJson(deps, url2, headers, opts = {}) {
   }
   throw new UpstreamError(null, "failed", "Nach " + attempts + " Versuchen aufgegeben: " + last);
 }
-function safeNextUrl(next, base, path) {
+function safeNextUrl(next, base, path2) {
   if (typeof next !== "string" || !next) return null;
   let u;
   try {
@@ -25341,7 +25770,7 @@ function safeNextUrl(next, base, path) {
     throw new UpstreamError(null, "bad_url", "Ung\xFCltiger next_url");
   }
   const b = new URL(base);
-  if (u.protocol !== "https:" || u.host !== b.host || u.pathname !== path) throw new UpstreamError(null, "bad_url", "next_url zeigt auf ein anderes Ziel");
+  if (u.protocol !== "https:" || u.host !== b.host || u.pathname !== path2) throw new UpstreamError(null, "bad_url", "next_url zeigt auf ein anderes Ziel");
   u.searchParams.delete("apiKey");
   return u.toString();
 }
@@ -29979,6 +30408,10 @@ Divito ist ein Lernspiel mit virtuellem Geld.`
   });
   app2.post("/api/learning/story", (c) => c.json(withStats(c, storyDone(lctx(c)))));
   app2.post("/api/learning/drills/:id/complete", (c) => c.json(withStats(c, completeDrill(lctx(c), c.req.param("id")))));
+  app2.post("/api/learning/missions/:id/complete", async (c) => {
+    const b = await body(c, external_exports.object({ stars: external_exports.number().int() }));
+    return c.json(withStats(c, completeMission(lctx(c), c.req.param("id"), b.stars)));
+  });
   app2.post("/api/learning/reset", (c) => c.json(withStats(c, resetPath(lctx(c)))));
   app2.post("/api/dev/reset-all", (c) => c.json(withStats(c, resetAll(lctx(c)))));
   app2.post("/api/dev/grant", async (c) => {
@@ -30342,12 +30775,12 @@ var FinnhubProvider = class {
     const { symbol: symbol2, mic } = splitKey(key);
     return mic && US_EXCHANGES.has(mic.toUpperCase()) ? symbol2 : null;
   }
-  async get(path, params) {
+  async get(path2, params) {
     const t = this.now();
     this.calls = this.calls.filter((at) => t - at < 6e4);
     if (this.calls.length >= 50) throw new MarketDataError("rate_limited", "Das Abruflimit von Finnhub ist erreicht.");
     this.calls.push(t);
-    const url2 = new URL(BASE2 + path);
+    const url2 = new URL(BASE2 + path2);
     for (const [k, v] of Object.entries(params)) url2.searchParams.set(k, v);
     let res;
     try {
@@ -30911,8 +31344,8 @@ var MassiveProvider = class {
     if (kind === "quote") return n <= 1 ? 1 : 2;
     return 1;
   }
-  async get(path, params = {}) {
-    const url2 = new URL(BASE3 + path);
+  async get(path2, params = {}) {
+    const url2 = new URL(BASE3 + path2);
     for (const [k, v] of Object.entries(params)) url2.searchParams.set(k, v);
     let res;
     try {
@@ -31294,8 +31727,8 @@ var TwelveDataProvider = class {
   cost(kind, n = 1) {
     return kind === "quote" ? n : 1;
   }
-  async get(path, params) {
-    const url2 = new URL(BASE4 + path);
+  async get(path2, params) {
+    const url2 = new URL(BASE4 + path2);
     for (const [k, v] of Object.entries(params)) url2.searchParams.set(k, v);
     url2.searchParams.set("apikey", this.apiKey);
     let res;
