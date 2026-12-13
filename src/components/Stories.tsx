@@ -1,6 +1,6 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
-import { Animated as RN, AppState, Dimensions, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated as RN, AppState, Dimensions, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Choice, QC, Text } from './Extras';
@@ -15,8 +15,10 @@ import { storyFor, type StorySlide } from '../content/stories';
 // Der Tagesbonus (act.story) zählt einmal pro Tag. Eine falsche Antwort kostet ein Leben (lib/hearts.ts).
 
 const ND = Platform.OS !== 'web'; // nativer Animations-Treiber, den gibt es im Browser nicht
-const SH = Math.min(620, Dimensions.get('window').height - 250); // Höhe der Story-Karte
 const SW = Dimensions.get('window').width;
+// Höhe der Story-Karte aus der sichtbaren Fensterhöhe (im Browser ohne Safari-Leisten), damit unten nichts abgeschnitten wird.
+// Im Browser liegt nur die Kopfzeile des Fensters darüber, auf dem Handy zusätzlich Statusleiste und Fensterrand.
+const cardHeight = (h: number) => Math.max(420, Math.min(640, h - (Platform.OS === 'web' ? 140 : 230)));
 const KIND: Record<string, [string, string]> = { fact: ['bulb', 'Wusstest du?'], myth: ['help-circle', 'Mythos oder Fakt?'], calc: ['calculator', 'Rechenbeispiel'], tip: ['checkmark-done', 'Profi-Tipp'], q: ['help-buoy', 'Mini-Frage'] };
 const SLIDE_MS: Record<string, number> = { fact: 7000, myth: 9000, calc: 8500, tip: 9000 }; // so lange bleibt eine Karte stehen
 const DAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -236,6 +238,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
   const [earned, setEarned] = useState<{ xp: number; coins: number } | null>(null);
   const [prev, setPrev] = useState<[string, string] | null>(null); // alte Farbe, über der die neue einblendet
   const hv = useHearts();
+  const cardH = cardHeight(useWindowDimensions().height);
   const blocked = !(hv.inf || hv.hearts > 0); // ohne Leben ist die Frage gesperrt
   const drag = useRef(new RN.Value(0)).current; // Verschiebung der Karte (folgt dem Finger)
   const fade = useRef(new RN.Value(1)).current; // Durchsichtigkeit des Inhalts
@@ -312,6 +315,10 @@ export function Stories({ act, P }: { act: any; P?: any }) {
   const opts = q.type === 'tf' ? ['Wahr', 'Falsch'] : q.o;
   const right = q.type === 'tf' ? (q.a ? 0 : 1) : q.a;
   const solved = pick === right;
+  // Nach der richtigen Antwort nach unten gleiten, damit „Story abschließen“ sofort zu sehen ist (auch auf kleinen Handys)
+  const qScroll = useRef<any>(null);
+  useEffect(() => { if (!solved) return; const t = setTimeout(() => qScroll.current?.scrollToEnd?.({ animated: true }), 350); return () => clearTimeout(t); }, [solved]);
+  useEffect(() => { if (pick !== null && !solved) { const t = setTimeout(() => qScroll.current?.scrollToEnd?.({ animated: true }), 250); return () => clearTimeout(t); } }, [tries]);
   // Falsche Antwort kostet auch hier ein Leben (zentrale Regel in lib/hearts.ts). Ohne Leben ist die Frage gesperrt.
   const ans = (k: number) => {
     if (solved) return;
@@ -331,7 +338,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
 
   const doneToday = P?.storyDay === day;
   return (
-    <View style={S.card} {...pan.panHandlers}>
+    <View style={[S.card, { height: cardH }]} {...pan.panHandlers}>
       {prev ? <Grad c={prev} /> : null}
       <RN.View style={[StyleSheet.absoluteFill, { opacity: bgIn }]}><Grad c={colsFor(i)} /></RN.View>
       <Blobs />
@@ -357,7 +364,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
         <View key={day + '-' + i} style={{ flex: 1 }}>
         {i < N ? <Slide s={story.slides[i]} /> : null}
         {i === Q ? (
-          <ScrollView contentContainerStyle={S.qbody} showsVerticalScrollIndicator={false}>
+          <ScrollView ref={qScroll} contentContainerStyle={S.qbody} showsVerticalScrollIndicator={false}>
             <Chip k="q" />
             <Rise d={100}><Text style={S.qh}>{q.q}</Text></Rise>
             {opts.map((o, k) => (
@@ -407,7 +414,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
 
 const mkS = () => StyleSheet.create({
   // Im Browser „clip“ statt „hidden“: Dann ist die Karte kein Scroll-Bereich und kann nicht verrutschen
-  card: { borderRadius: 32, height: SH, overflow: (Platform.OS === 'web' ? 'clip' : 'hidden') as any },
+  card: { borderRadius: 32, overflow: (Platform.OS === 'web' ? 'clip' : 'hidden') as any },
   blob1: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.10)', top: -90, right: -80 },
   blob2: { position: 'absolute', width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(255,255,255,0.08)', bottom: -60, left: -60 },
   blob3: { position: 'absolute', width: 90, height: 90, borderRadius: 45, backgroundColor: 'rgba(255,255,255,0.07)', top: '42%', left: -30 },
@@ -441,8 +448,8 @@ const mkS = () => StyleSheet.create({
   tipT: { flex: 1, color: '#fff', fontSize: 16.5, fontWeight: '800', lineHeight: 22 },
   zones: { position: 'absolute', top: 76, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
   hint: { position: 'absolute', bottom: 12, left: 0, right: 0, textAlign: 'center', color: 'rgba(255,255,255,0.65)', fontSize: 12.5, fontWeight: '700' },
-  qbody: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingBottom: 22 },
-  qh: { color: '#fff', fontSize: 23, fontWeight: '900', lineHeight: 29, letterSpacing: -0.4, textAlign: 'center', marginTop: 12, marginBottom: 4 },
+  qbody: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingTop: 6, paddingBottom: 22 },
+  qh: { color: '#fff', fontSize: 21, fontWeight: '900', lineHeight: 27, letterSpacing: -0.4, textAlign: 'center', marginTop: 10, marginBottom: 2 },
   okBox: { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 20, padding: 14, marginTop: 14 },
   okRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   okH: { color: '#fff', fontSize: 18, fontWeight: '900' },

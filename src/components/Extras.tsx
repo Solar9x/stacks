@@ -35,8 +35,9 @@ useEffect(() => { s.value = withRepeat(withSequence(withTiming(1.06, { duration:
 const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 return (
 <View style={{ flexDirection: 'row', gap: 8 }}>
-<View style={x.chip}><Animated.View style={a}><Ionicons name="flame" size={20} color="#FF7A1A" /></Animated.View><Text style={x.chipT}>{n}</Text></View>
-<View style={x.chip}><Ionicons name="cash" size={18} color="#1F9D6B" /><Text style={x.chipT}>{coins}</Text></View>
+{/* Farbige Kreise und große Zahlen, damit Streak und Münzen sofort auffallen */}
+<View style={x.statChip} accessibilityLabel={n + ' Tage Streak'}><Animated.View style={[x.statIc, { backgroundColor: '#FF8A3D' }, a]}><Ionicons name="flame" size={16} color="#fff" /></Animated.View><Text style={x.statT}>{n}</Text></View>
+<View style={x.statChip} accessibilityLabel={coins + ' Münzen'}><View style={[x.statIc, { backgroundColor: '#FFC94A' }]}><Ionicons name="cash" size={15} color="#3A2600" /></View><Text style={x.statT}>{coins}</Text></View>
 </View>
 );
 }
@@ -53,67 +54,109 @@ lion: { bg: '#FFE9A8', head: '#F4B942', ear: '#F4B942', inner: '#C9762E', muzzle
 bear: { bg: '#E8DCCB', head: '#9A6B4B', ear: '#9A6B4B', inner: '#E9D3B8', muzzle: '#E9D3B8' },
 cat: { bg: '#D9ECFF', head: '#9AA5B1', ear: '#9AA5B1', inner: '#F5B5C0', muzzle: '#FFFFFF', pointy: true },
 };
-function Face({ bg, head, ear, inner, muzzle, pointy, patch, mane, eye }: any) {
+// Hintergrund jedes Avatars: weicher Verlauf von oben hell nach unten satter, dazu ein Glanzlicht oben links
+function AvBg({ id, c }: { id: string; c: string }) {
 return (
 <>
-<Circle cx="50" cy="50" r="50" fill={bg} />
-{mane && <Circle cx="50" cy="56" r="41" fill={mane} />}
+<Defs><LinearGradient id={'avb' + id} x1="0" y1="0" x2="0.3" y2="1"><Stop offset="0" stopColor={shade(c, 0.4)} /><Stop offset="1" stopColor={shade(c, -0.18)} /></LinearGradient></Defs>
+<Circle cx="50" cy="50" r="50" fill={`url(#avb${id})`} />
+</>
+);
+}
+const Shine = () => <Ellipse cx="33" cy="17" rx="22" ry="9" fill="#fff" opacity={0.35} />;
+// Augen mit kleinem Lichtpunkt: macht die Gesichter lebendig
+const EyeDots = ({ y = 54, l = 37, r = 63, rad = 4.8, c = INK }: any) => (
+<>
+<Circle cx={l} cy={y} r={rad} fill={c} /><Circle cx={r} cy={y} r={rad} fill={c} />
+<Circle cx={l + 1.6} cy={y - 1.8} r={rad * 0.36} fill="#fff" /><Circle cx={r + 1.6} cy={y - 1.8} r={rad * 0.36} fill="#fff" />
+</>
+);
+function Face({ id, bg, head, ear, inner, muzzle, pointy, patch, mane, eye }: any) {
+const edge = shade(head === '#FFFFFF' ? '#B9C2BD' : head, -0.28);
+return (
+<>
+<AvBg id={id} c={bg} />
+<Defs><LinearGradient id={'avh' + id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={shade(head, 0.2)} /><Stop offset="1" stopColor={shade(head, -0.12)} /></LinearGradient></Defs>
+{mane && <Circle cx="50" cy="57" r="42" fill={mane} stroke={shade(mane, -0.2)} strokeWidth="2" />}
 {pointy ? (
 <>
-<Polygon points="18,50 24,14 47,32" fill={ear} /><Polygon points="82,50 76,14 53,32" fill={ear} />
+<Polygon points="18,50 24,14 47,32" fill={ear} stroke={edge} strokeWidth="2" strokeLinejoin="round" /><Polygon points="82,50 76,14 53,32" fill={ear} stroke={edge} strokeWidth="2" strokeLinejoin="round" />
 <Polygon points="26,40 28,24 38,32" fill={inner} /><Polygon points="74,40 72,24 62,32" fill={inner} />
 </>
 ) : (
 <>
-<Circle cx="27" cy="31" r="13" fill={ear} /><Circle cx="73" cy="31" r="13" fill={ear} />
+<Circle cx="27" cy="31" r="13" fill={ear} stroke={edge} strokeWidth="2" /><Circle cx="73" cy="31" r="13" fill={ear} stroke={edge} strokeWidth="2" />
 <Circle cx="27" cy="31" r="6" fill={inner} /><Circle cx="73" cy="31" r="6" fill={inner} />
 </>
 )}
-<Circle cx="50" cy="58" r="31" fill={head} />
-{patch && <><Ellipse cx="37" cy="53" rx="8" ry="10" fill={patch} /><Ellipse cx="63" cy="53" rx="8" ry="10" fill={patch} /></>}
+<Circle cx="50" cy="58" r="31" fill={`url(#avh${id})`} stroke={edge} strokeWidth="2" />
+{patch && <><Ellipse cx="37" cy="53" rx="8.5" ry="10.5" fill={patch} /><Ellipse cx="63" cy="53" rx="8.5" ry="10.5" fill={patch} /></>}
 <Ellipse cx="50" cy="69" rx="16" ry="12" fill={muzzle} />
-<Circle cx="37" cy="54" r="4.4" fill={eye || INK} /><Circle cx="63" cy="54" r="4.4" fill={eye || INK} />
+{eye ? <EyeDots c={eye} rad={4.6} /> : null}
+<EyeDots rad={eye ? 2.6 : 4.8} />
+{/* Bäckchen */}
+<Ellipse cx="29" cy="66" rx="5.5" ry="3.4" fill="#FF7B8A" opacity={0.45} /><Ellipse cx="71" cy="66" rx="5.5" ry="3.4" fill="#FF7B8A" opacity={0.45} />
 <Ellipse cx="50" cy="65" rx="5.5" ry="3.8" fill={INK} />
-<Path d="M44 72 Q50 77 56 72" stroke={INK} strokeWidth="2.2" strokeLinecap="round" fill="none" />
+<Ellipse cx="48.5" cy="63.8" rx="1.8" ry="1.1" fill="#fff" opacity={0.7} />
+<Path d="M44 72 Q50 78 56 72" stroke={INK} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+<Shine />
 </>
 );
 }
+// Farbe des Rings um einen Avatar (Shop, Profil)
+export const AV_RING: Record<string, string> = { fox: '#F28C28', panda: '#3FAE7A', lion: '#E8A21A', bear: '#9A6B4B', cat: '#5B9BE0', frog: '#4FAF3E', robot: '#7C93A8', rocket: '#3B6FD9' };
 export function Avatar({ id, size = 40 }: { id: string; size?: number }) {
 const a = norm(id);
 return (
 <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
 <Svg width={size} height={size} viewBox="0 0 100 100">
-{FACES[a] ? <Face {...FACES[a]} /> : a === 'frog' ? (
+{FACES[a] ? <Face id={a} {...FACES[a]} /> : a === 'frog' ? (
 <>
-<Circle cx="50" cy="50" r="50" fill="#E1F5C8" />
-<Ellipse cx="50" cy="62" rx="35" ry="28" fill="#5FBF4C" />
-<Circle cx="33" cy="38" r="13" fill="#5FBF4C" /><Circle cx="67" cy="38" r="13" fill="#5FBF4C" />
+<AvBg id="frog" c="#D6F2B8" />
+<Defs><LinearGradient id="avhfrog" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#7DD666" /><Stop offset="1" stopColor="#3E9F33" /></LinearGradient></Defs>
+<Ellipse cx="50" cy="62" rx="35" ry="28" fill="url(#avhfrog)" stroke="#2F7F27" strokeWidth="2" />
+<Circle cx="33" cy="38" r="13" fill="#6CCB57" stroke="#2F7F27" strokeWidth="2" /><Circle cx="67" cy="38" r="13" fill="#6CCB57" stroke="#2F7F27" strokeWidth="2" />
 <Circle cx="33" cy="38" r="8.5" fill="#fff" /><Circle cx="67" cy="38" r="8.5" fill="#fff" />
-<Circle cx="34" cy="39" r="4.2" fill={INK} /><Circle cx="66" cy="39" r="4.2" fill={INK} />
-<Ellipse cx="24" cy="64" rx="6" ry="4" fill="#F5A3A3" /><Ellipse cx="76" cy="64" rx="6" ry="4" fill="#F5A3A3" />
-<Path d="M30 66 Q50 84 70 66" stroke={INK} strokeWidth="2.6" strokeLinecap="round" fill="none" />
+<EyeDots y={39} l={34} r={66} rad={4.4} />
+<Ellipse cx="24" cy="64" rx="6" ry="4" fill="#FF8A8A" opacity={0.6} /><Ellipse cx="76" cy="64" rx="6" ry="4" fill="#FF8A8A" opacity={0.6} />
+<Path d="M30 66 Q50 84 70 66" stroke={INK} strokeWidth="2.8" strokeLinecap="round" fill="none" />
+<Shine />
 </>
 ) : a === 'rocket' ? (
 <>
-<Circle cx="50" cy="50" r="50" fill="#1B2A4A" />
-<Circle cx="18" cy="24" r="2" fill="#fff" /><Circle cx="82" cy="40" r="1.6" fill="#fff" /><Circle cx="26" cy="78" r="1.6" fill="#fff" />
+<Defs><LinearGradient id="avbrocket" x1="0" y1="0" x2="0.3" y2="1"><Stop offset="0" stopColor="#3B4F86" /><Stop offset="1" stopColor="#121B33" /></LinearGradient></Defs>
+<Circle cx="50" cy="50" r="50" fill="url(#avbrocket)" />
+<Circle cx="18" cy="24" r="2" fill="#fff" /><Circle cx="82" cy="40" r="1.6" fill="#fff" /><Circle cx="26" cy="78" r="1.6" fill="#fff" /><Circle cx="78" cy="18" r="1.2" fill="#D6F25A" /><Circle cx="84" cy="74" r="1.4" fill="#fff" opacity={0.7} />
 <Polygon points="37,56 22,78 38,70" fill="#EF5A45" /><Polygon points="63,56 78,78 62,70" fill="#EF5A45" />
-<Path d="M44 72 Q50 96 56 72 Z" fill="#FFC94A" />
-<Path d="M50 12 C67 27 69 52 62 72 L38 72 C31 52 33 27 50 12 Z" fill="#fff" />
+<Path d="M43 72 Q50 99 57 72 Z" fill="#FFC94A" /><Path d="M46 72 Q50 88 54 72 Z" fill="#FFF1B8" />
+<Path d="M50 12 C67 27 69 52 62 72 L38 72 C31 52 33 27 50 12 Z" fill="#F4F7FB" stroke="#C9D3E0" strokeWidth="1.5" />
 <Path d="M50 12 C58 18 62 24 64 30 L36 30 C38 24 42 18 50 12 Z" fill="#EF5A45" />
-<Circle cx="50" cy="46" r="8" fill="#3B9AE1" stroke="#10201A" strokeWidth="2.5" />
+<Circle cx="50" cy="46" r="8" fill="#3B9AE1" stroke="#10201A" strokeWidth="2.5" /><Circle cx="47.5" cy="43.5" r="2.4" fill="#fff" opacity={0.85} />
+<Shine />
 </>
 ) : (
 <>
-<Circle cx="50" cy="50" r="50" fill="#DDE7F0" />
-<Rect x="46" y="14" width="8" height="16" fill="#8FA3B5" /><Circle cx="50" cy="13" r="6" fill="#EF5A45" />
+<AvBg id="robot" c="#D3E0EC" />
+<Rect x="46" y="14" width="8" height="16" fill="#8FA3B5" /><Circle cx="50" cy="13" r="6" fill="#EF5A45" /><Circle cx="48.3" cy="11.3" r="2" fill="#fff" opacity={0.8} />
 <Rect x="14" y="46" width="9" height="18" rx="4.5" fill="#6F8294" /><Rect x="77" y="46" width="9" height="18" rx="4.5" fill="#6F8294" />
-<Rect x="22" y="30" width="56" height="50" rx="15" fill="#8FA3B5" />
+<Defs><LinearGradient id="avhrobot" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#B4C4D3" /><Stop offset="1" stopColor="#7A90A5" /></LinearGradient></Defs>
+<Rect x="22" y="30" width="56" height="50" rx="15" fill="url(#avhrobot)" stroke="#5F7489" strokeWidth="2" />
 <Rect x="30" y="44" width="15" height="15" rx="5" fill="#D7F26B" /><Rect x="55" y="44" width="15" height="15" rx="5" fill="#D7F26B" />
+<Rect x="33" y="46" width="5" height="4" rx="2" fill="#fff" opacity={0.75} /><Rect x="58" y="46" width="5" height="4" rx="2" fill="#fff" opacity={0.75} />
 <Rect x="36" y="67" width="28" height="6" rx="3" fill="#10201A" />
+<Shine />
 </>
 )}
 </Svg>
+</View>
+);
+}
+// Avatar mit farbigem Ring (Übersicht, Shop): wirkt wie ein Profilbild statt wie ein flacher Kreis
+export function AvatarRing({ id, size = 40 }: { id: string; size?: number }) {
+const rc = AV_RING[norm(id)] || '#7C93A8';
+return (
+<View style={{ width: size, height: size, borderRadius: size / 2, padding: 2.5, backgroundColor: rc, alignItems: 'center', justifyContent: 'center', shadowColor: rc, shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
+<View style={{ borderRadius: size / 2, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.85)' }}><Avatar id={id} size={size - 8} /></View>
 </View>
 );
 }
@@ -197,7 +240,15 @@ if (it.k === 'freeze') return <Glossy size={size} radius={size * 0.3} colors={['
 if (it.k === 'heart') return <Glossy size={size} radius={size * 0.3} colors={['#FF9A8F', '#E0453A']} ring={ring}><Ionicons name="heart" size={size * 0.5} color="#fff" /></Glossy>;
 if (it.k === 'theme') return <Glossy size={size} radius={size * 0.3} colors={[shade(THEMES[it.id] || '#0F5B43', 0.25), THEMES[it.id] || '#0F5B43']} ring={ring}><Ionicons name={(THEME_ICON[it.id] || 'color-palette') as any} size={size * 0.48} color="#fff" /></Glossy>;
 if (it.k === 'badge') return <BadgeMedal id={it.e} size={size} ring={ring} />;
-return <View style={[x.glossShadow, { borderRadius: size / 2, shadowColor: '#000' }]}><View style={{ borderRadius: size / 2, borderWidth: 3, borderColor: on ? C.mint : C.card }}><Avatar id={it.e} size={size - 6} /></View></View>;
+// Avatar: farbiger Ring in der Farbe des Tiers mit weichem, farbigem Schatten
+const rc = AV_RING[norm(it.e)] || '#7C93A8';
+return (
+<View style={[x.glossShadow, { borderRadius: size / 2, shadowColor: rc }]}>
+<View style={{ width: size, height: size, borderRadius: size / 2, padding: 3, backgroundColor: on ? C.mint : rc, alignItems: 'center', justifyContent: 'center' }}>
+<View style={{ borderRadius: size / 2, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' }}><Avatar id={it.e} size={size - 10} /></View>
+</View>
+</View>
+);
 }
 
 // Kategorie-Reiter im Shop: groß, waagerecht scrollbar, die Markierung gleitet mit einer Feder zum gewählten Reiter
@@ -250,7 +301,23 @@ sound(r ? 'coin' : 'bad');
 };
 return (
 <View>
-<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Text style={x.p}>{P.coins} Münzen · {P.freezes} Freeze · Du:</Text><Avatar id={P.avatar} size={30} />{P.badge ? <BadgeMedal id={P.badge} size={30} /> : null}</View>
+{/* Dein Kontostand: groß und kontrastreich, damit er nicht übersehen wird */}
+<View style={x.wallet}>
+<View style={x.wItem}>
+<View style={[x.wIc, { backgroundColor: '#FFC94A' }]}><Ionicons name="cash" size={18} color="#3A2600" /></View>
+<View><Text style={x.wN}>{P.coins}</Text><Text style={x.wL}>Münzen</Text></View>
+</View>
+<View style={x.wSep} />
+<View style={x.wItem}>
+<View style={[x.wIc, { backgroundColor: '#6CC4FF' }]}><Ionicons name="snow" size={18} color="#062A4A" /></View>
+<View><Text style={x.wN}>{P.freezes}</Text><Text style={x.wL}>{P.freezes === 1 ? 'Freeze' : 'Freezes'}</Text></View>
+</View>
+<View style={x.wSep} />
+<View style={x.wItem}>
+<AvatarRing id={P.avatar} size={40} />
+{P.badge ? <BadgeMedal id={P.badge} size={26} /> : <Text style={x.wL}>Du</Text>}
+</View>
+</View>
 <ShopTabs cat={cat} onChange={setCat} />
 {/* key={cat}: beim Wechsel der Kategorie blenden die Artikel neu und gestaffelt ein */}
 <View key={cat}>
@@ -263,10 +330,11 @@ return (
 <FadeUp key={it.id} i={idx}>
 <View style={[x.row, on && { borderColor: C.mint }]}>
 {/* Antippen des Bildes wirkt wie der Knopf rechts und federt dabei */}
-<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} accessibilityLabel={it.n}><ShopArt it={it} size={58} on={on} /></SpringPressable>
+<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} accessibilityLabel={it.n}><ShopArt it={it} size={64} on={on} /></SpringPressable>
 <View style={{ flex: 1 }}><Text style={x.rn}>{it.n}</Text><Text style={x.rd}>{it.d}</Text></View>
 <SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, !cons(it.k) && has && { backgroundColor: on ? C.mint : C.tile2 }, busy === it.id && { opacity: 0.5 }]}>
-<Text style={[x.buyT, !cons(it.k) && has && !on && { color: C.ink }, on && { color: '#0B1A12' }]}>{!cons(it.k) && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? it.c + ' Münzen' : 'Gratis')}</Text>
+{!cons(it.k) && has ? (on ? <Ionicons name="checkmark-circle" size={16} color="#0B1A12" /> : null) : it.c ? <View style={x.coin}><Ionicons name="cash" size={11} color="#3A2600" /></View> : null}
+<Text style={[x.buyT, !cons(it.k) && has && !on && { color: C.ink }, on && { color: '#0B1A12' }]}>{!cons(it.k) && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? String(it.c) : 'Gratis')}</Text>
 </SpringPressable>
 </View>
 </FadeUp>
@@ -300,19 +368,19 @@ const st = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 return <Animated.View style={st}><Ionicons name={name as any} size={26} color="#fff" /></Animated.View>;
 }
 
-// Bunter 3D-Antwortknopf (Quiz, Boss-Fight, Einstiegstest)
-export function Choice({ letter, text, color, edge, state, onPress, disabled }: any) {
+// Bunter 3D-Antwortknopf (Quiz, Boss-Fight, Einstiegstest). compact = etwas flacher, damit der Boss-Fight auf eine Seite passt.
+export function Choice({ letter, text, color, edge, state, onPress, disabled, compact }: any) {
 const p = useSharedValue(0);
 const a = useAnimatedStyle(() => ({ transform: [{ translateY: p.value * 2 }], borderBottomWidth: 3 - p.value * 2 }));
 const bg = state === 'ok' ? '#1F9D6B' : state === 'bad' ? '#B3261E' : color;
 const ed = state === 'ok' ? '#157A52' : state === 'bad' ? '#7A1913' : edge;
 return (
 // Richtig/falsch-Animation (Aufspringen, Wackeln, Leuchtring, Abdunkeln) kommt aus FeedbackFx
-<FeedbackFx state={state} radius={16} style={{ marginTop: 10 }}>
+<FeedbackFx state={state} radius={16} style={{ marginTop: compact ? 7 : 10 }}>
 <Pressable disabled={disabled} onPressIn={() => { p.value = withTiming(1, { duration: 90, easing: Easing.out(Easing.cubic) }); }} onPressOut={() => { p.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) }); }} onPress={onPress}>
-<Animated.View style={[x.choice, { marginTop: 0, backgroundColor: bg, borderBottomColor: ed }, a]}>
-<View style={x.cl}><Text style={x.clT}>{letter}</Text></View>
-<Text style={x.ct}>{text}</Text>
+<Animated.View style={[x.choice, { marginTop: 0, backgroundColor: bg, borderBottomColor: ed }, compact && { paddingVertical: 10, gap: 10 }, a]}>
+<View style={[x.cl, compact && { width: 30, height: 30, borderRadius: 10 }]}><Text style={x.clT}>{letter}</Text></View>
+<Text style={[x.ct, compact && { fontSize: 16 }]}>{text}</Text>
 {state === 'ok' && <PopIcon name="checkmark-circle" />}
 {state === 'bad' && <PopIcon name="close-circle" />}
 </Animated.View>
@@ -661,7 +729,7 @@ return (
 <View style={x.sheet}>
 {wide ? null : <View style={x.grab} />}
 <View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={close} style={x.close}><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View>
-<ScrollView showsVerticalScrollIndicator={false} scrollEnabled={sc !== 'story'}>
+<ScrollView showsVerticalScrollIndicator={false}>
 {sc === 'shop' && <Shop P={P} upd={upd} act={act} />}
 {sc === 'liga' && <League P={P} />}
 {sc === 'story' && story}
@@ -712,7 +780,19 @@ q: { fontSize: 24, fontWeight: '900', color: C.ink, letterSpacing: -0.5, marginB
 opt: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 16, marginTop: 10 }, optT: { fontSize: 17, fontWeight: '600', color: C.ink },
 row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
 rn: { fontSize: 16, fontWeight: '800', color: C.ink }, rd: { fontSize: 13, color: C.mute }, rank: { width: 26, fontWeight: '900', color: C.mute, fontSize: 16 },
-buy: { backgroundColor: C.pill, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 }, buyT: { color: C.lime, fontWeight: '900', fontSize: 14.5 },
+buy: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.pill, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 }, buyT: { color: C.lime, fontWeight: '900', fontSize: 15 },
+coin: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFC94A', alignItems: 'center', justifyContent: 'center' },
+// Kontostand oben im Shop
+wallet: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, paddingVertical: 12, paddingHorizontal: 14, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+wItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+wIc: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+wN: { color: C.ink, fontSize: 22, fontWeight: '900', letterSpacing: -0.5, lineHeight: 25 },
+wL: { color: C.mute, fontSize: 12.5, fontWeight: '800' },
+wSep: { width: 1, alignSelf: 'stretch', backgroundColor: C.line, marginVertical: 2 },
+// Streak und Münzen oben auf der Übersicht
+statChip: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.card, paddingVertical: 5, paddingLeft: 5, paddingRight: 12, borderRadius: 99, borderWidth: 1.5, borderColor: C.line },
+statIc: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+statT: { fontWeight: '900', color: C.ink, fontSize: 16.5 },
 glossShadow: { shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
 seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }, segF: { height: '100%', backgroundColor: C.deep },
 tabs: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 5, borderRadius: 19, backgroundColor: C.tile },

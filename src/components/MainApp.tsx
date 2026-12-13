@@ -4,7 +4,7 @@ import { router, usePathname } from 'expo-router';
 import { BackHandler, Animated, Dimensions, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Avatar, Badge, BadgeMedal, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
+import { Avatar, AvatarRing, Badge, BadgeMedal, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
@@ -496,7 +496,7 @@ body = [
 {wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>Divito</Text></View>}
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
-<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><Avatar id={P.avatar} size={36} />{P.badge ? <BadgeMedal id={P.badge} size={34} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
+<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><AvatarRing id={P.avatar} size={40} />{P.badge ? <BadgeMedal id={P.badge} size={34} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
 <Appear key="lv" i={2} style={{ marginTop: 20 }}>
 <Tap onPress={() => setLvOpen(true)} style={[s.hero, { backgroundColor: THEMES[P.theme] || THEMES.wald, marginTop: 0, marginBottom: 0 }]}>
 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

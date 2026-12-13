@@ -8,7 +8,7 @@
     "scheme": "divito",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/icon.png"
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +21,11 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/favicon.png",
+      "lang": "de",
+      "name": "Divito",
+      "shortName": "Divito",
+      "backgroundColor": "#090C0B"
     },
     "plugins": [
       "expo-router",

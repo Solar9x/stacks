@@ -6,12 +6,25 @@ import { feedback } from '../lib/feedback';
 const pressIn = { damping: 22, stiffness: 520, mass: 0.35 };
 const pressOut = { damping: 16, stiffness: 260, mass: 0.45 };
 
+// Diese Angaben bestimmen, wo und wie breit der Knopf im Eltern-Element sitzt. Sie gehören an den äußeren Tipp-Bereich,
+// sonst bleibt zum Beispiel ein Knopf mit alignSelf: 'stretch' schmal und nur so breit wie sein Text.
+const OUTER = ['alignSelf', 'flex', 'flexGrow', 'flexShrink', 'flexBasis', 'width', 'minWidth', 'maxWidth', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'position', 'top', 'left', 'right', 'bottom', 'zIndex'];
+function splitStyle(style: any) {
+  const all = StyleSheet.flatten(style) || {};
+  const outer: any = {}, inner: any = {};
+  for (const k of Object.keys(all)) (OUTER.includes(k) ? outer : inner)[k] = (all as any)[k];
+  // Soll der Knopf wachsen, muss auch die Fläche darin mitwachsen
+  if (outer.flex != null) inner.flex = 1;
+  if (outer.flexGrow != null) inner.flexGrow = 1;
+  return { outer, inner, opacity: all.opacity };
+}
+
 // Leichtes Eindrücken statt eines harten Sprungs
 export function SpringPressable({ onPress, style, children, disabled, haptic = true, accessibilityLabel }: any) {
   const scale = useSharedValue(1);
   const dim = useSharedValue(1);
+  const { outer, inner, opacity: o } = splitStyle(style);
   // Eine Transparenz aus style (zum Beispiel bei gesperrten Knöpfen) bleibt erhalten und wird nur beim Drücken weiter gedimmt
-  const o = StyleSheet.flatten(style)?.opacity;
   const base = typeof o === 'number' ? o : 1;
   const anim = useAnimatedStyle(() => ({ opacity: dim.value * base, transform: [{ scale: scale.value }] }));
   return (
@@ -20,7 +33,7 @@ export function SpringPressable({ onPress, style, children, disabled, haptic = t
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
-      style={Platform.OS === 'web' ? ({ cursor: disabled ? 'default' : 'pointer' } as any) : undefined}
+      style={[outer, Platform.OS === 'web' ? ({ cursor: disabled ? 'default' : 'pointer' } as any) : null]}
       onPressIn={() => {
         scale.value = withSpring(0.975, pressIn);
         dim.value = withTiming(0.9, { duration: 90 });
@@ -31,7 +44,7 @@ export function SpringPressable({ onPress, style, children, disabled, haptic = t
       }}
       onPress={() => { if (haptic) feedback.tap(); onPress?.(); }}
     >
-      <Animated.View style={[style, anim]}>{children}</Animated.View>
+      <Animated.View style={[inner, anim]}>{children}</Animated.View>
     </Pressable>
   );
 }

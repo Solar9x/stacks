@@ -1,9 +1,9 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Easing, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choice, QC, Text } from './Extras';
 import { QuestionBody, qType } from './Questions';
 import { FadeUp, PopIn, SpringPressable as Tap } from './Spring';
@@ -111,6 +111,8 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
   const timers = useRef<any[]>([]);
   const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); };
   const hv = useHearts();
+  const winH = useWindowDimensions().height;
+  const insets = useSafeAreaInsets(); // Statusleiste und Home-Balken abziehen
 
   const A = useRef({
     idle: new Animated.Value(0), // Schweben und Aura
@@ -438,10 +440,14 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
     const cm = multiplier(f.combo);
     const big = f.mult >= 3;
     const lost = f.res === 'miss' && f.broke >= 2;
+    // Alles auf einer Seite: Die Bühne mit dem Boss passt sich der Fensterhöhe an, der Rest ist kompakt.
+    // Bei Lückentexten auf sehr kleinen Handys darf es notfalls trotzdem scrollen.
+    const stageH = Math.max(108, Math.min(184, winH - insets.top - insets.bottom - 540));
+    const bossSize = Math.round(Math.min(96, stageH / 1.85));
     body = (
-      <ScrollView key={f.phase} contentContainerStyle={B.pad} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <View style={B.topRow}>
-          {back}
+      <ScrollView key={f.phase} contentContainerStyle={B.padF} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <View style={B.topRowF}>
+          <Tap onPress={onClose} style={B.backF} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={24} color={C.ink} /></Tap>
           <View style={{ flex: 1 }} />
           <Animated.View style={[B.livesPill, { transform: [{ translateX: A.heartX }] }]}>
             {heartsRow}
@@ -454,25 +460,24 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
 
         <View style={B.arena}>
           <Bg id="bossArena" a="#34101C" b="#0C0610" />
-          <View style={B.arenaIn}>
+          <View style={B.arenaInF}>
             <View style={B.bossHead}>
               <View style={{ flex: 1 }}>
-                <Text style={B.bossL}>Boss</Text>
-                <Text style={B.bossN}>Der Börsen-Crash</Text>
+                <Text style={B.bossN} numberOfLines={1}>Der Börsen-Crash</Text>
+                <Text style={B.hpSay} numberOfLines={1}>{md.t}</Text>
               </View>
               <View style={B.hpBadge}><Text style={B.hpN}>{f.hp}</Text><Text style={B.hpMax}> / {BOSS_HP}</Text></View>
             </View>
-            <View style={B.hpTrack}>
+            <View style={[B.hpTrack, B.hpTrackF]}>
               <Animated.View style={[B.hpBar, { backgroundColor: '#FFE3B0', width: ip(A.ghost, [0, BOSS_HP], ['0%', '100%']) }]} />
               <Animated.View style={[B.hpBar, { backgroundColor: md.c, width: ip(A.hp, [0, BOSS_HP], ['0%', '100%']) }]} />
               <View style={B.hpShine} />
               {TICKS.map((t) => <View key={t} style={[B.tick, { left: (t + '%') as any }]} />)}
             </View>
-            <Text style={B.hpSay}>{md.t}</Text>
 
-            <View style={B.stage}>
+            <View style={[B.stage, { height: stageH }]}>
               <BossBody
-                size={96} aura={md.c} idle={A.idle} flash={A.bossFlash}
+                size={bossSize} aura={md.c} idle={A.idle} flash={A.bossFlash}
                 body={{ opacity: A.bossO, transform: [{ translateX: A.bossX }, { rotate: ip(A.bossX, [-16, 16], ['-9deg', '9deg']) }, { scale: A.bossS }] }}>
                 <View pointerEvents="none" style={B.fx}>
                   {(f.mult >= 2 ? [-32, 32] : [-32]).map((r) => (
@@ -491,18 +496,27 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
               <Animated.View pointerEvents="none" style={[B.splash, { opacity: ip(A.splash, [0, 0.4, 1.5, 2], [0, 1, 1, 0]), transform: [{ scale: A.splash.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 1.5] }) }] }]}>
                 <Text style={B.splashT}>Los geht's!</Text>
               </Animated.View>
+              {/* Rückmeldung direkt in der Arena statt unter den Antworten: so muss niemand scrollen */}
+              {f.res ? (
+                <View pointerEvents="none" style={B.fbWrap}>
+                  <PopIn key={'fb' + f.asked} style={[B.fb, f.res === 'hit' ? B.fbOk : B.fbBad]}>
+                    <Ionicons name={(f.res === 'hit' ? 'flash' : 'heart-dislike') as any} size={16} color="#fff" />
+                    <Text style={B.fbT} numberOfLines={2}>
+                      {f.res === 'hit' ? (f.hp <= 0 ? 'Der Boss fällt!' : 'Treffer! ' + f.dmg + ' Schaden') : '-1 Leben · ' + f.note}
+                    </Text>
+                  </PopIn>
+                </View>
+              ) : null}
             </View>
 
             {/* Combo-Leiste: 1 bis 2 richtige = x1, 3 bis 4 = x2, ab 5 = x3 */}
             <View style={B.comboRow}>
               <Animated.View style={[B.comboIc, f.combo >= 2 && { backgroundColor: '#FFC94A' }, { transform: [{ scale: A.pulse }] }]}>
-                <Ionicons name="flame" size={20} color={f.combo >= 2 ? '#3A1C00' : 'rgba(255,255,255,0.45)'} />
+                <Ionicons name="flame" size={17} color={f.combo >= 2 ? '#3A1C00' : 'rgba(255,255,255,0.45)'} />
               </Animated.View>
-              <View style={{ flex: 1 }}>
-                <Text style={[B.comboL, lost && { color: '#FF8A7A' }]}>{lost ? 'Combo verloren' : f.combo >= 2 ? f.combo + ' richtig in Folge' : 'Combo'}</Text>
-                <View style={B.segs}>
-                  {[1, 2, 3, 4, 5].map((i) => <View key={i} style={[B.seg, i <= Math.min(f.combo, 5) && { backgroundColor: i >= 5 ? '#D6F25A' : i >= 3 ? '#FFC94A' : '#FF9A3D' }]} />)}
-                </View>
+              <Text style={[B.comboL, lost && { color: '#FF8A7A' }]} numberOfLines={1}>{lost ? 'Combo weg' : f.combo >= 2 ? f.combo + ' in Folge' : 'Combo'}</Text>
+              <View style={[B.segs, { flex: 1, marginTop: 0 }]}>
+                {[1, 2, 3, 4, 5].map((i) => <View key={i} style={[B.seg, i <= Math.min(f.combo, 5) && { backgroundColor: i >= 5 ? '#D6F25A' : i >= 3 ? '#FFC94A' : '#FF9A3D' }]} />)}
               </View>
               <Animated.View style={[B.mult, cm >= 2 && { backgroundColor: cm >= 3 ? '#D6F25A' : '#FFC94A' }, { transform: [{ scale: A.pulse }] }]}>
                 <Text style={[B.multT, cm >= 2 && { color: '#1A1205' }]}>x{cm}</Text>
@@ -520,15 +534,15 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
         </View>
 
         <Animated.View style={{ opacity: ip(A.qIn, [0, 1, 2], [0, 1, 0]), transform: [{ translateX: ip(A.qIn, [0, 1, 2], [44, 0, -44]) }] }}>
-          <View style={B.qCard}>
+          <View style={B.qCardF}>
             <Text style={B.qL}>Frage {f.asked}{KIND[kind] ? ' · ' + KIND[kind] : ''}</Text>
-            <Text style={B.qT}>{q.q}</Text>
+            <Text style={B.qTF}>{q.q}</Text>
           </View>
           {kind === 'mc' ? (
             <View>
               {(q as MC).o.map((o, i) => (
                 <Choice
-                  key={f.asked + o} letter={'ABCD'[i]} text={o} color={QC[i][0]} edge={QC[i][1]} disabled={!!f.res}
+                  compact key={f.asked + o} letter={'ABCD'[i]} text={o} color={QC[i][0]} edge={QC[i][1]} disabled={!!f.res}
                   state={f.res ? (i === (q as MC).a ? 'ok' : f.pick === i ? 'bad' : 'dim') : ''}
                   onPress={() => { f.pick = i; resolve(i === (q as MC).a); }}
                 />
@@ -540,15 +554,6 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
             </View>
           )}
         </Animated.View>
-
-        {f.res ? (
-          <PopIn key={'fb' + f.asked} style={[B.fb, f.res === 'hit' ? B.fbOk : B.fbBad]}>
-            <Ionicons name={(f.res === 'hit' ? 'flash' : 'heart-dislike') as any} size={20} color={f.res === 'hit' ? C.mint : C.coral} />
-            <Text style={[B.fbT, { color: f.res === 'hit' ? C.mint : C.coral }]}>
-              {f.res === 'hit' ? (f.hp <= 0 ? 'Der Boss fällt!' : 'Treffer! ' + f.dmg + ' Schaden') : '-1 Leben. ' + f.note}
-            </Text>
-          </PopIn>
-        ) : null}
       </ScrollView>
     );
   } else if (f.phase === 'win') {
@@ -631,8 +636,8 @@ const mkB = () => StyleSheet.create({
   pad: { padding: 18, paddingBottom: 44 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
   back: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', shadowColor: '#10201A', shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
-  livesPill: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 99, paddingVertical: 9, paddingHorizontal: 12 },
-  lifeLost: { position: 'absolute', right: 4, top: 42, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EF5A45', borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9 },
+  livesPill: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 12, zIndex: 5 },
+  lifeLost: { position: 'absolute', right: 4, top: 40, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#EF5A45', borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9 },
   lifeLostT: { color: '#fff', fontSize: 13, fontWeight: '900' },
   hurt: { backgroundColor: 'rgba(239,90,69,0.16)', borderWidth: 14, borderColor: 'rgba(239,90,69,0.55)' },
   // Arena
@@ -640,7 +645,7 @@ const mkB = () => StyleSheet.create({
   arenaIn: { padding: 16 },
   bossHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   bossL: { color: '#FF8A7A', fontSize: 13, fontWeight: '800' },
-  bossN: { color: '#fff', fontSize: 21, fontWeight: '900', letterSpacing: -0.4 },
+  bossN: { color: '#fff', fontSize: 19, fontWeight: '900', letterSpacing: -0.4 },
   hpBadge: { flexDirection: 'row', alignItems: 'baseline', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 12, paddingVertical: 5, paddingHorizontal: 10 },
   hpN: { color: '#fff', fontSize: 18, fontWeight: '900' },
   hpMax: { color: 'rgba(255,255,255,0.55)', fontSize: 13, fontWeight: '800' },
@@ -648,7 +653,7 @@ const mkB = () => StyleSheet.create({
   hpBar: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 10 },
   hpShine: { position: 'absolute', left: 6, right: 6, top: 3, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)' },
   tick: { position: 'absolute', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: 'rgba(12,6,16,0.5)' },
-  hpSay: { color: 'rgba(255,225,220,0.75)', fontSize: 13.5, fontWeight: '800', marginTop: 8 },
+  hpSay: { color: 'rgba(255,225,220,0.75)', fontSize: 13, fontWeight: '800', marginTop: 1 },
   stage: { height: 188, alignItems: 'center', justifyContent: 'center', marginTop: 2 },
   fx: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   slash: { position: 'absolute', width: 170, height: 7, borderRadius: 4 },
@@ -661,23 +666,33 @@ const mkB = () => StyleSheet.create({
   dmgTagT: { color: '#1A1205', fontSize: 12, fontWeight: '900' },
   splash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   splashT: { color: '#D6F25A', fontSize: 44, fontWeight: '900', letterSpacing: -1.5, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 14, textShadowOffset: { width: 0, height: 4 } },
-  comboRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 18, padding: 10, marginTop: 6 },
-  comboIc: { width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  comboRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, paddingVertical: 6, paddingHorizontal: 8, marginTop: 4 },
+  comboIc: { width: 32, height: 32, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   comboL: { color: '#fff', fontSize: 14, fontWeight: '800' },
   segs: { flexDirection: 'row', gap: 5, marginTop: 6 },
   seg: { flex: 1, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)' },
-  mult: { minWidth: 48, height: 40, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  mult: { minWidth: 44, height: 32, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
   multT: { color: 'rgba(255,255,255,0.7)', fontSize: 18, fontWeight: '900' },
   // Frage
-  timerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+  timerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   timerTrack: { flex: 1, height: 10, borderRadius: 9, backgroundColor: C.line, overflow: 'hidden' },
   qCard: { backgroundColor: C.deep, borderRadius: 22, padding: 18, marginTop: 12 },
   qL: { color: C.lime, fontSize: 13, fontWeight: '800' },
   qT: { color: '#fff', fontSize: 21, fontWeight: '900', lineHeight: 27, letterSpacing: -0.3, marginTop: 6 },
-  fb: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, marginTop: 14 },
-  fbOk: { backgroundColor: C.okBg },
-  fbBad: { backgroundColor: C.badBg },
-  fbT: { flex: 1, fontSize: 15.5, fontWeight: '800', lineHeight: 21 },
+  // Rückmeldung unten in der Arena (über dem Boden-Schatten)
+  fbWrap: { position: 'absolute', left: 0, right: 0, bottom: 2, alignItems: 'center' },
+  fb: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 14, paddingVertical: 7, paddingHorizontal: 12, maxWidth: '100%' },
+  fbOk: { backgroundColor: '#1F9D6B' },
+  fbBad: { backgroundColor: '#C23F2E' },
+  fbT: { flexShrink: 1, color: '#fff', fontSize: 14, fontWeight: '800', lineHeight: 19 },
+  // Kampf-Seite, kompakt
+  padF: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 16 },
+  topRowF: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+  backF: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  arenaInF: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 },
+  hpTrackF: { height: 13, marginTop: 8 },
+  qCardF: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, marginTop: 8 },
+  qTF: { color: '#fff', fontSize: 18, fontWeight: '900', lineHeight: 23, letterSpacing: -0.2, marginTop: 3 },
   // Start-Seite
   hero: { borderRadius: 28, overflow: 'hidden' },
   heroIn: { padding: 18, paddingTop: 8, alignItems: 'center' },

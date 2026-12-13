@@ -95,7 +95,7 @@ function PositionSheet({ d, id, onClose, put }: any) {
   const cost = d.pos[id] ? d.pos[id].cost : 0, wk = M.weekly(d, id);
   const n = Math.round(parseFloat(amt.replace(',', '.')) * 100) / 100 || 0;
   const buyErr = n < 1 ? 'Mindestens 1 €' : n > d.cash + 1e-9 ? 'Mehr als verfügbar (' + M.fmt(d.cash) + ')' : '';
-  const sellErr = sh === 0 ? 'Du besitzt noch keine Anteile' : n < 1 ? 'Mindestens 1 €' : n > v + 0.005 ? 'Mehr als im Depot (' + M.fmt(v) + ')' : '';
+  const sellErr = sh === 0 ? 'Du besitzt noch keine Anteile' : n < 1 ? 'Mindestens 1 €' : n > v + 0.005 ? 'Mehr als du besitzt (' + M.fmt(v) + ')' : '';
   const go = (kind: 'buy' | 'sell') => {
     const r = kind === 'buy' ? M.buy(d, id, n) : M.sell(d, id, n);
     if (!r.ok) { feedback.bad(); setMsg({ ok: false, t: r.err }); return; }
@@ -230,7 +230,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
             <View style={D.timeIc}><Ionicons name="play-forward" size={20} color={C.green} /></View>
             <View style={{ flex: 1 }}>
               <Text style={D.timeT}>Zeit vorspulen</Text>
-              <Text style={D.timeS}>Die Zeit läuft nur, wenn du sie vorspulst. Jede Woche ändern sich die Kurse. So siehst du, wie sich dein Depot entwickelt.</Text>
+              <Text style={D.timeS}>Die Zeit läuft nur, wenn du sie vorspulst. Jede Woche ändern sich die Kurse. So siehst du, wie sich dein Geld entwickelt.</Text>
             </View>
           </View>
           <Btn t="Eine Woche vorspulen" icon="play-forward" go={() => next(false)} />
@@ -262,7 +262,9 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
         <Text style={D.hint}>{tip}</Text>
       </View>
 
-      <Text style={D.sec}>Märkte</Text>
+      {/* Nicht „Märkte“ nennen: So heißt der Reiter mit den echten Kursen */}
+      <Text style={D.sec}>Firmen in der Zeitreise</Text>
+      <Text style={D.sub2}>Ausgedachte Kurse. Tippe auf eine Firma, um zu kaufen oder zu verkaufen.</Text>
       {M.STOCKS.map((s) => {
         const v = M.val(d, s.id), g = M.gain(d, s.id), wk = M.weekly(d, s.id);
         return (
@@ -299,7 +301,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
 <View style={D.newIc}><Ionicons name="refresh" size={28} color={C.deep} /></View>
 <View style={{ flex: 1 }}>
 <Text style={D.newT}>Neues Szenario wählen</Text>
-<Text style={D.newS}>Starte ein frisches Depot mit einem anderen Markt.</Text>
+<Text style={D.newS}>Starte eine neue Zeitreise mit einem anderen Szenario.</Text>
 </View>
 <Ionicons name="chevron-forward" size={22} color={C.lime} />
 </Tap>
