@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Badge, Text } from './Extras';
 import { FadeUp, PopIn } from './Spring';
 import { C, onStyles, prefs } from '../lib/feedback';
@@ -38,6 +38,35 @@ function RankIcon({ i, size, color = '#fff' }: { i: number; size: number; color?
   const r = RANKS[i];
   return r.ic === 'crown' ? <Badge id="crown" size={size} /> : <Ionicons name={r.ic as any} size={size} color={color} />;
 }
+
+// Rang-Emblem für „Dein Weg“: glänzende Medaille in der Farbe des Rangs mit Rand und Lichtkante.
+// Gesperrt: dieselbe Medaille, aber gedimmt und mit kleinem Schloss, damit man schon sieht, worauf man hinarbeitet.
+function RankMedal({ i, size, locked }: { i: number; size: number; locked?: boolean }) {
+  const r = RANKS[i], id = 'rm' + i + (locked ? 'l' : '');
+  const lock = Math.round(size * 0.44);
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={{ width: size, height: size, opacity: locked ? (prefs.dark ? 0.5 : 0.62) : 1 }}>
+        <Svg width={size} height={size} viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
+          <Defs>
+            <LinearGradient id={id + 'a'} x1="0" y1="0" x2="0.3" y2="1"><Stop offset="0" stopColor={shade(r.c, 0.45)} /><Stop offset="1" stopColor={shade(r.c, -0.35)} /></LinearGradient>
+            <LinearGradient id={id + 'b'} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={shade(r.c, 0.08)} /><Stop offset="1" stopColor={shade(r.c, -0.28)} /></LinearGradient>
+          </Defs>
+          <Circle cx="50" cy="50" r="49" fill={`url(#${id}a)`} />
+          <Circle cx="50" cy="50" r="40" fill={`url(#${id}b)`} />
+          <Circle cx="50" cy="50" r="40" fill="none" stroke="rgba(0,0,0,0.18)" strokeWidth="2" />
+          <Path d="M17 40 A35 35 0 0 1 83 40 A50 26 0 0 0 17 40 Z" fill="#fff" opacity={0.22} />
+        </Svg>
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><RankIcon i={i} size={Math.round(size * 0.46)} /></View>
+      </View>
+      {locked ? (
+        <View style={[R.lockBadge, { width: lock, height: lock, borderRadius: lock / 2, right: -3, bottom: -3 }]}>
+          <Ionicons name="lock-closed" size={Math.round(lock * 0.55)} color={C.ink} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
 function Bg({ id, a, b }: { id: string; a: string; b: string }) {
   return (
     <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
@@ -57,11 +86,11 @@ function Count({ to, style }: { to: number; style: any }) {
   return <Text style={style}>{n}</Text>;
 }
 // Balken, der weich auf seine Länge wächst
-function Grow({ p, color, h = 14 }: { p: number; color: string; h?: number }) {
+function Grow({ p, color, h = 14, track }: { p: number; color: string; h?: number; track?: string }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(v, { toValue: Math.max(0, Math.min(1, p)), duration: 900, delay: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [p]);
   return (
-    <View style={[R.track, { height: h, borderRadius: h / 2 }]}>
+    <View style={[R.track, { height: h, borderRadius: h / 2 }, track ? { backgroundColor: track } : null]}>
       <Animated.View style={{ height: '100%', borderRadius: h / 2, backgroundColor: color, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }}>
         <View style={R.shine} />
       </Animated.View>
@@ -151,23 +180,22 @@ export function Ranks({ P }: { P: any }) {
         <View style={R.road} />
         <View style={[R.roadFill, { height: (i / (RANKS.length - 1)) * 100 + '%' as any }]} />
         {RANKS.map((q, k) => {
-          const done = k < i, here = k === i;
+          const done = k < i, here = k === i, next = k === i + 1, locked = k > i;
           return (
             <FadeUp key={q.n} i={k + 3}>
-              <View style={[R.step, here && { borderColor: q.c, borderWidth: 2.5 }]}>
+              <View style={[R.step, here && { borderColor: q.c, borderWidth: 2.5 }, next && { borderColor: shade(q.c, -0.2), borderStyle: 'dashed' }]}>
                 <View style={R.nodeBox}>
                   {here ? <Animated.View style={[R.nodeRing, { borderColor: q.c, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0.2] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }] }]} /> : null}
-                  <View style={[R.node, { backgroundColor: k <= i ? q.c : C.tile2 }]}>
-                    {k <= i ? <RankIcon i={k} size={20} /> : <Ionicons name="lock-closed" size={16} color={C.mute} />}
-                  </View>
+                  <RankMedal i={k} size={44} locked={locked} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[R.stepT, k > i && { color: C.mute }]}>{q.n}</Text>
-                  <Text style={R.stepS}>{here ? 'Du bist hier' : done ? 'Geschafft' : 'ab ' + q.at + ' Punkten'}</Text>
+                  <Text style={[R.stepT, locked && { color: next ? C.ink : C.mute }]}>{q.n}</Text>
+                  <Text style={R.stepS}>{here ? 'Du bist hier' : done ? 'Geschafft' : next ? 'Nächstes Ziel · ab ' + q.at + ' Punkten' : 'ab ' + q.at + ' Punkten'}</Text>
+                  {next ? <View style={{ marginTop: 7 }}><Grow p={(pts - RANKS[i].at) / (q.at - RANKS[i].at)} color={q.c} h={7} track={C.line} /></View> : null}
                 </View>
                 {here ? <View style={[R.hereTag, { backgroundColor: q.c }]}><Text style={R.hereT}>Jetzt</Text></View>
                   : done ? <Ionicons name="checkmark-circle" size={24} color={C.mint} />
-                  : <Text style={R.need}>{q.at - pts} fehlen</Text>}
+                  : <View style={[R.needTag, next && { backgroundColor: shade(q.c, -0.55) }]}><Text style={[R.need, next && { color: '#fff' }]}>{q.at - pts} fehlen</Text></View>}
               </View>
             </FadeUp>
           );
@@ -249,6 +277,8 @@ const mkR = () => StyleSheet.create({
   hereTag: { borderRadius: 99, paddingVertical: 4, paddingHorizontal: 10 },
   hereT: { color: '#fff', fontSize: 12.5, fontWeight: '900' },
   need: { color: C.mute, fontSize: 12.5, fontWeight: '800' },
+  needTag: { borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9, backgroundColor: C.tile },
+  lockBadge: { position: 'absolute', backgroundColor: C.card, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14 },
   days: { flexDirection: 'row', marginBottom: 14 },
   day: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },

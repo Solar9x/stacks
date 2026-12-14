@@ -9,6 +9,7 @@ import { today } from '../lib/store';
 import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
 import { Hearts, MAX_HEARTS, view as heartsView } from '../lib/hearts';
 import { LOCAL_MODE } from '../lib/localMode';
+import { checkDevPassword, devUnlocked, lockDev, markDevOpen } from '../lib/devLock';
 import { LEVELS, levelOf } from '../lib/levels';
 import { resetEverything } from '../lib/resetAll';
 import { DAILY_GOALS } from '../lib/profile';
@@ -416,20 +417,28 @@ function More({ P, upd, extra, onSettings }: any) {
   );
 }
 
-// Entwickler-Modus: alle Test-Funktionen als Liste. Ohne Konto ist der Bereich gleich offen, mit Konto braucht man das Entwickler-Passwort.
-function DevTools({ P, upd, act, onReset }: any) {
+// Entwickler-Modus: alle Test-Funktionen als Liste, immer hinter dem Entwickler-Passwort.
+// Ohne Konto prüft das Gerät das Passwort (lib/devLock.ts), mit Konto der Server.
+// bosses = Boss-Fights des Lernpfads, onBoss startet einen davon direkt (auch wenn er noch gesperrt ist)
+function DevTools({ P, upd, act, onReset, bosses = [], onBoss }: any) {
   const off = prefs.dark ? '#4B5550' : '#B4B8BD';
-  const [devOn, setDevOn] = useState(LOCAL_MODE);
+  const [devOn, setDevOn] = useState(devUnlocked());
   const [infH, setInfH] = useState(Hearts.isInf());
   const [pw, setPw] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const unlock = async () => {
     setBusy(true); setErr(null);
-    try { await api('POST', '/api/dev/unlock', { password: pw }); setDevOn(true); setPw(''); }
+    try {
+      if (LOCAL_MODE) {
+        if (!checkDevPassword(pw.trim())) throw new Error('falsch');
+      } else { await api('POST', '/api/dev/unlock', { password: pw }); markDevOpen(); }
+      setDevOn(true); setPw('');
+    }
     catch (e) { setErr(e instanceof ApiError ? e.message : 'Das Entwickler-Passwort stimmt nicht.'); }
     finally { setBusy(false); }
   };
+  const relock = () => { lockDev(); setDevOn(false); };
   const resetPath = async () => {
     if (!(await confirm('Lernpfad zurücksetzen?', 'Alle Lektionen, XP, Level und der Kapitel-Stand werden gelöscht. Du startest wieder bei Lektion 1. Münzen, Shop, Erfolge und Streak bleiben.', 'Zurücksetzen', true))) return;
     if (await onReset()) inform('Erledigt', 'Der Lernpfad ist zurückgesetzt.');
@@ -444,7 +453,7 @@ function DevTools({ P, upd, act, onReset }: any) {
     return (
       <View style={[x.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
         <Text style={x.rd}>Gib das Entwickler-Passwort ein, um die Test-Funktionen zu sehen.</Text>
-        <TextInput value={pw} onChangeText={(t) => { setPw(t); setErr(null); }} secureTextEntry placeholder="Entwickler-Passwort" placeholderTextColor={C.mute} style={x.pw} accessibilityLabel="Entwickler-Passwort" />
+        <TextInput value={pw} onChangeText={(t) => { setPw(t); setErr(null); }} onSubmitEditing={() => { if (pw && !busy) unlock(); }} secureTextEntry autoCapitalize="none" autoCorrect={false} placeholder="Entwickler-Passwort" placeholderTextColor={C.mute} style={x.pw} accessibilityLabel="Entwickler-Passwort" />
         {err ? <Text style={[x.rd, { color: C.coral, marginTop: 6 }]}>{err}</Text> : null}
         <SpringPressable onPress={unlock} disabled={!pw || busy} style={[x.delBtn, (!pw || busy) && { opacity: 0.45 }]}><Text style={[x.btnT, { color: '#fff' }]}>{busy ? 'Prüfe …' : 'Entwickler-Modus öffnen'}</Text></SpringPressable>
       </View>
@@ -462,7 +471,7 @@ function DevTools({ P, upd, act, onReset }: any) {
   };
   return (
     <View>
-      <Text style={x.p}>7 Test-Funktionen. Nur zum Entwickeln, nichts davon gehört in die fertige App.</Text>
+      <Text style={x.p}>Test-Funktionen nur zum Entwickeln. Nichts davon gehört in die fertige App.</Text>
       <Text style={[x.setHead, { marginTop: 4 }]}>FREISCHALTEN</Text>
       {item('lock-open', C.green, 'Alle Lektionen freischalten', 'Alle Schlösser im Lernpfad sind offen.', undefined,
         <Switch value={!!P.unlockAll} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => upd({ unlockAll: v })} />)}
@@ -470,12 +479,16 @@ function DevTools({ P, upd, act, onReset }: any) {
       {item('heart', '#EF5A45', 'Unendlich Leben', 'Fehler kosten keine Leben.', undefined,
         <Switch value={infH} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => { Hearts.setInf(v); setInfH(v); }} />)}
       {item('heart-circle', C.green, 'Leben auffüllen', 'Setzt die Leben sofort wieder auf 5.', () => Hearts.fill())}
+      {bosses.length && onBoss ? <Text style={x.setHead}>BOSS-FIGHTS</Text> : null}
+      {onBoss ? bosses.map((b: { id: string; label: string }) => item('skull', '#EF5A45', 'Boss ' + b.label, 'Direkt starten, auch wenn er noch gesperrt ist. Fragen aus allen Lektionen dieser Kapitel.', () => onBoss(b.id))) : null}
       <Text style={x.setHead}>BELOHNUNGEN</Text>
       {item('cash', '#E8A100', '100 Münzen erhalten', 'Zum Testen des Shops.', () => act.devGrant(0, 100))}
       {item('flash', '#2F80ED', '100 XP erhalten', 'Zum Testen von Level und Tagesziel.', () => act.devGrant(100, 0))}
       <Text style={x.setHead}>ZURÜCKSETZEN</Text>
       {item('refresh', C.coral, 'Lernpfad zurücksetzen', 'Lektionen, XP und Level auf Anfang. Münzen, Shop, Erfolge und Streak bleiben.', resetPath)}
       {item('trash', C.coral, 'Alles auf Null setzen', 'Löscht wirklich alles: Name, XP, Level, Münzen, Streak, Leben, Depot, Fortschritt und Einstellungen. Danach startet die App wie beim ersten Mal.', resetAllNow)}
+      <Text style={x.setHead}>SPERRE</Text>
+      {item('lock-closed', C.mute, 'Entwickler-Modus sperren', 'Danach braucht man wieder das Passwort. Nach einem Neustart der App ist er sowieso gesperrt.', relock)}
     </View>
   );
 }
@@ -555,7 +568,8 @@ const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Tex
 // ---------- Kacheln auf der Startseite ----------
 // story = die Daily-Story-Ansicht (kommt aus MainApp, damit Stories.tsx und Extras.tsx sich nicht gegenseitig laden)
 // ranks = die Ränge-Ansicht (aus Ranks.tsx, ebenfalls über MainApp)
-export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onReset, request, onCloseHub, onSheet, story, ranks }: any) {
+// bosses/onBoss = Boss-Fights für den Entwickler-Modus (direkt starten)
+export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onReset, request, onCloseHub, onSheet, story, ranks, bosses, onBoss }: any) {
 const [sc, setSc] = useState<string | null>(null);
 // MainApp wissen lassen, ob dieses Fenster offen ist: Dann öffnet sie kein zweites Fenster darüber (Einfrieren auf dem iPhone)
 useEffect(() => { onSheet?.(!!sc); }, [sc]);
@@ -593,7 +607,8 @@ return (
 {sc === 'profile' && (<><ProfileCard P={P} user={user} /><Account user={user} heading={false} onLogout={() => { close(); onLogout(); }} /></>)}
 {sc === 'more' && <More P={P} upd={upd} extra={settingsExtra} onSettings={() => setSc('set')} />}
 {sc === 'set' && <Settings P={P} cfg={cfg} user={user} onDev={() => setSc('dev')} onLogout={() => { close(); onLogout(); }} />}
-{sc === 'dev' && <DevTools P={P} upd={upd} act={act} onReset={onReset} />}
+{/* Boss aus dem Entwickler-Modus: erst dieses Fenster schließen, dann öffnet sich der Boss (nie zwei Fenster übereinander) */}
+{sc === 'dev' && <DevTools P={P} upd={upd} act={act} onReset={onReset} bosses={bosses} onBoss={onBoss ? (id: string) => { close(); setTimeout(() => onBoss(id), 500); } : undefined} />}
 </ScrollView>
 </View>
 </Modal>

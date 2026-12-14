@@ -258,7 +258,8 @@ const [bad, setBad] = useState(false); // letzter Versuch war falsch?
 const mistakes = useRef(0); // Fehler in der laufenden Lektion (für das Abzeichen "Fehlerlos")
 const [achPop, setAchPop] = useState<any[] | null>(null); // frisch freigeschaltete Abzeichen
 const [boss, setBoss] = useState(false); // Boss-Fight offen?
-const [bossScope, setBossScope] = useState<{ ids: string[]; label: string } | null>(null); // Boss im Lernpfad: nur seine Kapitel
+// Boss im Lernpfad: nur seine Kapitel. dev = aus dem Entwickler-Modus gestartet (dann zählen alle Lektionen dieser Kapitel)
+const [bossScope, setBossScope] = useState<{ ids: string[]; label: string; dev?: boolean } | null>(null);
 const [hubSheet, setHubSheet] = useState(false); // Fenster aus „Mehr“ offen (Shop, Ränge, Story, Einstellungen)?
 // Nur ein Fenster auf einmal: Auf dem iPhone friert die App ein, wenn sich ein Fenster über ein anderes legt.
 // Glückwünsche und „Keine Leben mehr“ warten, bis alle anderen Fenster zu sind, plus eine kurze Pause fürs Schließen.
@@ -363,7 +364,7 @@ const nextK = (() => { for (const id of pathOrder(LESSONS.map((x) => x.id))) { c
 const hasSaved = (k: number) => savedValid((P.prog || {})[LESSONS[k].id], LESSONS[k].cards.length, LESSONS[k].quiz.length);
 // Boss-Fight: Den gibt es nur im Lernpfad, am Ende jedes dritten Kapitels. Er fragt nur Stoff aus seinen drei Kapiteln ab,
 // und davon nur abgeschlossene Lektionen (im Entwickler-Modus „Alles freischalten“ auch alle offenen).
-const bossPool = () => learned(LESSONS.filter((x, k) => (isDone(x.id) || (!!P.unlockAll && isOpen(k))) && (!bossScope || bossScope.ids.includes(x.id))));
+const bossPool = () => learned(LESSONS.filter((x, k) => (isDone(x.id) || (!!P.unlockAll && isOpen(k)) || !!bossScope?.dev) && (!bossScope || bossScope.ids.includes(x.id))));
 
 // ---------- Lernpfad: Kapitel, Knoten, Meilensteine (der gespeicherte Stand bleibt unverändert) ----------
 // Gemerkter Stand einer Lektion: Text und Fortschritt von 0 bis 1
@@ -559,7 +560,9 @@ body = [
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} color={actCh.color} edge={actCh.edge} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} story={<Stories act={act} P={P} />} ranks={<Ranks P={P} />} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onReset={resetPath}
+bosses={chapters.flatMap((c) => c.miles.filter((m) => m.kind === 'boss').map((m) => ({ id: m.id, label: scopeOfBoss(chapters, m.id)?.label || m.id })))}
+onBoss={(id: string) => { const s = scopeOfBoss(chapters, id); setBossScope(s ? { ...s, dev: true } : null); setBoss(true); }} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} story={<Stories act={act} P={P} />} ranks={<Ranks P={P} />} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
