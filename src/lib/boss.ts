@@ -40,13 +40,14 @@ function shuffle<T>(a: T[]): T[] {
 }
 // ---------- Nur Gelerntes ----------
 // Der Boss fragt nur ab, was du schon gelernt hast: die Quizfragen deiner abgeschlossenen Lektionen
-// und die Glossar-Begriffe, die in den Lernkarten dieser Lektionen vorkommen (dort sind sie auch antippbar).
+// und die Kernbegriffe dieser Lektionen. Kernbegriff = steht in der Überschrift oder im Merksatz einer Lernkarte.
+// Begriffe, die im Kartentext nur nebenbei vorkommen, fragt er nicht ab (zu schwer, weil nicht wirklich erklärt).
 export type Learned = { qs: Question[]; terms: Term[]; lessons: number };
 
 export function learned(done: Lesson[]): Learned {
   const qs = done.flatMap((l) => l.quiz).filter((q) => ((q as any).type || 'mc') !== 'match');
   const ids = new Set<string>();
-  for (const l of done) for (const c of l.cards) for (const s of [c.t, c.x, c.fact]) for (const g of linkify(s)) if (g.id) ids.add(g.id);
+  for (const l of done) for (const c of l.cards) for (const s of [c.t, c.fact]) for (const g of linkify(s)) if (g.id) ids.add(g.id);
   return { qs, terms: GLOSSARY.filter((t) => ids.has(t.id)), lessons: done.length };
 }
 
@@ -73,16 +74,17 @@ export function glossaryQuestion(t: Term, all: Term[] = GLOSSARY): Question {
   const near = others.filter((x) => !t.rel.includes(x.id) && !x.rel.includes(t.id));
   const w = shuffle(far.length >= 2 ? far : near.length >= 2 ? near : others);
   const r = Math.random();
+  // term: der abgefragte Begriff. Er wird in der Frage nicht antippbar gemacht, sonst stünde die Lösung im Erklärfenster.
   if (r < 0.4) {
     const o = shuffle([t.short, w[0].short, w[1].short]);
-    return { q: 'Was bedeutet „' + t.n + '“?', o, a: o.indexOf(t.short), why: t.n + ': ' + t.short, hint: t.ex };
+    return { q: 'Was bedeutet „' + t.n + '“?', o, a: o.indexOf(t.short), why: t.n + ': ' + t.short, hint: t.ex, term: t.id } as Question;
   }
   if (r < 0.7) {
     const o = shuffle([t.n, w[0].n, w[1].n]);
-    return { q: 'Welcher Begriff passt? „' + t.short + '“', o, a: o.indexOf(t.n), why: t.n + ': ' + t.short, hint: t.ex };
+    return { q: 'Welcher Begriff passt? „' + t.short + '“', o, a: o.indexOf(t.n), why: t.n + ': ' + t.short, hint: t.ex, term: t.id } as Question;
   }
   const yes = Math.random() < 0.5;
-  return { type: 'tf', q: '„' + t.n + '“ bedeutet: ' + (yes ? t.short : w[0].short), a: yes, why: t.n + ' bedeutet: ' + t.short, hint: t.ex };
+  return { type: 'tf', q: '„' + t.n + '“ bedeutet: ' + (yes ? t.short : w[0].short), a: yes, why: t.n + ' bedeutet: ' + t.short, hint: t.ex, term: t.id } as Question;
 }
 
 // Der Fragen-Stapel für einen Kampf: gemischt aus den gelernten Lektionen und den gelernten Glossar-Begriffen.
@@ -96,7 +98,7 @@ export function buildPool(lessonQs: Question[], size = POOL, terms: Term[] = GLO
     seen.add(k);
     out.push(q);
   };
-  const fromLessons = size - Math.round(size * 0.4); // etwa 60 % aus Lektionen, der Rest aus dem Glossar
+  const fromLessons = size - Math.round(size * 0.25); // etwa drei Viertel echte Lektionsfragen, der Rest Kernbegriffe aus dem Glossar
   shuffle(lessonQs).forEach((q) => {
     if (out.length >= fromLessons) return;
     const p = prep(q);

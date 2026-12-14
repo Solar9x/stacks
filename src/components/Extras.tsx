@@ -389,59 +389,6 @@ return (
 );
 }
 
-// ---------- Ränge und Wochen-Liga ----------
-const RANKS = [
-{ n: 'Holz', c: '#9A6B3F', ic: 'trophy', at: 0 }, { n: 'Bronze', c: '#CD7F32', ic: 'medal', at: 100 }, { n: 'Silber', c: '#9AA5B1', ic: 'medal', at: 250 },
-{ n: 'Gold', c: '#F2B01E', ic: 'trophy', at: 500 }, { n: 'Platin', c: '#4CC3D1', ic: 'ribbon', at: 900 }, { n: 'Diamant', c: '#4FA3F7', ic: 'diamond', at: 1500 }, { n: 'Meister', c: '#EF5A45', ic: 'crown', at: 2500 },
-];
-const rankOf = (P: any) => {
-const pts = P.xp + (P.quizzes || 0) * 10 + P.owned.length * 10 + P.streak * 5;
-let i = 0; RANKS.forEach((r, k) => { if (pts >= r.at) i = k; });
-return { pts, i };
-};
-function RankIcon({ i, size, dim }: any) {
-const r = RANKS[i];
-return <View style={{ opacity: dim ? 0.3 : 1 }}>{r.ic === 'crown' ? <Badge id="crown" size={size} /> : <Ionicons name={r.ic as any} size={size} color={r.c} />}</View>;
-}
-// Ränge und Wochenbilanz. Bewusst ohne Rangliste mit anderen Kindern: keine Daten werden geteilt, keine erfundenen Mitspieler.
-function League({ P }: any) {
-const { pts, i } = rankOf(P), r = RANKS[i], nx = RANKS[i + 1];
-const weekGoal = (P.dailyGoal || 30) * 5;
-return (
-<View>
-<View style={[x.rankCard, { borderColor: r.c }]}>
-<View style={[x.rankCircle, { backgroundColor: r.c + '26' }]}><RankIcon i={i} size={64} /></View>
-<Text style={x.rankN}>{r.n}</Text>
-<Text style={x.p}>{pts} Punkte</Text>
-<View style={{ alignSelf: 'stretch' }}><XPBar value={nx ? pts - r.at : 1} max={nx ? nx.at - r.at : 1} /></View>
-<Text style={x.rd}>{nx ? 'Noch ' + (nx.at - pts) + ' Punkte bis ' + nx.n : 'Höchster Rang erreicht!'}</Text>
-</View>
-<Text style={x.sec}>Dein Weg</Text>
-<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
-{RANKS.map((q, k) => (
-<View key={q.n} style={[x.step, k === i && { borderColor: q.c, borderWidth: 2.5 }]}>
-<RankIcon i={k} size={32} dim={k > i} />
-<Text style={x.stepT}>{q.n}</Text>
-{k > i ? <Ionicons name="lock-closed" size={12} color={C.mute} /> : <Ionicons name="checkmark-circle" size={14} color={C.mint} />}
-</View>
-))}
-</ScrollView>
-<Text style={[x.rd, { marginTop: 8 }]}>Punkte = XP + 10 pro Quiz ({P.quizzes || 0}) + 10 pro Item ({P.owned.length}) + 5 pro Streak-Tag ({P.streak})</Text>
-<Text style={x.sec}>Deine Woche</Text>
-<View style={[x.row, { flexDirection: 'column', alignItems: 'stretch' }]}>
-<View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={x.rn}>Wochen-XP</Text><Text style={x.rn}>{P.weekXp} / {weekGoal} XP</Text></View>
-<View style={{ marginTop: 8 }}><XPBar value={Math.min(P.weekXp, weekGoal)} max={weekGoal} /></View>
-<Text style={x.rd}>{P.weekXp >= weekGoal ? 'Wochenziel geschafft! Stark.' : 'Wochenziel: an 5 Tagen dein Tagesziel schaffen. Montags geht es von vorne los.'}</Text>
-</View>
-<View style={x.row}>
-<Ionicons name="flame" size={26} color="#FF7A1A" />
-<View style={{ flex: 1 }}><Text style={x.rn}>{P.streak} {P.streak === 1 ? 'Tag' : 'Tage'} in Folge</Text><Text style={x.rd}>{P.freezes} Streak-Freeze{P.freezes === 1 ? '' : 's'} schützen deine Serie, wenn du mal einen Tag aussetzt.</Text></View>
-</View>
-<Text style={[x.rd, { marginTop: 12, textAlign: 'center' }]}>Hier vergleichst du dich nur mit dir selbst. Es gibt keine öffentliche Rangliste.</Text>
-</View>
-);
-}
-
 // ---------- Einstellungen ----------
 async function exportData() {
 try {
@@ -699,7 +646,8 @@ const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Tex
 
 // ---------- Kacheln auf der Startseite ----------
 // story = die Daily-Story-Ansicht (kommt aus MainApp, damit Stories.tsx und Extras.tsx sich nicht gegenseitig laden)
-export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub, onSheet, story }: any) {
+// ranks = die Ränge-Ansicht (aus Ranks.tsx, ebenfalls über MainApp)
+export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub, onSheet, story, ranks }: any) {
 const [sc, setSc] = useState<string | null>(null);
 // MainApp wissen lassen, ob dieses Fenster offen ist: Dann öffnet sie kein zweites Fenster darüber (Einfrieren auf dem iPhone)
 useEffect(() => { onSheet?.(!!sc); }, [sc]);
@@ -731,7 +679,7 @@ return (
 <View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={close} style={x.close}><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View>
 <ScrollView showsVerticalScrollIndicator={false}>
 {sc === 'shop' && <Shop P={P} upd={upd} act={act} />}
-{sc === 'liga' && <League P={P} />}
+{sc === 'liga' && ranks}
 {sc === 'story' && story}
 {sc === 'profile' && (<><ProfileCard P={P} user={user} /><Account user={user} heading={false} onLogout={() => { close(); onLogout(); }} /></>)}
 {sc === 'more' && <More P={P} upd={upd} extra={settingsExtra} onSettings={() => setSc('set')} />}
@@ -749,12 +697,7 @@ choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16,
 cl: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' },
 clT: { color: '#fff', fontWeight: '900', fontSize: 16 },
 ct: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800' },
-rankCard: { backgroundColor: C.card, borderRadius: 28, borderWidth: 2.5, padding: 20, alignItems: 'center' },
-rankCircle: { width: 110, height: 110, borderRadius: 55, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-rankN: { fontSize: 32, fontWeight: '900', color: C.ink, letterSpacing: -1 },
 sec: { fontSize: 20, fontWeight: '900', color: C.ink, marginTop: 22, marginBottom: 8 },
-step: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, gap: 4, minWidth: 78 },
-stepT: { fontWeight: '800', color: C.ink, fontSize: 13 },
 zone: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, marginBottom: 2 },
 zoneT: { fontWeight: '800', fontSize: 13 },
 chip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.card, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, borderWidth: 1, borderColor: C.line },

@@ -11,7 +11,18 @@ import { C, feedback, onStyles } from '../lib/feedback';
 import { BOSS_HEARTS, BOSS_HP, MIN_BOSS_QS, POOL, buildPool, damage, multiplier, rightAnswer, timeFor } from '../lib/boss';
 import type { Learned } from '../lib/boss';
 import { Hearts, MAX_HEARTS, useHearts, view } from '../lib/hearts';
-import type { MC, Question } from './Lessons';
+import type { Fill, MC, Question } from './Lessons';
+import { TermInline, TermText } from './Glossary';
+import { linkify } from '../lib/glossary';
+
+// Begriffe, die in einer Frage nicht antippbar sein dürfen: der abgefragte Begriff und alles, was in den Antworten steht
+function blockTerms(q: Question): Set<string> {
+  const t = (q as any).type || 'mc';
+  const answers = t === 'mc' ? (q as MC).o.join(' · ') : t === 'fill' ? [...(q as Fill).bank, (q as Fill).text].join(' · ') : '';
+  const ids = linkify(answers).filter((s) => s.id).map((s) => s.id as string);
+  if ((q as any).term) ids.push((q as any).term);
+  return new Set(ids);
+}
 
 // Der Boss-Fight: Start-Seite, Kampf, Sieg oder Niederlage.
 // - Gefragt wird nur Gelerntes: getPool() liefert die Fragen und Begriffe aus abgeschlossenen Lektionen (learned() in lib/boss.ts).
@@ -44,6 +55,7 @@ const RULES: [string, string][] = [
   ['flame', 'Mehrere richtige hintereinander sind eine Combo: erst doppelter, dann dreifacher Schaden.'],
   ['heart', 'Jede falsche Antwort kostet ein Leben, wie überall in divito. Sind deine Leben leer, gewinnt der Boss.'],
   ['time', 'Pro Frage hast du 20 Sekunden, beim Lückentext 35.'],
+  ['book', 'Unterstrichene Begriffe kannst du antippen. Solange du liest, bleibt die Zeit stehen.'],
 ];
 const KIND: Record<string, string> = { tf: 'Wahr oder falsch', fill: 'Lückentext', match: 'Zuordnen' };
 
@@ -100,7 +112,10 @@ function BossBody({ size, aura, idle, body, flash, children }: { size: number; a
 }
 
 // show = Fenster offen, getPool() = gelernte Fragen und Begriffe, onResult = Ergebnis speichern (Belohnung)
-export default function BossFight({ show, onClose, getPool, P, onResult }: { show: boolean; onClose: () => void; getPool: () => Learned; P: any; onResult: (r: any) => any }) {
+// scope = worum es geht, zum Beispiel „Kapitel 1 bis 5“ beim Boss im Lernpfad (leer: alles, was du gelernt hast)
+export default function BossFight({ show, onClose, getPool, P, onResult, onSeen, scope }: {
+  show: boolean; onClose: () => void; getPool: () => Learned; P: any; onResult: (r: any) => any; onSeen?: (id: string) => void; scope?: string;
+}) {
   const F = useRef<Fight>(fresh());
   const props = useRef({ P, onResult, getPool });
   props.current = { P, onResult, getPool };
@@ -229,12 +244,21 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
   };
 
   // ---------- Ablauf ----------
-  const startTimer = () => {
+  // from = Anteil der Zeit, der noch übrig ist (1 = volle Zeit). Nach dem Lesen einer Erklärung geht es dort weiter.
+  const startTimer = (from = 1) => {
     const f = F.current, at = f.asked;
-    A.timer.setValue(1);
-    tm(A.timer, 0, timeFor(f.deck[f.n]), Easing.linear, false).start(({ finished }) => {
+    A.timer.setValue(from);
+    tm(A.timer, 0, timeFor(f.deck[f.n]) * from, Easing.linear, false).start(({ finished }) => {
       if (finished && F.current === f && f.asked === at) resolve(false, true);
     });
+  };
+  // Begriff angetippt: Zeit anhalten, solange die Erklärung offen ist (Lesen soll kein Leben kosten)
+  const paused = useRef<number | null>(null);
+  const onTerm = (open: boolean) => {
+    const f = F.current;
+    if (!live.current || f.phase !== 'fight' || f.res) return;
+    if (open) A.timer.stopAnimation((v: number) => { paused.current = v; });
+    else if (paused.current !== null) { const v = paused.current; paused.current = null; startTimer(Math.max(0.15, v)); }
   };
 
   // Antwort auswerten: richtig = Schaden für den Boss, falsch = ein Leben weniger
@@ -394,7 +418,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
               <BossBody size={112} aura="#FF5A4A" idle={A.idle} />
               {bubble}
             </View>
-            <Text style={B.heroL}>Boss-Fight</Text>
+            <Text style={B.heroL}>{scope ? 'Boss-Fight · ' + scope : 'Boss-Fight'}</Text>
             <Text style={B.heroH}>Der Börsen-Crash</Text>
             <Text style={B.heroP}>Er macht alle nervös. Zeig ihm, was du gelernt hast!</Text>
           </View>
@@ -405,7 +429,9 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
             <View style={B.chip}><Ionicons name="help-circle" size={16} color={C.green} /><Text style={B.chipT}>{L.qs.length} Fragen</Text></View>
             <View style={B.chip}><Ionicons name="library" size={16} color={C.green} /><Text style={B.chipT}>{L.terms.length} Begriffe</Text></View>
           </View>
-          <Text style={B.note}>Der Boss fragt nur, was du schon gelernt hast: Fragen aus deinen fertigen Lektionen und Begriffe, die darin vorkommen.</Text>
+          <Text style={B.note}>{scope
+            ? 'Dieser Boss prüft ' + scope + ': Fragen aus diesen Lektionen und ihre wichtigsten Begriffe.'
+            : 'Der Boss fragt nur, was du schon gelernt hast: Fragen aus deinen fertigen Lektionen und ihre wichtigsten Begriffe.'}</Text>
         </FadeUp>
         {!isReady ? (
           <FadeUp i={2}>
@@ -536,7 +562,8 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
         <Animated.View style={{ opacity: ip(A.qIn, [0, 1, 2], [0, 1, 0]), transform: [{ translateX: ip(A.qIn, [0, 1, 2], [44, 0, -44]) }] }}>
           <View style={B.qCardF}>
             <Text style={B.qL}>Frage {f.asked}{KIND[kind] ? ' · ' + KIND[kind] : ''}</Text>
-            <Text style={B.qTF}>{q.q}</Text>
+            {/* Fachbegriffe wie in den Lektionen antippbar, außer denen, nach denen gefragt wird (sonst stünde die Lösung in der Erklärung) */}
+            <TermText text={q.q} block={blockTerms(q)} style={B.qTF} linkStyle={{ color: '#D6F25A' }} />
           </View>
           {kind === 'mc' ? (
             <View>
@@ -626,6 +653,8 @@ export default function BossFight({ show, onClose, getPool, P, onResult }: { sho
       <SafeAreaView style={B.page}>
         <Animated.View style={{ flex: 1, transform: [{ translateX: A.shake }] }}>{body}</Animated.View>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, B.hurt, { opacity: A.flash }]} />
+        {/* Erklärung eines Begriffs als Ebene im selben Fenster; die Zeit steht still, solange sie offen ist */}
+        {show ? <TermInline onOpen={onTerm} onSeen={onSeen} /> : null}
       </SafeAreaView>
     </Modal>
   );

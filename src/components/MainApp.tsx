@@ -8,7 +8,9 @@ import { Avatar, AvatarRing, Badge, BadgeMedal, Choice, Flame, QC, XPBar, Hub, T
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
-import { SpringPressable as Tap } from './Spring';
+import { FadeUp, SpringPressable as Tap } from './Spring';
+import { ChestModal, TreasureChest } from './Chest';
+import { Ranks } from './Ranks';
 import { LESSONS, type MC } from './Lessons';
 import { GText, GlossaryScreen, TermSheetHost } from './Glossary';
 import { AchievementsScreen, AchPopup } from './Achievements';
@@ -256,12 +258,18 @@ const [bad, setBad] = useState(false); // letzter Versuch war falsch?
 const mistakes = useRef(0); // Fehler in der laufenden Lektion (für das Abzeichen "Fehlerlos")
 const [achPop, setAchPop] = useState<any[] | null>(null); // frisch freigeschaltete Abzeichen
 const [boss, setBoss] = useState(false); // Boss-Fight offen?
+const [bossScope, setBossScope] = useState<{ ids: string[]; label: string } | null>(null); // Boss im Lernpfad: nur seine Kapitel
 const [hubSheet, setHubSheet] = useState(false); // Fenster aus „Mehr“ offen (Shop, Ränge, Story, Einstellungen)?
 // Nur ein Fenster auf einmal: Auf dem iPhone friert die App ein, wenn sich ein Fenster über ein anderes legt.
 // Glückwünsche und „Keine Leben mehr“ warten, bis alle anderen Fenster zu sind, plus eine kurze Pause fürs Schließen.
 const [ttSheet, setTtSheet] = useState(false); // Zeitreise-Mission im Vollbild offen?
 const [ttReq, setTtReq] = useState<{ n: number; id: string } | null>(null); // Mission von außen öffnen (nach einer Lektion)
-const sheetOpen = hubSheet || boss || !!drillOpen || !!drillOffer || lvOpen || ttSheet;
+const [chestOpened, setChestOpened] = useState(false); // Truhe nach der Lektion schon geöffnet?
+const [chestKey, setChestKey] = useState(0);
+const [chestMile, setChestMile] = useState<any>(null); // Bonus-Truhe aus dem Lernpfad, die gerade offen ist
+// Solange die Truhe nach einer Lektion noch zu ist, warten Level-up und Abzeichen (sie sollen nicht die Überraschung verraten)
+const chestWait = scr === 'reward' && !chestOpened && (gain > 0 || gainCoins > 0);
+const sheetOpen = hubSheet || boss || !!drillOpen || !!drillOffer || lvOpen || ttSheet || !!chestMile || chestWait;
 const [overlayFree, setOverlayFree] = useState(true);
 useEffect(() => {
 if (sheetOpen) { setOverlayFree(false); return; }
@@ -355,7 +363,17 @@ const nextK = (() => { for (const id of pathOrder(LESSONS.map((x) => x.id))) { c
 const hasSaved = (k: number) => savedValid((P.prog || {})[LESSONS[k].id], LESSONS[k].cards.length, LESSONS[k].quiz.length);
 // Alle Quizfragen der freigeschalteten Lektionen (für den Boss-Fight)
 // Boss-Fight: nur Stoff aus abgeschlossenen Lektionen (im Entwickler-Modus „Alles freischalten“ auch alle offenen)
-const bossPool = () => learned(LESSONS.filter((x, k) => isDone(x.id) || (!!P.unlockAll && isOpen(k))));
+// Ein Boss im Lernpfad prüft nur seine Kapitel (bossScope), der Boss über die Kachel alles Gelernte.
+const bossPool = () => learned(LESSONS.filter((x, k) => (isDone(x.id) || (!!P.unlockAll && isOpen(k))) && (!bossScope || bossScope.ids.includes(x.id))));
+// Kapitel eines Bosses im Pfad: vom Kapitel nach dem vorigen Boss bis zu seinem eigenen
+const scopeFor = (mileId: string) => {
+const idx = chapters.findIndex((c) => c.miles.some((m) => m.id === mileId));
+if (idx < 0) return null;
+let prev = -1;
+for (let j = idx - 1; j >= 0; j--) if (chapters[j].miles.some((m) => m.kind === 'boss')) { prev = j; break; }
+const list = chapters.slice(prev + 1, idx + 1);
+return { ids: list.flatMap((c) => c.lessons), label: list.length > 1 ? 'Kapitel ' + (prev + 2) + ' bis ' + (idx + 1) : 'Kapitel ' + (idx + 1) };
+};
 
 // ---------- Lernpfad: Kapitel, Knoten, Meilensteine (der gespeicherte Stand bleibt unverändert) ----------
 // Gemerkter Stand einer Lektion: Text und Fortschritt von 0 bis 1
@@ -393,13 +411,14 @@ setScr('home'); setChap(null); setUp(null); setAchPop(null); mistakes.current = 
 scrollRef.current?.scrollTo({ y: 0, animated: false });
 return true;
 };
-// Schatztruhe öffnen: einmalig Münzen (der Server prüft, ob sie schon offen ist)
+// Bonus-Truhe im Pfad öffnen: einmalig Münzen (der Server prüft, ob sie schon offen ist). Wird beim Antippen der Truhe abgeholt.
 const claimChest = async (mile: any) => {
-if ((P.chests || []).includes(mile.id)) return;
+if ((P.chests || []).includes(mile.id)) return null;
 const r = await act.claimChest(mile.id);
-if (!r) return;
-sound('coin'); setBurst((b) => b + 1);
-showToast('Bonus: +' + r.events.coins + ' Münzen');
+if (!r) return null;
+setBurst((b) => b + 1);
+// Nur der Bonus der Truhe selbst. Münzen aus einem gleichzeitig freigeschalteten Abzeichen zeigt dessen eigenes Fenster.
+return [{ icon: 'cash', color: '#FFC94A', ink: '#3A2600', value: mile.coins || r.events.coins, label: 'Münzen' }];
 };
 // Aus Märkten oder Depot direkt zur passenden Lektion
 const learnLesson = (id: string) => {
@@ -416,9 +435,9 @@ start(nd.k as number); // der gewohnte Lektions-Screen, inklusive Zurück-Pfeil 
 return;
 }
 if (nd.state === 'locked') { buzz('bad'); showToast('Schließe zuerst die Lektion davor ab.'); return; }
-if (nd.kind === 'boss') { setBoss(true); return; }
+if (nd.kind === 'boss') { setBossScope(nd.mile ? scopeFor(nd.mile.id) : null); setBoss(true); return; }
 if (nd.state === 'claimed') { showToast('Diese Truhe hast du schon geöffnet.'); return; }
-claimChest(nd.mile);
+setChestMile(nd.mile); // Truhe im eigenen Fenster: erst beim Antippen geht sie auf
 };
 const cur = LESSONS[li];
 const qq = cur.quiz[qi] || cur.quiz[0];
@@ -464,7 +483,8 @@ setBusy(false);
 if (!r) return;
 setGain(r.events.xp); setGainCoins(r.events.coins);
 setChap(null); // danach wieder das Kapitel der nächsten Lektion zeigen
-setScr('reward'); setBurst((b) => b + 1);
+setChestOpened(false); setChestKey((k) => k + 1); // neue, geschlossene Truhe
+setScr('reward');
 };
 const nextQ = () => { if (qi < cur.quiz.length - 1) { setQi(qi + 1); setPick(null); setOk(false); setBad(false); } else finish(); };
 // Glossar: merkt sich, welche Begriffe schon nachgeschlagen wurden
@@ -549,7 +569,7 @@ body = [
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} color={actCh.color} edge={actCh.edge} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => setBoss(true)} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} story={<Stories act={act} P={P} />} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => { setBossScope(null); setBoss(true); }} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} story={<Stories act={act} P={P} />} ranks={<Ranks P={P} />} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
@@ -635,13 +655,27 @@ body = <GlossaryScreen onBack={() => setScr('home')} seen={P.terms || []} />;
 } else if (scr === 'ach') {
 body = <AchievementsScreen onBack={() => setScr('home')} ctx={{ P, d: dep.d ?? null, xp, lessonTotal: LESSONS.length, t: store.tradeStats ?? undefined }} unlocked={P.ach || []} />;
 } else {
+// Lektion geschafft: Die Belohnung liegt in einer Schatztruhe, die man selbst antippt.
+// Erst danach kommen der Rest der Seite und eventuelle Level-up- oder Abzeichen-Fenster.
+const loot = gain > 0 || gainCoins > 0;
+const shown = !loot || chestOpened;
 body = (
 <Appear>
-<View style={s.emoji}><Ionicons name="trophy" size={72} color={C.sun} /></View>
-<Text style={[s.hi, { textAlign: 'center' }]}>Lektion geschafft!</Text>
-<Text style={s.xp}>{gain > 0 ? '+' + gain + ' XP' : 'Schon geschafft!'}</Text>
-{gainCoins > 0 && <Text style={[s.sub, { textAlign: 'center' }]}>+{gainCoins} Münzen</Text>}
-{gain > 0 && isDone(cur.id) && gain < cur.xp && <Text style={[s.sub, { textAlign: 'center' }]}>Wiederholen bringt einmal am Tag Übungs-XP.</Text>}
+<Text style={[s.hi, { textAlign: 'center', marginTop: 6 }]}>Lektion geschafft!</Text>
+<Text style={[s.sub, { textAlign: 'center' }]}>{!loot ? 'Diese Lektion hast du heute schon wiederholt.' : chestOpened ? 'Stark! Das hast du dir verdient.' : 'Deine Belohnung wartet in der Schatztruhe.'}</Text>
+{loot ? (
+<TreasureChest
+key={'chest-' + cur.id + '-' + chestKey}
+rewards={[
+...(gain > 0 ? [{ icon: 'flash', color: C.lime, ink: '#10201A', value: gain, label: 'XP' }] : []),
+...(gainCoins > 0 ? [{ icon: 'cash', color: '#FFC94A', ink: '#3A2600', value: gainCoins, label: 'Münzen' }] : []),
+]}
+onOpened={() => { setChestOpened(true); setBurst((b) => b + 1); }}
+/>
+) : <View style={s.emoji}><Ionicons name="checkmark-done-circle" size={72} color={C.mint} /></View>}
+{shown ? (
+<FadeUp i={1}>
+{gain > 0 && isDone(cur.id) && gain < cur.xp && <Text style={[s.sub, { textAlign: 'center', marginTop: 10 }]}>Wiederholen bringt einmal am Tag Übungs-XP.</Text>}
 <View style={[s.card, { marginTop: 18, justifyContent: 'center' }]}><Text style={[s.p, { textAlign: 'center', marginTop: 0 }]}>{cur.reward}</Text></View>
 {/* Lektion und Übung hängen zusammen: Passt eine Zeitreise-Mission zu dieser Lektion, wird sie hier angeboten */}
 {LOCAL_MODE && MISSIONS.filter((mi) => mi.lesson === cur.id).map((mi) => (
@@ -657,6 +691,8 @@ body = (
 ))}
 {(!LOCAL_MODE || realOpen) && <Btn t="An echten Märkten ausprobieren" go={() => { setScr('home'); setTab('markets'); }} />}
 <Btn t="Zurück zur Übersicht" alt go={() => setScr('home')} />
+</FadeUp>
+) : null}
 </Appear>
 );
 }
@@ -699,7 +735,8 @@ onDepot={() => { setNoHearts(false); setTab('depot'); }} />
 onStart={() => { const d = drillOffer; setDrillOffer(null); setTimeout(() => setDrillOpen(d), 380); }} onLater={() => setDrillOffer(null)} />
 <DrillSheet id={drillOpen} solvedBefore={(P.drills || []).includes(drillOpen || '')} onClose={() => setDrillOpen(null)}
 onSolved={async (id) => { const r = await act.drill(id); return r ? r.events.xp : null; }} />
-<BossFight show={boss} onClose={() => setBoss(false)} getPool={bossPool} P={P} onResult={act.boss} />
+<BossFight show={boss} onClose={() => setBoss(false)} getPool={bossPool} P={P} onResult={act.boss} onSeen={seenTerm} scope={bossScope?.label} />
+<ChestModal show={!!chestMile} load={() => claimChest(chestMile)} onClose={() => setChestMile(null)} />
 <Confetti k={burst} />
 {toastMsg ? <View pointerEvents="none" style={s.pathToast}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
 </View>

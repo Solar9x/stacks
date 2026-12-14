@@ -32,6 +32,75 @@ export function GText({ children, style, skip, ...rest }: any) {
   );
 }
 
+// Wie GText, aber bestimmte Begriffe bleiben normaler Text (block). Für den Boss-Fight:
+// Begriffe, nach denen gefragt wird oder die in den Antworten stehen, würden sonst die Lösung verraten.
+export function TermText({ text, block, style, linkStyle }: { text: string; block?: Set<string>; style?: any; linkStyle?: any }) {
+  const segs = linkify(text);
+  return (
+    <Text style={style}>
+      {segs.map((s, i) => (s.id && !block?.has(s.id) ? <Text key={i} onPress={() => openTerm(s.id as string)} style={[G.link, linkStyle]}>{s.t}</Text> : s.t))}
+    </Text>
+  );
+}
+
+// Inhalt der Erklärung (im Fenster und in der Ebene im Boss-Fight)
+function TermBody({ t, onClose, onRel }: { t: Term; onClose: () => void; onRel: (id: string) => void }) {
+  return (
+    <>
+      <View style={G.head}>
+        <View style={G.ic}><Ionicons name={(CAT_ICON[t.cat] || 'book') as any} size={26} color="#fff" /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={G.k}>{t.cat.toUpperCase()}</Text>
+          <Text style={G.h}>{t.n}</Text>
+          {t.full ? <Text style={G.full}>{t.full}</Text> : null}
+        </View>
+        <Pressable onPress={onClose} hitSlop={12} style={G.close} accessibilityLabel="Schließen"><Ionicons name="close" size={20} color={C.ink} /></Pressable>
+      </View>
+      <View style={G.short}><Text style={G.shortT}>{t.short}</Text></View>
+      <GText skip={t.id} style={G.long}>{t.long}</GText>
+      <View style={G.ex}>
+        <Ionicons name="bulb" size={22} color={C.green} />
+        <View style={{ flex: 1 }}>
+          <Text style={G.exL}>BEISPIEL</Text>
+          <Text style={G.exT}>{t.ex}</Text>
+        </View>
+      </View>
+      {t.rel.length > 0 && (
+        <>
+          <Text style={G.sec}>Siehe auch</Text>
+          <View style={G.chips}>
+            {t.rel.map((r) => (byId(r) ? <Tap key={r} onPress={() => onRel(r)} style={G.chip}><Text style={G.chipT}>{byId(r)?.n}</Text></Tap> : null))}
+          </View>
+        </>
+      )}
+      <View style={{ height: 24 }} />
+    </>
+  );
+}
+
+// Erklärung als Ebene im selben Fenster (kein zweites Fenster, sonst kann das iPhone einfrieren).
+// Solange sie im Bild ist, landen Klicks auf Begriffe hier statt im großen Erklärfenster. onOpen meldet auf/zu (Boss: Zeit anhalten).
+export function TermInline({ onOpen, onSeen }: { onOpen?: (open: boolean) => void; onSeen?: (id: string) => void }) {
+  const [id, setId] = useState<string | null>(null);
+  const cb = useRef({ onOpen, onSeen });
+  cb.current = { onOpen, onSeen };
+  useEffect(() => {
+    hosts.push(setId);
+    return () => { const k = hosts.indexOf(setId); if (k >= 0) hosts.splice(k, 1); };
+  }, []);
+  useEffect(() => { cb.current.onOpen?.(!!id); if (id) cb.current.onSeen?.(id); }, [id]);
+  const t = id ? byId(id) : undefined;
+  if (!t) return null;
+  return (
+    <View style={G.inline}>
+      <Pressable style={{ flex: 1 }} onPress={() => setId(null)} accessibilityLabel="Schließen" />
+      <View style={[G.sheet, { maxHeight: '75%' }]}>
+        <ScrollView showsVerticalScrollIndicator={false}><TermBody t={t} onClose={() => setId(null)} onRel={setId} /></ScrollView>
+      </View>
+    </View>
+  );
+}
+
 // ---------- Das Fenster mit der Erklärung ----------
 export function TermSheetHost({ onSeen }: { onSeen?: (id: string) => void }) {
   const [id, setId] = useState<string | null>(null);
@@ -57,36 +126,7 @@ export function TermSheetHost({ onSeen }: { onSeen?: (id: string) => void }) {
         <View style={G.sheet}>
           {t && (
             <ScrollView showsVerticalScrollIndicator={false}>
-              <View style={G.head}>
-                <View style={G.ic}><Ionicons name={(CAT_ICON[t.cat] || 'book') as any} size={26} color="#fff" /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={G.k}>{t.cat.toUpperCase()}</Text>
-                  <Text style={G.h}>{t.n}</Text>
-                  {t.full ? <Text style={G.full}>{t.full}</Text> : null}
-                </View>
-                <Pressable onPress={close} hitSlop={12} style={G.close}><Ionicons name="close" size={20} color={C.ink} /></Pressable>
-              </View>
-
-              <View style={G.short}><Text style={G.shortT}>{t.short}</Text></View>
-              <GText skip={t.id} style={G.long}>{t.long}</GText>
-
-              <View style={G.ex}>
-                <Ionicons name="bulb" size={22} color={C.green} />
-                <View style={{ flex: 1 }}>
-                  <Text style={G.exL}>BEISPIEL</Text>
-                  <Text style={G.exT}>{t.ex}</Text>
-                </View>
-              </View>
-
-              {t.rel.length > 0 && (
-                <>
-                  <Text style={G.sec}>Siehe auch</Text>
-                  <View style={G.chips}>
-                    {t.rel.map((r) => (byId(r) ? <Tap key={r} onPress={() => setId(r)} style={G.chip}><Text style={G.chipT}>{byId(r)?.n}</Text></Tap> : null))}
-                  </View>
-                </>
-              )}
-              <View style={{ height: 24 }} />
+              <TermBody t={t} onClose={close} onRel={setId} />
             </ScrollView>
           )}
         </View>
@@ -157,6 +197,7 @@ export function GlossaryScreen({ onBack, seen = [] }: { onBack: () => void; seen
 const mkG = () => StyleSheet.create({
   // Erklär-Fenster
   back: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+  inline: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)', zIndex: 50 },
   sheet: { maxHeight: '88%', backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   ic: { width: 52, height: 52, borderRadius: 17, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },

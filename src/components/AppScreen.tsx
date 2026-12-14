@@ -96,7 +96,7 @@ if (!store.profile) {
   return spinner;
 }
 if (!store.profile.onboarded || !store.profile.name) { // erster Start oder noch kein Name: zuerst fragen, wie wir dich nennen sollen
-return <Frame>{bar}<Onboarding onDone={(name) => store.update({ onboarded: true, level: 1, name })} /></Frame>;
+return <Frame>{bar}<Onboarding onDone={(name, goal) => store.update({ onboarded: true, level: 1, name, dailyGoal: goal })} /></Frame>;
 }
 return <Frame>{bar}<MainApp store={store} cfg={cfg} onLogout={logout} /></Frame>;
 }
