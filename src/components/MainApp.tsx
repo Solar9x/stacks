@@ -38,7 +38,7 @@ import { RealMarkets } from './RealMarkets';
 import { UNLOCK_LESSON } from '../lib/realMarket';
 import { LOCAL_MODE } from '../lib/localMode';
 import { ChapterBanner, ChapterTabs, NextBanner, PathMap } from './PathMap';
-import { GEO, buildChapters, buildNodes, chapterStats, currentChapter, unlocked, pathOrder } from '../lib/chapters';
+import { GEO, bossScope as scopeOfBoss, buildChapters, buildNodes, chapterStats, currentChapter, unlocked, pathOrder } from '../lib/chapters';
 import type { PNode } from '../lib/chapters';
 import Depot from './Depot';
 import { LevelSheet, LevelUp } from './Levels';
@@ -361,19 +361,9 @@ const realOpen = isDone(UNLOCK_LESSON) || !!P.unlockAll; // echte Kurse ohne Kon
 const nextK = (() => { for (const id of pathOrder(LESSONS.map((x) => x.id))) { const k = LESSONS.findIndex((x) => x.id === id); if (k >= 0 && isOpen(k) && !isDone(id)) return k; } return -1; })(); // erste offene Lektion im Lernpfad
 // Gibt es für diese Lektion einen gemerkten Stand?
 const hasSaved = (k: number) => savedValid((P.prog || {})[LESSONS[k].id], LESSONS[k].cards.length, LESSONS[k].quiz.length);
-// Alle Quizfragen der freigeschalteten Lektionen (für den Boss-Fight)
-// Boss-Fight: nur Stoff aus abgeschlossenen Lektionen (im Entwickler-Modus „Alles freischalten“ auch alle offenen)
-// Ein Boss im Lernpfad prüft nur seine Kapitel (bossScope), der Boss über die Kachel alles Gelernte.
+// Boss-Fight: Den gibt es nur im Lernpfad, am Ende jedes dritten Kapitels. Er fragt nur Stoff aus seinen drei Kapiteln ab,
+// und davon nur abgeschlossene Lektionen (im Entwickler-Modus „Alles freischalten“ auch alle offenen).
 const bossPool = () => learned(LESSONS.filter((x, k) => (isDone(x.id) || (!!P.unlockAll && isOpen(k))) && (!bossScope || bossScope.ids.includes(x.id))));
-// Kapitel eines Bosses im Pfad: vom Kapitel nach dem vorigen Boss bis zu seinem eigenen
-const scopeFor = (mileId: string) => {
-const idx = chapters.findIndex((c) => c.miles.some((m) => m.id === mileId));
-if (idx < 0) return null;
-let prev = -1;
-for (let j = idx - 1; j >= 0; j--) if (chapters[j].miles.some((m) => m.kind === 'boss')) { prev = j; break; }
-const list = chapters.slice(prev + 1, idx + 1);
-return { ids: list.flatMap((c) => c.lessons), label: list.length > 1 ? 'Kapitel ' + (prev + 2) + ' bis ' + (idx + 1) : 'Kapitel ' + (idx + 1) };
-};
 
 // ---------- Lernpfad: Kapitel, Knoten, Meilensteine (der gespeicherte Stand bleibt unverändert) ----------
 // Gemerkter Stand einer Lektion: Text und Fortschritt von 0 bis 1
@@ -383,7 +373,7 @@ if (!savedValid(sv, L.cards.length, L.quiz.length)) return null;
 return { text: resumeText(sv, L.cards.length, L.quiz.length), prog: (sv.s === 'lesson' ? sv.step : L.cards.length + sv.qi) / (L.cards.length + L.quiz.length) };
 };
 const chapters = buildChapters(LESSONS.map((x) => x.id));
-const pathCtx = { lessons: LESSONS, isOpen, isDone, nextK, saved: savedInfo, claimed: (P.chests || []) as string[] };
+const pathCtx = { lessons: LESSONS, isOpen, isDone, nextK, saved: savedInfo, claimed: (P.chests || []) as string[], bossLabel: (id: string) => scopeOfBoss(chapters, id)?.label ?? null };
 const actCh = chapters.find((c) => c.id === chap) || currentChapter(chapters, LESSONS, nextK);
 const actIdx = chapters.indexOf(actCh);
 const chStats = chapters.map((c) => chapterStats(c, pathCtx));
@@ -435,7 +425,7 @@ start(nd.k as number); // der gewohnte Lektions-Screen, inklusive Zurück-Pfeil 
 return;
 }
 if (nd.state === 'locked') { buzz('bad'); showToast('Schließe zuerst die Lektion davor ab.'); return; }
-if (nd.kind === 'boss') { setBossScope(nd.mile ? scopeFor(nd.mile.id) : null); setBoss(true); return; }
+if (nd.kind === 'boss') { setBossScope(nd.mile ? scopeOfBoss(chapters, nd.mile.id) : null); setBoss(true); return; }
 if (nd.state === 'claimed') { showToast('Diese Truhe hast du schon geöffnet.'); return; }
 setChestMile(nd.mile); // Truhe im eigenen Fenster: erst beim Antippen geht sie auf
 };
@@ -569,7 +559,7 @@ body = [
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
 <PathMap nodes={pathNodes} onPress={onNode} color={actCh.color} edge={actCh.edge} />
 </Appear>,
-<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onBoss={() => { setBossScope(null); setBoss(true); }} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} story={<Stories act={act} P={P} />} ranks={<Ranks P={P} />} />,
+<Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onReset={resetPath} request={hubReq} onCloseHub={() => setHubReq(null)} onSheet={setHubSheet} story={<Stories act={act} P={P} />} ranks={<Ranks P={P} />} />,
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {

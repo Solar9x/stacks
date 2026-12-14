@@ -1,6 +1,8 @@
 // Kapitel und Lernpfad. Nur Rechnen, nichts Sichtbares.
 // Jede Lektion gehört per ID zu einem Kapitel. Meilensteine (Schatztruhe, Boss-Fight) stehen "nach" einer Lektion.
 // Neues Kapitel oder neuer Meilenstein: in CHAPTERS einen Block ergänzen. Lektionen ohne Kapitel landen automatisch im letzten Kapitel.
+// Boss-Fights stehen am Ende jedes dritten Kapitels (nach seiner letzten Lektion) und fragen nur diese drei Kapitel ab.
+// Die übrigen Kapitel haben eine Schatztruhe.
 export type Mile = { id: string; kind: 'chest' | 'boss'; after: string; coins?: number };
 export type Chapter = { id: string; n: string; sub: string; icon: string; color: string; edge: string; lessons: string[]; miles: Mile[] };
 
@@ -18,7 +20,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'k3', n: 'ETF und Sparplan', sub: 'Streuen, Zinsen und regelmäßig anlegen', icon: 'layers', color: '#8B5CF6', edge: '#6C47BF',
     lessons: ['etf', 'zins', 'panik', 'sparplan'],
-    miles: [{ id: 'k3-kiste', kind: 'chest', after: 'panik', coins: 25 }],
+    miles: [{ id: 'k3-kiste', kind: 'chest', after: 'panik', coins: 25 }, { id: 'k3-boss', kind: 'boss', after: 'sparplan' }],
   },
   {
     id: 'k4', n: 'So funktioniert Handel', sub: 'Orders, Handelszeiten und Kosten', icon: 'swap-horizontal', color: '#F59E0B', edge: '#BF7B08',
@@ -28,12 +30,12 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'k5', n: 'Fonds und Indizes', sub: 'Index, Factsheet, aktiv oder passiv', icon: 'pie-chart', color: '#EC4899', edge: '#B83877',
     lessons: ['index', 'factsheet', 'thesaurierend', 'aktivfond'],
-    miles: [{ id: 'k5-boss', kind: 'boss', after: 'aktivfond' }],
+    miles: [{ id: 'k5-kiste', kind: 'chest', after: 'thesaurierend', coins: 30 }],
   },
   {
     id: 'k6', n: 'Streuung und Portfolio', sub: 'Risiko verteilen, Gleichgewicht halten', icon: 'shield-checkmark', color: '#14B8A6', edge: '#0F8F81',
     lessons: ['streuung', 'korrelation', 'rebalance'],
-    miles: [{ id: 'k6-kiste', kind: 'chest', after: 'korrelation', coins: 35 }],
+    miles: [{ id: 'k6-kiste', kind: 'chest', after: 'korrelation', coins: 35 }, { id: 'k6-boss', kind: 'boss', after: 'rebalance' }],
   },
   {
     id: 'k7', n: 'Nachrichten und Schutz', sub: 'Quellen prüfen, Betrug erkennen', icon: 'newspaper', color: '#EF4444', edge: '#BA3535',
@@ -48,12 +50,12 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'k9', n: 'Aktien genauer ansehen', sub: 'Arten, Kennzahlen und Berichte', icon: 'business', color: '#84CC16', edge: '#669F11',
     lessons: ['aktienarten', 'rueckkauf', 'kennzahlen', 'bericht'],
-    miles: [{ id: 'k9-kiste', kind: 'chest', after: 'kennzahlen', coins: 50 }],
+    miles: [{ id: 'k9-kiste', kind: 'chest', after: 'kennzahlen', coins: 50 }, { id: 'k9-boss', kind: 'boss', after: 'bericht' }],
   },
   {
     id: 'k10', n: 'Rendite und Zeit', sub: 'Rechnen mit Prozent, Reihenfolge und Betrag', icon: 'calculator', color: '#6366F1', edge: '#4D4FBB',
     lessons: ['renditerechnen', 'reihenfolge', 'betrag'],
-    miles: [{ id: 'k10-boss', kind: 'boss', after: 'betrag' }],
+    miles: [{ id: 'k10-kiste', kind: 'chest', after: 'reihenfolge', coins: 50 }],
   },
   {
     id: 'k11', n: 'Währungen und Sachwerte', sub: 'Wechselkurse, Immobilien, Rohstoffe', icon: 'earth', color: '#F97316', edge: '#C25911',
@@ -63,7 +65,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'k12', n: 'Krypto verstehen', sub: 'Blockchain, Wallet und Risiko', icon: 'logo-bitcoin', color: '#EAB308', edge: '#B68B06',
     lessons: ['blockchain', 'wallet', 'kryptorisiko', 'stablecoin'],
-    miles: [{ id: 'k12-kiste', kind: 'chest', after: 'wallet', coins: 60 }],
+    miles: [{ id: 'k12-kiste', kind: 'chest', after: 'wallet', coins: 60 }, { id: 'k12-boss', kind: 'boss', after: 'stablecoin' }],
   },
   {
     id: 'k13', n: 'Kopf und Gefühle', sub: 'FOMO und Denkfehler erkennen', icon: 'bulb', color: '#D946EF', edge: '#A936BA',
@@ -95,12 +97,23 @@ export type PathCtx = {
   nextK: number; // Nummer der aktuellen Lektion, -1 = alles geschafft
   saved: (k: number) => { text: string; prog: number } | null; // gemerkter Stand in der Lektion
   claimed: string[]; // schon abgeholte Schatztruhen
+  bossLabel?: (mileId: string) => string | null; // welche Kapitel ein Boss abfragt, zum Beispiel „Kapitel 1 bis 3“
 };
+
+// Kapitel eines Bosses: vom Kapitel nach dem vorigen Boss bis zu seinem eigenen (normalerweise drei)
+export function bossScope(chs: Chapter[], mileId: string): { ids: string[]; label: string } | null {
+  const idx = chs.findIndex((c) => c.miles.some((m) => m.id === mileId));
+  if (idx < 0) return null;
+  let prev = -1;
+  for (let j = idx - 1; j >= 0; j--) if (chs[j].miles.some((m) => m.kind === 'boss')) { prev = j; break; }
+  const list = chs.slice(prev + 1, idx + 1);
+  return { ids: list.flatMap((c) => c.lessons), label: list.length > 1 ? 'Kapitel ' + (prev + 2) + ' bis ' + (idx + 1) : 'Kapitel ' + (idx + 1) };
+}
 export type NodeState = 'done' | 'current' | 'open' | 'locked' | 'soon' | 'ready' | 'claimed';
 export type PNode = { key: string; kind: 'lesson' | 'chest' | 'boss'; state: NodeState; title: string; sub: string; icon: string; k?: number; mile?: Mile; prog?: number };
 export type ChapterStat = { done: number; total: number; open: boolean };
 
-function mileNode(m: Mile, afterDone: boolean, claimed: string[]): PNode {
+function mileNode(m: Mile, afterDone: boolean, claimed: string[], label?: string | null): PNode {
   if (m.kind === 'chest') {
     const got = claimed.includes(m.id);
     return {
@@ -109,7 +122,7 @@ function mileNode(m: Mile, afterDone: boolean, claimed: string[]): PNode {
       sub: got ? 'Schon geöffnet' : afterDone ? '+' + (m.coins || 0) + ' Münzen abholen' : 'Noch gesperrt',
     };
   }
-  return { key: m.id, kind: 'boss', mile: m, icon: 'skull', title: 'Boss-Fight', state: afterDone ? 'ready' : 'locked', sub: afterDone ? 'Teste dein Wissen' : 'Noch gesperrt' };
+  return { key: m.id, kind: 'boss', mile: m, icon: 'skull', title: 'Boss-Fight', state: afterDone ? 'ready' : 'locked', sub: afterDone ? (label ? label + ' testen' : 'Teste dein Wissen') : label ? 'Prüft ' + label : 'Noch gesperrt' };
 }
 
 // Die Knoten eines Kapitels in der Reihenfolge des Pfads (Lektionen und Meilensteine gemischt)
@@ -122,7 +135,7 @@ export function buildNodes(ch: Chapter, c: PathCtx): PNode[] {
     const state: NodeState = l.soon ? 'soon' : done ? 'done' : !open ? 'locked' : k === c.nextK ? 'current' : 'open';
     const sub = l.soon ? 'Kommt bald' : !open ? 'Zuerst: ' + (c.lessons[k - 1] ? c.lessons[k - 1].title : '') : sv ? sv.text : done ? 'Geschafft' : l.min + ' Min · +' + l.xp + ' XP';
     out.push({ key: id, kind: 'lesson', state, title: l.title, sub, icon: l.icon, k, prog: sv ? sv.prog : 0 });
-    for (const m of ch.miles) if (m.after === id) out.push(mileNode(m, done, c.claimed));
+    for (const m of ch.miles) if (m.after === id) out.push(mileNode(m, done, c.claimed, m.kind === 'boss' && c.bossLabel ? c.bossLabel(m.id) : null));
   }
   return out;
 }

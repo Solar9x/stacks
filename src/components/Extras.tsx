@@ -555,7 +555,7 @@ const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Tex
 // ---------- Kacheln auf der Startseite ----------
 // story = die Daily-Story-Ansicht (kommt aus MainApp, damit Stories.tsx und Extras.tsx sich nicht gegenseitig laden)
 // ranks = die Ränge-Ansicht (aus Ranks.tsx, ebenfalls über MainApp)
-export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onBoss, onReset, request, onCloseHub, onSheet, story, ranks }: any) {
+export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onReset, request, onCloseHub, onSheet, story, ranks }: any) {
 const [sc, setSc] = useState<string | null>(null);
 // MainApp wissen lassen, ob dieses Fenster offen ist: Dann öffnet sie kein zweites Fenster darüber (Einfrieren auf dem iPhone)
 useEffect(() => { onSheet?.(!!sc); }, [sc]);
@@ -567,14 +567,15 @@ setSc((c) => (c === 'story' || c === 'profile' || c === 'set' || c === 'more' ||
 }, [request]);
 const close = () => { setSc(null); onCloseHub?.(); };
 const wide = useWindowDimensions().width >= 960;
-const T: [string, string, string][] = [['boss', 'flash', 'Boss'], ['shop', 'storefront', 'Shop'], ['liga', 'trophy', 'Ränge'], ['story', 'phone-portrait', 'Story'], ['more', 'apps', 'Mehr']];
-const names: any = { boss: 'Boss-Fight', shop: 'Shop', liga: 'Ränge und Woche', story: 'Daily Story', more: 'Mehr', set: 'Einstellungen', dev: 'Entwickler', profile: 'Profil' };
+// Kein Boss-Knopf: Boss-Fights gibt es nur im Lernpfad, am Ende jedes dritten Kapitels
+const T: [string, string, string][] = [['shop', 'storefront', 'Shop'], ['liga', 'trophy', 'Ränge'], ['story', 'phone-portrait', 'Story'], ['more', 'apps', 'Mehr']];
+const names: any = { shop: 'Shop', liga: 'Ränge und Woche', story: 'Daily Story', more: 'Mehr', set: 'Einstellungen', dev: 'Entwickler', profile: 'Profil' };
 return (
 <>
 <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
 {T.map(([k, e, l]) => (
 <View key={k} style={{ flex: 1 }}>
-<SpringPressable onPress={() => (k === 'boss' && onBoss ? onBoss() : setSc(k))} style={x.tile}>
+<SpringPressable onPress={() => setSc(k)} style={x.tile}>
 <Ionicons name={e as any} size={28} color={C.green} /><Text style={x.tl}>{l}</Text>
 {k === 'story' && P.storyDay !== today() ? <View style={x.newDot} accessibilityLabel="Neue Story" /> : null}
 </SpringPressable>

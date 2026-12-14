@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LESSONS } from '../../src/components/Lessons';
-import { CHAPTERS, unlocked } from '../../src/lib/chapters';
+import { CHAPTERS, bossScope, unlocked } from '../../src/lib/chapters';
 import { createApp } from '../src/app';
 import { CATALOG, seedCatalog } from '../src/market/catalog';
 import { setup } from './helpers';
@@ -55,8 +55,17 @@ describe('learning path', () => {
     expect(unlocked(k, LESSONS, (id) => first.includes(id))).toBe(true);
   });
 
-  it('puts a boss fight only after every fifth chapter', () => {
+  it('ends every third chapter with a boss fight that asks only those three chapters', () => {
     const bosses = CHAPTERS.map((c, i) => (c.miles.some((m) => m.kind === 'boss') ? i + 1 : 0)).filter(Boolean);
-    expect(bosses).toEqual([5, 10]);
+    expect(bosses).toEqual([3, 6, 9, 12]);
+    for (const n of bosses) {
+      const ch = CHAPTERS[n - 1], boss = ch.miles.find((m) => m.kind === 'boss')!;
+      expect(boss.after).toBe(ch.lessons[ch.lessons.length - 1]); // ganz am Ende des Kapitels
+      const scope = bossScope(CHAPTERS, boss.id)!;
+      expect(scope.label).toBe('Kapitel ' + (n - 2) + ' bis ' + n);
+      expect(scope.ids).toEqual(CHAPTERS.slice(n - 3, n).flatMap((c) => c.lessons));
+    }
+    // Jedes Kapitel ohne Boss hat eine Schatztruhe
+    for (const ch of CHAPTERS) expect(ch.miles.length).toBeGreaterThan(0);
   });
 });

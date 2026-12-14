@@ -23455,7 +23455,7 @@ var CHAPTERS = [
     color: "#8B5CF6",
     edge: "#6C47BF",
     lessons: ["etf", "zins", "panik", "sparplan"],
-    miles: [{ id: "k3-kiste", kind: "chest", after: "panik", coins: 25 }]
+    miles: [{ id: "k3-kiste", kind: "chest", after: "panik", coins: 25 }, { id: "k3-boss", kind: "boss", after: "sparplan" }]
   },
   {
     id: "k4",
@@ -23475,7 +23475,7 @@ var CHAPTERS = [
     color: "#EC4899",
     edge: "#B83877",
     lessons: ["index", "factsheet", "thesaurierend", "aktivfond"],
-    miles: [{ id: "k5-boss", kind: "boss", after: "aktivfond" }]
+    miles: [{ id: "k5-kiste", kind: "chest", after: "thesaurierend", coins: 30 }]
   },
   {
     id: "k6",
@@ -23485,7 +23485,7 @@ var CHAPTERS = [
     color: "#14B8A6",
     edge: "#0F8F81",
     lessons: ["streuung", "korrelation", "rebalance"],
-    miles: [{ id: "k6-kiste", kind: "chest", after: "korrelation", coins: 35 }]
+    miles: [{ id: "k6-kiste", kind: "chest", after: "korrelation", coins: 35 }, { id: "k6-boss", kind: "boss", after: "rebalance" }]
   },
   {
     id: "k7",
@@ -23515,7 +23515,7 @@ var CHAPTERS = [
     color: "#84CC16",
     edge: "#669F11",
     lessons: ["aktienarten", "rueckkauf", "kennzahlen", "bericht"],
-    miles: [{ id: "k9-kiste", kind: "chest", after: "kennzahlen", coins: 50 }]
+    miles: [{ id: "k9-kiste", kind: "chest", after: "kennzahlen", coins: 50 }, { id: "k9-boss", kind: "boss", after: "bericht" }]
   },
   {
     id: "k10",
@@ -23525,7 +23525,7 @@ var CHAPTERS = [
     color: "#6366F1",
     edge: "#4D4FBB",
     lessons: ["renditerechnen", "reihenfolge", "betrag"],
-    miles: [{ id: "k10-boss", kind: "boss", after: "betrag" }]
+    miles: [{ id: "k10-kiste", kind: "chest", after: "reihenfolge", coins: 50 }]
   },
   {
     id: "k11",
@@ -23545,7 +23545,7 @@ var CHAPTERS = [
     color: "#EAB308",
     edge: "#B68B06",
     lessons: ["blockchain", "wallet", "kryptorisiko", "stablecoin"],
-    miles: [{ id: "k12-kiste", kind: "chest", after: "wallet", coins: 60 }]
+    miles: [{ id: "k12-kiste", kind: "chest", after: "wallet", coins: 60 }, { id: "k12-boss", kind: "boss", after: "stablecoin" }]
   },
   {
     id: "k13",
