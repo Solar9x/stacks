@@ -6,7 +6,8 @@
 // Am Ende gibt es 1 bis 3 Sterne: nicht für Glück oder Gewinn, sondern dafür, ob deine Entscheidung zur Lektion passt.
 // Alle Kurse sind ausgedacht. Keine Anlageberatung, keine Gewinnversprechen.
 
-export type Choice = { id: string; t: string; sub: string; icon: string; c: string };
+// Antworten haben absichtlich keine eigene Farbe: Vor der Wahl sehen alle gleich aus, sonst verrät die Farbe die Lösung.
+export type Choice = { id: string; t: string; sub: string; icon: string };
 export type Decision = { id: string; at: number; title: string; text: string; icon: string; choices: Choice[] };
 export type Mark = { at: number; text: string; icon: string; up: boolean };
 // v = Wert deines Geldes pro Schritt, paid = selbst eingezahlt (nur bei Spar-Missionen), marks = Nachrichten
@@ -81,9 +82,9 @@ const START: Mission = {
   decisions: [{
     id: 'buy', at: 0, title: 'Worin steckst du dein Geld?', text: 'Du kannst nur einmal am Anfang entscheiden.', icon: 'cart',
     choices: [
-      { id: 'game', t: 'Alles in eine Gaming-Firma', sub: 'Spannend, aber wild', icon: 'game-controller', c: '#E60012' },
-      { id: 'drink', t: 'Alles in eine Getränke-Firma', sub: 'Eher ruhig', icon: 'water', c: '#F2994A' },
-      { id: 'mix', t: 'Halb und halb', sub: 'Auf beide verteilen', icon: 'pie-chart', c: '#1F9D6B' },
+      { id: 'game', t: 'Alles in eine Gaming-Firma', sub: 'Spannend, aber wild', icon: 'game-controller' },
+      { id: 'drink', t: 'Alles in eine Getränke-Firma', sub: 'Eher ruhig', icon: 'water' },
+      { id: 'mix', t: 'Halb und halb', sub: 'Auf beide verteilen', icon: 'pie-chart' },
     ],
   }],
   run: (p) => {
@@ -121,9 +122,9 @@ const KORB: Mission = {
   decisions: [{
     id: 'buy', at: 0, title: 'Wie legst du die 1.000 € an?', text: 'Die FlugTaxi AG ist gerade in aller Munde.', icon: 'airplane',
     choices: [
-      { id: 'one', t: 'Alles in die FlugTaxi AG', sub: 'Volles Risiko auf eine Firma', icon: 'airplane', c: '#EF5A45' },
-      { id: 'four', t: 'Auf 4 Firmen verteilen', sub: 'Eine davon ist die FlugTaxi AG', icon: 'grid', c: '#E8A100' },
-      { id: 'etf', t: 'Welt-ETF', sub: 'Hunderte Firmen auf einmal', icon: 'earth', c: '#2F80ED' },
+      { id: 'one', t: 'Alles in die FlugTaxi AG', sub: 'Volles Risiko auf eine Firma', icon: 'airplane' },
+      { id: 'four', t: 'Auf 4 Firmen verteilen', sub: 'Eine davon ist die FlugTaxi AG', icon: 'grid' },
+      { id: 'etf', t: 'Welt-ETF', sub: 'Hunderte Firmen auf einmal', icon: 'earth' },
     ],
   }],
   run: (p) => {
@@ -160,15 +161,15 @@ const SCHNEEBALL: Mission = {
     {
       id: 'start', at: 0, title: 'Wann fängst du an?', text: 'Du kannst jetzt loslegen oder erst später.', icon: 'time',
       choices: [
-        { id: 'now', t: 'Jetzt, mit 15', sub: '25 € jeden Monat ab heute', icon: 'flash', c: '#1F9D6B' },
-        { id: 'later', t: 'Später, mit 25', sub: 'Erst mal das Leben genießen', icon: 'bed', c: '#8E9B95' },
+        { id: 'now', t: 'Jetzt, mit 15', sub: '25 € jeden Monat ab heute', icon: 'flash' },
+        { id: 'later', t: 'Später, mit 25', sub: 'Erst mal das Leben genießen', icon: 'bed' },
       ],
     },
     {
       id: 'gains', at: 10, title: 'Du bist jetzt 25.', text: 'Dein Geld hat Erträge gebracht. Was machst du damit?', icon: 'cash',
       choices: [
-        { id: 'keep', t: 'Drin lassen', sub: 'Die Erträge arbeiten weiter', icon: 'repeat', c: '#1F9D6B' },
-        { id: 'spend', t: 'Jedes Jahr auszahlen', sub: 'Und für Schönes ausgeben', icon: 'bag-handle', c: '#E8A100' },
+        { id: 'keep', t: 'Drin lassen', sub: 'Die Erträge arbeiten weiter', icon: 'repeat' },
+        { id: 'spend', t: 'Jedes Jahr auszahlen', sub: 'Und für Schönes ausgeben', icon: 'bag-handle' },
       ],
     },
   ],
@@ -213,9 +214,9 @@ const CRASH: Mission = {
   decisions: [{
     id: 'move', at: 14, title: 'Dein ETF ist 30 % im Minus!', text: 'Die Nachrichten sind voller Angst. Freunde verkaufen.', icon: 'alert-circle',
     choices: [
-      { id: 'sell', t: 'Alles verkaufen', sub: 'Raus, bevor es noch schlimmer wird', icon: 'exit', c: '#EF5A45' },
-      { id: 'hold', t: 'Ruhig bleiben', sub: 'Ich bleibe bei meinem Plan', icon: 'shield-checkmark', c: '#2F80ED' },
-      { id: 'add', t: '200 € Rücklage nachkaufen', sub: 'Geld, das ich lange nicht brauche', icon: 'add-circle', c: '#1F9D6B' },
+      { id: 'sell', t: 'Alles verkaufen', sub: 'Raus, bevor es noch schlimmer wird', icon: 'exit' },
+      { id: 'hold', t: 'Ruhig bleiben', sub: 'Ich bleibe bei meinem Plan', icon: 'shield-checkmark' },
+      { id: 'add', t: '200 € Rücklage nachkaufen', sub: 'Geld, das ich lange nicht brauche', icon: 'add-circle' },
     ],
   }],
   run: (p) => {
@@ -259,8 +260,8 @@ const SPARPLAN: Mission = {
   decisions: [{
     id: 'dip', at: 7, title: 'Der Kurs ist 22 % gefallen.', text: 'Dein Sparplan ist gerade im Minus.', icon: 'trending-down',
     choices: [
-      { id: 'pause', t: 'Sparplan pausieren', sub: 'Erst weiter, wenn es wieder gut aussieht', icon: 'pause-circle', c: '#EF5A45' },
-      { id: 'keep', t: 'Weiterlaufen lassen', sub: 'Jeden Monat 25 €, egal was passiert', icon: 'play-circle', c: '#1F9D6B' },
+      { id: 'pause', t: 'Sparplan pausieren', sub: 'Erst weiter, wenn es wieder gut aussieht', icon: 'pause-circle' },
+      { id: 'keep', t: 'Weiterlaufen lassen', sub: 'Jeden Monat 25 €, egal was passiert', icon: 'play-circle' },
     ],
   }],
   run: (p) => {
@@ -302,8 +303,8 @@ const GEBUEHREN: Mission = {
   decisions: [{
     id: 'fund', at: 0, title: 'Welchen Fonds nimmst du?', text: 'Beide investieren in dieselben Firmen.', icon: 'documents',
     choices: [
-      { id: 'pricey', t: 'Fonds A: 2 % Kosten pro Jahr', sub: 'Mit schicker Werbung', icon: 'sparkles', c: '#EF5A45' },
-      { id: 'cheap', t: 'Fonds B: 0,2 % Kosten pro Jahr', sub: 'Ein schlichter ETF', icon: 'leaf', c: '#1F9D6B' },
+      { id: 'pricey', t: 'Fonds A: 2 % Kosten pro Jahr', sub: 'Mit schicker Werbung', icon: 'sparkles' },
+      { id: 'cheap', t: 'Fonds B: 0,2 % Kosten pro Jahr', sub: 'Ein schlichter ETF', icon: 'leaf' },
     ],
   }],
   run: (p) => {
@@ -339,9 +340,9 @@ const HYPE: Mission = {
   decisions: [{
     id: 'jump', at: 6, title: 'HypeCam: +120 % in 6 Wochen!', text: 'Überall Videos und Kommentare. Alle wollen rein.', icon: 'flame',
     choices: [
-      { id: 'all', t: 'Alles in HypeCam', sub: 'Ich will auch dabei sein!', icon: 'rocket', c: '#EF5A45' },
-      { id: 'some', t: 'Nur 100 € als Versuch', sub: 'Der Rest bleibt im ETF', icon: 'flask', c: '#E8A100' },
-      { id: 'plan', t: 'Bei meinem Plan bleiben', sub: 'Ich lasse mich nicht hetzen', icon: 'shield-checkmark', c: '#1F9D6B' },
+      { id: 'all', t: 'Alles in HypeCam', sub: 'Ich will auch dabei sein!', icon: 'rocket' },
+      { id: 'some', t: 'Nur 100 € als Versuch', sub: 'Der Rest bleibt im ETF', icon: 'flask' },
+      { id: 'plan', t: 'Bei meinem Plan bleiben', sub: 'Ich lasse mich nicht hetzen', icon: 'shield-checkmark' },
     ],
   }],
   run: (p) => {
@@ -380,6 +381,9 @@ export function missionReward(best: number, stars: number) {
   const add = Math.max(0, stars - best);
   return { xp: best === 0 && stars > 0 ? 15 : 0, coins: add * 10 };
 }
+
+// Bewertungsfarbe erst in der Auswertung: 3 Sterne grün, 2 Sterne gelb, sonst rot
+export const gradeColor = (stars: number) => (stars >= 3 ? '#1F9D6B' : stars === 2 ? '#E8A100' : '#EF5A45');
 
 // Ergebnis jeder Wahl einer Entscheidung, die anderen Entscheidungen bleiben wie gewählt (für „Was wäre wenn?“)
 export function whatIf(m: Mission, p: Picks) {

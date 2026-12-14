@@ -4,7 +4,7 @@ import { Animated, AppState, Easing, Modal, Platform, ScrollView, StyleSheet, us
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Choice, QC, Text } from './Extras';
+import { Choice, Text } from './Extras';
 import { QuestionBody, qType } from './Questions';
 import { FadeUp, PopIn, SpringPressable as Tap } from './Spring';
 import { C, feedback, onStyles } from '../lib/feedback';
@@ -569,7 +569,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
             <View>
               {(q as MC).o.map((o, i) => (
                 <Choice
-                  compact key={f.asked + o} letter={'ABCD'[i]} text={o} color={QC[i][0]} edge={QC[i][1]} disabled={!!f.res}
+                  compact key={f.asked + o} letter={'ABCD'[i]} text={o} disabled={!!f.res}
                   state={f.res ? (i === (q as MC).a ? 'ok' : f.pick === i ? 'bad' : 'dim') : ''}
                   onPress={() => { f.pick = i; resolve(i === (q as MC).a); }}
                 />

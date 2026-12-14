@@ -24890,9 +24890,9 @@ var START = {
     text: "Du kannst nur einmal am Anfang entscheiden.",
     icon: "cart",
     choices: [
-      { id: "game", t: "Alles in eine Gaming-Firma", sub: "Spannend, aber wild", icon: "game-controller", c: "#E60012" },
-      { id: "drink", t: "Alles in eine Getr\xE4nke-Firma", sub: "Eher ruhig", icon: "water", c: "#F2994A" },
-      { id: "mix", t: "Halb und halb", sub: "Auf beide verteilen", icon: "pie-chart", c: "#1F9D6B" }
+      { id: "game", t: "Alles in eine Gaming-Firma", sub: "Spannend, aber wild", icon: "game-controller" },
+      { id: "drink", t: "Alles in eine Getr\xE4nke-Firma", sub: "Eher ruhig", icon: "water" },
+      { id: "mix", t: "Halb und halb", sub: "Auf beide verteilen", icon: "pie-chart" }
     ]
   }],
   run: (p) => {
@@ -24938,9 +24938,9 @@ var KORB = {
     text: "Die FlugTaxi AG ist gerade in aller Munde.",
     icon: "airplane",
     choices: [
-      { id: "one", t: "Alles in die FlugTaxi AG", sub: "Volles Risiko auf eine Firma", icon: "airplane", c: "#EF5A45" },
-      { id: "four", t: "Auf 4 Firmen verteilen", sub: "Eine davon ist die FlugTaxi AG", icon: "grid", c: "#E8A100" },
-      { id: "etf", t: "Welt-ETF", sub: "Hunderte Firmen auf einmal", icon: "earth", c: "#2F80ED" }
+      { id: "one", t: "Alles in die FlugTaxi AG", sub: "Volles Risiko auf eine Firma", icon: "airplane" },
+      { id: "four", t: "Auf 4 Firmen verteilen", sub: "Eine davon ist die FlugTaxi AG", icon: "grid" },
+      { id: "etf", t: "Welt-ETF", sub: "Hunderte Firmen auf einmal", icon: "earth" }
     ]
   }],
   run: (p) => {
@@ -24985,8 +24985,8 @@ var SCHNEEBALL = {
       text: "Du kannst jetzt loslegen oder erst sp\xE4ter.",
       icon: "time",
       choices: [
-        { id: "now", t: "Jetzt, mit 15", sub: "25 \u20AC jeden Monat ab heute", icon: "flash", c: "#1F9D6B" },
-        { id: "later", t: "Sp\xE4ter, mit 25", sub: "Erst mal das Leben genie\xDFen", icon: "bed", c: "#8E9B95" }
+        { id: "now", t: "Jetzt, mit 15", sub: "25 \u20AC jeden Monat ab heute", icon: "flash" },
+        { id: "later", t: "Sp\xE4ter, mit 25", sub: "Erst mal das Leben genie\xDFen", icon: "bed" }
       ]
     },
     {
@@ -24996,8 +24996,8 @@ var SCHNEEBALL = {
       text: "Dein Geld hat Ertr\xE4ge gebracht. Was machst du damit?",
       icon: "cash",
       choices: [
-        { id: "keep", t: "Drin lassen", sub: "Die Ertr\xE4ge arbeiten weiter", icon: "repeat", c: "#1F9D6B" },
-        { id: "spend", t: "Jedes Jahr auszahlen", sub: "Und f\xFCr Sch\xF6nes ausgeben", icon: "bag-handle", c: "#E8A100" }
+        { id: "keep", t: "Drin lassen", sub: "Die Ertr\xE4ge arbeiten weiter", icon: "repeat" },
+        { id: "spend", t: "Jedes Jahr auszahlen", sub: "Und f\xFCr Sch\xF6nes ausgeben", icon: "bag-handle" }
       ]
     }
   ],
@@ -25051,9 +25051,9 @@ var CRASH = {
     text: "Die Nachrichten sind voller Angst. Freunde verkaufen.",
     icon: "alert-circle",
     choices: [
-      { id: "sell", t: "Alles verkaufen", sub: "Raus, bevor es noch schlimmer wird", icon: "exit", c: "#EF5A45" },
-      { id: "hold", t: "Ruhig bleiben", sub: "Ich bleibe bei meinem Plan", icon: "shield-checkmark", c: "#2F80ED" },
-      { id: "add", t: "200 \u20AC R\xFCcklage nachkaufen", sub: "Geld, das ich lange nicht brauche", icon: "add-circle", c: "#1F9D6B" }
+      { id: "sell", t: "Alles verkaufen", sub: "Raus, bevor es noch schlimmer wird", icon: "exit" },
+      { id: "hold", t: "Ruhig bleiben", sub: "Ich bleibe bei meinem Plan", icon: "shield-checkmark" },
+      { id: "add", t: "200 \u20AC R\xFCcklage nachkaufen", sub: "Geld, das ich lange nicht brauche", icon: "add-circle" }
     ]
   }],
   run: (p) => {
@@ -25105,8 +25105,8 @@ var SPARPLAN = {
     text: "Dein Sparplan ist gerade im Minus.",
     icon: "trending-down",
     choices: [
-      { id: "pause", t: "Sparplan pausieren", sub: "Erst weiter, wenn es wieder gut aussieht", icon: "pause-circle", c: "#EF5A45" },
-      { id: "keep", t: "Weiterlaufen lassen", sub: "Jeden Monat 25 \u20AC, egal was passiert", icon: "play-circle", c: "#1F9D6B" }
+      { id: "pause", t: "Sparplan pausieren", sub: "Erst weiter, wenn es wieder gut aussieht", icon: "pause-circle" },
+      { id: "keep", t: "Weiterlaufen lassen", sub: "Jeden Monat 25 \u20AC, egal was passiert", icon: "play-circle" }
     ]
   }],
   run: (p) => {
@@ -25158,8 +25158,8 @@ var GEBUEHREN = {
     text: "Beide investieren in dieselben Firmen.",
     icon: "documents",
     choices: [
-      { id: "pricey", t: "Fonds A: 2 % Kosten pro Jahr", sub: "Mit schicker Werbung", icon: "sparkles", c: "#EF5A45" },
-      { id: "cheap", t: "Fonds B: 0,2 % Kosten pro Jahr", sub: "Ein schlichter ETF", icon: "leaf", c: "#1F9D6B" }
+      { id: "pricey", t: "Fonds A: 2 % Kosten pro Jahr", sub: "Mit schicker Werbung", icon: "sparkles" },
+      { id: "cheap", t: "Fonds B: 0,2 % Kosten pro Jahr", sub: "Ein schlichter ETF", icon: "leaf" }
     ]
   }],
   run: (p) => {
@@ -25201,9 +25201,9 @@ var HYPE = {
     text: "\xDCberall Videos und Kommentare. Alle wollen rein.",
     icon: "flame",
     choices: [
-      { id: "all", t: "Alles in HypeCam", sub: "Ich will auch dabei sein!", icon: "rocket", c: "#EF5A45" },
-      { id: "some", t: "Nur 100 \u20AC als Versuch", sub: "Der Rest bleibt im ETF", icon: "flask", c: "#E8A100" },
-      { id: "plan", t: "Bei meinem Plan bleiben", sub: "Ich lasse mich nicht hetzen", icon: "shield-checkmark", c: "#1F9D6B" }
+      { id: "all", t: "Alles in HypeCam", sub: "Ich will auch dabei sein!", icon: "rocket" },
+      { id: "some", t: "Nur 100 \u20AC als Versuch", sub: "Der Rest bleibt im ETF", icon: "flask" },
+      { id: "plan", t: "Bei meinem Plan bleiben", sub: "Ich lasse mich nicht hetzen", icon: "shield-checkmark" }
     ]
   }],
   run: (p) => {

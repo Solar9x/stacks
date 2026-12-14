@@ -4,7 +4,7 @@ import { router, usePathname } from 'expo-router';
 import { BackHandler, Animated, Dimensions, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Avatar, AvatarRing, Badge, BadgeMedal, Choice, Flame, QC, XPBar, Hub, THEMES, Text } from './Extras';
+import { Avatar, AvatarRing, Badge, BadgeMedal, Choice, Flame, XPBar, Hub, THEMES, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
@@ -625,7 +625,7 @@ body = (
 </View>
 <Animated.View style={{ transform: [{ translateX: shake }], marginTop: 8 }}>
 {kind === 'mc' ? (qq as MC).o.map((o, i) => (
-<Choice key={o} letter={'ABCD'[i]} text={o} color={QC[i][0]} edge={QC[i][1]} disabled={ok}
+<Choice key={o} letter={'ABCD'[i]} text={o} disabled={ok}
 state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} onPress={() => answer(i)} />
 )) : <QuestionBody q={qq} onWrong={wrong} onSolved={right} />}
 </Animated.View>

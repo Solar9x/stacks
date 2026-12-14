@@ -8,7 +8,7 @@ import { Text } from './Extras';
 import { FadeUp, PopIn, SpringPressable as Tap } from './Spring';
 import { LESSONS } from './Lessons';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
-import { MAX_STARS, MISSIONS, eur, whatIf, type Decision, type Mission, type Picks } from '../lib/timetravel';
+import { MAX_STARS, MISSIONS, eur, gradeColor, whatIf, type Decision, type Mission, type Picks } from '../lib/timetravel';
 
 // Zeitreise: Missionen, in denen man in einer Minute erlebt, was an der Börse sonst Monate oder Jahre dauert.
 // Die Missionen und alle Zahlen stehen in lib/timetravel.ts. Hier ist nur die Anzeige:
@@ -319,12 +319,12 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
               {alt.map((a, k) => (
                 <View key={a.c.id} style={[T.altRow, a.mine && T.altMine]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={[T.altIc, { backgroundColor: a.c.c }]}><Ionicons name={a.c.icon as any} size={14} color="#fff" /></View>
+                    <View style={[T.altIc, { backgroundColor: gradeColor(a.stars) }]}><Ionicons name={a.c.icon as any} size={14} color="#fff" /></View>
                     <Text style={T.altT} numberOfLines={1}>{a.c.t}</Text>
                     {a.mine ? <View style={T.mineTag}><Text style={T.mineT}>Deine Wahl</Text></View> : null}
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 7 }}>
-                    <GrowBar p={a.end / maxEnd} color={a.c.c} delay={900 + k * 180} />
+                    <GrowBar p={a.end / maxEnd} color={gradeColor(a.stars)} delay={900 + k * 180} />
                     <Text style={T.altN}>{eur(a.end)}</Text>
                     <Stars n={a.stars} size={11} off="rgba(255,255,255,0.3)" />
                   </View>
@@ -363,10 +363,11 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
             <Text style={T.decKick}>Entscheidung · {m.label ? m.label(i) : ''}</Text>
             <Text style={T.decH}>{ask.title}</Text>
             <Text style={T.decP}>{ask.text}</Text>
+            {/* Alle Antworten sehen gleich aus. Rot, Gelb und Grün gibt es erst in der Auswertung. */}
             {ask.choices.map((c, k) => (
               <FadeUp key={c.id} i={2 + k * 2}>
-                <Tap onPress={() => choose(ask, c.id)} style={[T.choice, { borderColor: c.c }]} accessibilityLabel={c.t}>
-                  <View style={[T.choiceIc, { backgroundColor: c.c }]}><Ionicons name={c.icon as any} size={20} color="#fff" /></View>
+                <Tap onPress={() => choose(ask, c.id)} style={T.choice} accessibilityLabel={c.t}>
+                  <View style={T.choiceIc}><Ionicons name={c.icon as any} size={20} color={C.ink} /></View>
                   <View style={{ flex: 1 }}><Text style={T.choiceT}>{c.t}</Text><Text style={T.choiceS}>{c.sub}</Text></View>
                   <Ionicons name="chevron-forward" size={18} color={C.mute} />
                 </Tap>
@@ -568,8 +569,8 @@ const mkT = () => StyleSheet.create({
   decKick: { color: C.mute, fontSize: 12.5, fontWeight: '800', textAlign: 'center', marginTop: 8 },
   decH: { color: C.ink, fontSize: 22, fontWeight: '900', letterSpacing: -0.5, textAlign: 'center', marginTop: 2 },
   decP: { color: C.mute, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 4, marginBottom: 6, fontWeight: '600' },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.bg, borderRadius: 18, borderWidth: 2, padding: 12, marginTop: 8 },
-  choiceIc: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.bg, borderRadius: 18, borderWidth: 2, borderColor: C.line, padding: 12, marginTop: 8 },
+  choiceIc: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.tile2 },
   choiceT: { color: C.ink, fontSize: 15.5, fontWeight: '900' },
   choiceS: { color: C.mute, fontSize: 13, fontWeight: '600', marginTop: 1 },
   decHint: { color: C.mute, fontSize: 12.5, fontWeight: '700', textAlign: 'center', marginTop: 12 },

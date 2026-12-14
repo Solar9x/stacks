@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated as RN, AppState, Dimensions, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Choice, QC, Text } from './Extras';
+import { Choice, Text } from './Extras';
 import { PopIn, SpringPressable } from './Spring';
 import { onStyles, sound } from '../lib/feedback';
 import { Hearts, useHearts } from '../lib/hearts';
@@ -370,7 +370,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
             {opts.map((o, k) => (
               <Rise key={o} d={220 + k * 90}>
                 <Choice
-                  letter={tf ? (k ? 'F' : 'W') : 'ABC'[k]} text={o} color={QC[k][0]} edge={QC[k][1]} disabled={solved || blocked}
+                  letter={tf ? (k ? 'F' : 'W') : 'ABC'[k]} text={o} disabled={solved || blocked}
                   state={solved ? (k === right ? 'ok' : 'dim') : pick === k ? 'bad' : ''}
                   onPress={() => ans(k)}
                 />

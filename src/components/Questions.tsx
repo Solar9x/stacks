@@ -41,7 +41,8 @@ function TrueFalse({ q, onWrong, onSolved }: Props<TF>) {
     return (
       <FeedbackFx key={String(v)} state={st} radius={18} style={{ flex: 1 }}>
         <Tap onPress={() => choose(v)} disabled={solved} style={[Q.tf, st === 'ok' && Q.tfOk, st === 'bad' && Q.tfBad]}>
-          <Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={36} color={st === 'ok' || st === 'bad' ? '#fff' : v ? C.mint : C.coral} />
+          {/* Vor der Antwort neutral, Grün und Rot erst als Ergebnis */}
+          <Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={36} color={st === 'ok' || st === 'bad' ? '#fff' : C.ink} />
           <Text style={[Q.tfT, (st === 'ok' || st === 'bad') && { color: '#fff' }]}>{v ? 'Wahr' : 'Falsch'}</Text>
         </Tap>
       </FeedbackFx>

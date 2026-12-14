@@ -253,7 +253,6 @@ return (
 );
 }
 
-export const QC: [string, string][] = [['#2F80ED', '#1F5FBF'], ['#EF5A45', '#C23F2E'], ['#E8A100', '#B87F00'], ['#6F7A72', '#4F5A54']];
 
 export function XPBar({ value, max = 100, dark }: { value: number; max?: number; dark?: boolean }) {
 const p = useSharedValue(0);
@@ -274,19 +273,22 @@ const st = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 return <Animated.View style={st}><Ionicons name={name as any} size={26} color="#fff" /></Animated.View>;
 }
 
-// Bunter 3D-Antwortknopf (Quiz, Boss-Fight, Einstiegstest). compact = etwas flacher, damit der Boss-Fight auf eine Seite passt.
-export function Choice({ letter, text, color, edge, state, onPress, disabled, compact }: any) {
+// 3D-Antwortknopf (Quiz, Boss-Fight, Daily Story). compact = etwas flacher, damit der Boss-Fight auf eine Seite passt.
+// Vor der Antwort sehen alle Knöpfe gleich aus. Grün und Rot gibt es erst nach dem Antippen, sonst wirkt eine Farbe wie ein Hinweis.
+export function Choice({ letter, text, state, onPress, disabled, compact }: any) {
 const p = useSharedValue(0);
 const a = useAnimatedStyle(() => ({ transform: [{ translateY: p.value * 2 }], borderBottomWidth: 3 - p.value * 2 }));
-const bg = state === 'ok' ? '#1F9D6B' : state === 'bad' ? '#B3261E' : color;
-const ed = state === 'ok' ? '#157A52' : state === 'bad' ? '#7A1913' : edge;
+const done = state === 'ok' || state === 'bad';
+const bg = state === 'ok' ? '#1F9D6B' : state === 'bad' ? '#B3261E' : C.tile;
+const ed = state === 'ok' ? '#157A52' : state === 'bad' ? '#7A1913' : prefs.dark ? '#0E1311' : C.tile3;
+const line = state === 'ok' ? '#157A52' : state === 'bad' ? '#7A1913' : C.line;
 return (
 // Richtig/falsch-Animation (Aufspringen, Wackeln, Leuchtring, Abdunkeln) kommt aus FeedbackFx
 <FeedbackFx state={state} radius={16} style={{ marginTop: compact ? 7 : 10 }}>
 <Pressable disabled={disabled} onPressIn={() => { p.value = withTiming(1, { duration: 90, easing: Easing.out(Easing.cubic) }); }} onPressOut={() => { p.value = withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) }); }} onPress={onPress}>
-<Animated.View style={[x.choice, { marginTop: 0, backgroundColor: bg, borderBottomColor: ed }, compact && { paddingVertical: 10, gap: 10 }, a]}>
-<View style={[x.cl, compact && { width: 30, height: 30, borderRadius: 10 }]}><Text style={x.clT}>{letter}</Text></View>
-<Text style={[x.ct, compact && { fontSize: 16 }]}>{text}</Text>
+<Animated.View style={[x.choice, { marginTop: 0, backgroundColor: bg, borderColor: line, borderBottomColor: ed }, compact && { paddingVertical: 10, gap: 10 }, a]}>
+<View style={[x.cl, !done && { backgroundColor: C.tile2 }, compact && { width: 30, height: 30, borderRadius: 10 }]}><Text style={[x.clT, !done && { color: C.ink }]}>{letter}</Text></View>
+<Text style={[x.ct, !done && { color: C.ink }, compact && { fontSize: 16 }]}>{text}</Text>
 {state === 'ok' && <PopIcon name="checkmark-circle" />}
 {state === 'bad' && <PopIcon name="close-circle" />}
 </Animated.View>
@@ -599,7 +601,7 @@ return (
 }
 
 const mkX = () => StyleSheet.create({
-choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 14, borderBottomWidth: 3, marginTop: 10 },
+choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 14, borderWidth: 1.5, borderBottomWidth: 3, marginTop: 10 },
 cl: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' },
 clT: { color: '#fff', fontWeight: '900', fontSize: 16 },
 ct: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '800' },
