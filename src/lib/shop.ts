@@ -5,10 +5,12 @@ export type ShopItem = { id: string; k: 'freeze' | 'heart' | 'avatar' | 'theme' 
 export const ITEMS: ShopItem[] = [
   { id: 'freeze', k: 'freeze', e: 'freeze', n: 'Streak-Freeze', d: 'Rettet deine Serie 1 Tag', c: 50 },
   { id: 'herzen', k: 'heart', e: 'heart', n: 'Leben auffüllen', d: 'Alle Leben sofort wieder voll', c: 25 },
-  { id: 'robot', k: 'avatar', e: 'robot', n: 'Robo', d: 'Avatar', c: 0 }, { id: 'bear', k: 'avatar', e: 'bear', n: 'Bär', d: 'Avatar', c: 40 },
-  { id: 'cat', k: 'avatar', e: 'cat', n: 'Katze', d: 'Avatar', c: 40 }, { id: 'frog', k: 'avatar', e: 'frog', n: 'Frosch', d: 'Avatar', c: 50 },
-  { id: 'fox', k: 'avatar', e: 'fox', n: 'Fuchs', d: 'Avatar', c: 30 }, { id: 'panda', k: 'avatar', e: 'panda', n: 'Panda', d: 'Avatar', c: 30 },
-  { id: 'lion', k: 'avatar', e: 'lion', n: 'Löwe', d: 'Avatar', c: 40 }, { id: 'rocket', k: 'avatar', e: 'rocket', n: 'Rakete', d: 'Avatar', c: 60 },
+  // Avatare: Die IDs sind noch die alten (fox, panda, ...), damit gekaufte Avatare erhalten bleiben. Aussehen: components/AvatarArt.tsx.
+  { id: 'robot', k: 'avatar', e: 'robot', n: 'Cyborg', d: 'Avatar · Neon-Visier', c: 0 },
+  { id: 'fox', k: 'avatar', e: 'fox', n: 'Ninja', d: 'Avatar · Lautlos und schnell', c: 30 }, { id: 'panda', k: 'avatar', e: 'panda', n: 'DJ', d: 'Avatar · Immer im Takt', c: 30 },
+  { id: 'bear', k: 'avatar', e: 'bear', n: 'Börsen-Bär', d: 'Avatar · Wenn die Kurse fallen', c: 40 }, { id: 'cat', k: 'avatar', e: 'cat', n: 'Börsen-Bulle', d: 'Avatar · Wenn die Kurse steigen', c: 40 },
+  { id: 'lion', k: 'avatar', e: 'lion', n: 'Samurai', d: 'Avatar · Mit Ehre und Plan', c: 40 }, { id: 'frog', k: 'avatar', e: 'frog', n: 'Alien', d: 'Avatar · Von weit her', c: 50 },
+  { id: 'rocket', k: 'avatar', e: 'rocket', n: 'Astronaut', d: 'Avatar · Ab in den Orbit', c: 60 },
   { id: 'nacht', k: 'theme', e: 'nacht', n: 'Nacht', d: 'Theme', c: 60 }, { id: 'sunset', k: 'theme', e: 'sunset', n: 'Sunset', d: 'Theme', c: 60 },
   { id: 'neon', k: 'theme', e: 'neon', n: 'Neon Mint', d: 'Theme', c: 70 }, { id: 'cyber', k: 'theme', e: 'cyber', n: 'Cyberpunk', d: 'Theme', c: 90 },
   { id: 'ocean', k: 'theme', e: 'ocean', n: 'Ocean Blue', d: 'Theme', c: 70 },

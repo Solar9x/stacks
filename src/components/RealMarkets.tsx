@@ -218,7 +218,7 @@ function Detail({ k, quotes, dep, canTrade, onBack, onLesson, onDepot }: {
       <View style={s.chart}>
         {!h ? <ActivityIndicator color={C.lime} /> : h.data ? (
           <>
-            <PriceChart candles={h.data.candles} currency={h.data.currency} height={200} fmtTime={(t) => date(t)} />
+            <PriceChart candles={h.data.candles} currency={h.data.currency} height={200} fmtTime={(t) => date(t)} sticky />
             <Text style={[s.meta, { marginTop: 6 }]}>
               {h.data.currency === 'USD' ? 'Verlauf in US-Dollar, so wie an der Börse' : 'Verlauf in ' + h.data.currency}
               {h.source === 'saved' ? ' · gespeichert am ' + date(h.data.savedAt) : ''}

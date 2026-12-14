@@ -16,6 +16,7 @@ import { api, ApiError, type User } from '../lib/api';
 import { setToken } from '../lib/session';
 import { confirm, inform } from '../lib/confirm';
 import { FadeUp, FeedbackFx, SpringPressable } from './Spring';
+import { AV_INFO, AvatarArt } from './AvatarArt';
 
 export const THEMES: Record<string, string> = { wald: '#0F5B43', nacht: '#1B2A4A', sunset: '#B5461B', neon: '#0A7D65', cyber: '#3A1C71', ocean: '#0B4F8A', berry: '#7C3AED', candy: '#D6336C', mint: '#0CA678', sky: '#1C7ED6', lava: '#E8590C', gold: '#B7791F' };
 const THEME_ICON: Record<string, string> = { nacht: 'moon', sunset: 'sunny', neon: 'sparkles', cyber: 'hardware-chip', ocean: 'water', berry: 'ice-cream', candy: 'heart', mint: 'leaf', sky: 'cloud', lava: 'flame', gold: 'trophy' };
@@ -46,108 +47,13 @@ return (
 const LEGACY: Record<string, string> = { '\u{1F98A}': 'fox', '\u{1F43C}': 'panda', '\u{1F981}': 'lion', '\u{1F680}': 'rocket', '\u{1F60E}': 'robot', '\u2B50': 'star', '\u{1F451}': 'crown' }; // nur zum Umwandeln alter Speicherstände
 export const norm = (v: string) => LEGACY[v] || v;
 export const AVATARS = ['fox', 'panda', 'lion', 'bear', 'cat', 'frog', 'robot', 'rocket'];
-const INK = '#2B2320';
-const FACES: Record<string, any> = {
-fox: { bg: '#FFE2C2', head: '#F28C28', ear: '#F28C28', inner: '#3A2A22', muzzle: '#FFF4E6', pointy: true },
-panda: { bg: '#DDF0E6', head: '#FFFFFF', ear: '#262626', inner: '#262626', muzzle: '#FFFFFF', patch: '#262626', eye: '#FFFFFF' },
-lion: { bg: '#FFE9A8', head: '#F4B942', ear: '#F4B942', inner: '#C9762E', muzzle: '#FFE3B0', mane: '#C9762E' },
-bear: { bg: '#E8DCCB', head: '#9A6B4B', ear: '#9A6B4B', inner: '#E9D3B8', muzzle: '#E9D3B8' },
-cat: { bg: '#D9ECFF', head: '#9AA5B1', ear: '#9AA5B1', inner: '#F5B5C0', muzzle: '#FFFFFF', pointy: true },
-};
-// Hintergrund jedes Avatars: weicher Verlauf von oben hell nach unten satter, dazu ein Glanzlicht oben links
-function AvBg({ id, c }: { id: string; c: string }) {
-return (
-<>
-<Defs><LinearGradient id={'avb' + id} x1="0" y1="0" x2="0.3" y2="1"><Stop offset="0" stopColor={shade(c, 0.4)} /><Stop offset="1" stopColor={shade(c, -0.18)} /></LinearGradient></Defs>
-<Circle cx="50" cy="50" r="50" fill={`url(#avb${id})`} />
-</>
-);
-}
-const Shine = () => <Ellipse cx="33" cy="17" rx="22" ry="9" fill="#fff" opacity={0.35} />;
-// Augen mit kleinem Lichtpunkt: macht die Gesichter lebendig
-const EyeDots = ({ y = 54, l = 37, r = 63, rad = 4.8, c = INK }: any) => (
-<>
-<Circle cx={l} cy={y} r={rad} fill={c} /><Circle cx={r} cy={y} r={rad} fill={c} />
-<Circle cx={l + 1.6} cy={y - 1.8} r={rad * 0.36} fill="#fff" /><Circle cx={r + 1.6} cy={y - 1.8} r={rad * 0.36} fill="#fff" />
-</>
-);
-function Face({ id, bg, head, ear, inner, muzzle, pointy, patch, mane, eye }: any) {
-const edge = shade(head === '#FFFFFF' ? '#B9C2BD' : head, -0.28);
-return (
-<>
-<AvBg id={id} c={bg} />
-<Defs><LinearGradient id={'avh' + id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={shade(head, 0.2)} /><Stop offset="1" stopColor={shade(head, -0.12)} /></LinearGradient></Defs>
-{mane && <Circle cx="50" cy="57" r="42" fill={mane} stroke={shade(mane, -0.2)} strokeWidth="2" />}
-{pointy ? (
-<>
-<Polygon points="18,50 24,14 47,32" fill={ear} stroke={edge} strokeWidth="2" strokeLinejoin="round" /><Polygon points="82,50 76,14 53,32" fill={ear} stroke={edge} strokeWidth="2" strokeLinejoin="round" />
-<Polygon points="26,40 28,24 38,32" fill={inner} /><Polygon points="74,40 72,24 62,32" fill={inner} />
-</>
-) : (
-<>
-<Circle cx="27" cy="31" r="13" fill={ear} stroke={edge} strokeWidth="2" /><Circle cx="73" cy="31" r="13" fill={ear} stroke={edge} strokeWidth="2" />
-<Circle cx="27" cy="31" r="6" fill={inner} /><Circle cx="73" cy="31" r="6" fill={inner} />
-</>
-)}
-<Circle cx="50" cy="58" r="31" fill={`url(#avh${id})`} stroke={edge} strokeWidth="2" />
-{patch && <><Ellipse cx="37" cy="53" rx="8.5" ry="10.5" fill={patch} /><Ellipse cx="63" cy="53" rx="8.5" ry="10.5" fill={patch} /></>}
-<Ellipse cx="50" cy="69" rx="16" ry="12" fill={muzzle} />
-{eye ? <EyeDots c={eye} rad={4.6} /> : null}
-<EyeDots rad={eye ? 2.6 : 4.8} />
-{/* Bäckchen */}
-<Ellipse cx="29" cy="66" rx="5.5" ry="3.4" fill="#FF7B8A" opacity={0.45} /><Ellipse cx="71" cy="66" rx="5.5" ry="3.4" fill="#FF7B8A" opacity={0.45} />
-<Ellipse cx="50" cy="65" rx="5.5" ry="3.8" fill={INK} />
-<Ellipse cx="48.5" cy="63.8" rx="1.8" ry="1.1" fill="#fff" opacity={0.7} />
-<Path d="M44 72 Q50 78 56 72" stroke={INK} strokeWidth="2.4" strokeLinecap="round" fill="none" />
-<Shine />
-</>
-);
-}
+// Avatare: gezeichnet in AvatarArt.tsx (moderner Gaming-Look). Die IDs bleiben die alten, damit gekaufte und gewählte Avatare erhalten bleiben.
 // Farbe des Rings um einen Avatar (Shop, Profil)
-export const AV_RING: Record<string, string> = { fox: '#F28C28', panda: '#3FAE7A', lion: '#E8A21A', bear: '#9A6B4B', cat: '#5B9BE0', frog: '#4FAF3E', robot: '#7C93A8', rocket: '#3B6FD9' };
+export const AV_RING: Record<string, string> = Object.fromEntries(Object.entries(AV_INFO).map(([k, v]) => [k, v.ring]));
 export function Avatar({ id, size = 40 }: { id: string; size?: number }) {
-const a = norm(id);
 return (
 <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }}>
-<Svg width={size} height={size} viewBox="0 0 100 100">
-{FACES[a] ? <Face id={a} {...FACES[a]} /> : a === 'frog' ? (
-<>
-<AvBg id="frog" c="#D6F2B8" />
-<Defs><LinearGradient id="avhfrog" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#7DD666" /><Stop offset="1" stopColor="#3E9F33" /></LinearGradient></Defs>
-<Ellipse cx="50" cy="62" rx="35" ry="28" fill="url(#avhfrog)" stroke="#2F7F27" strokeWidth="2" />
-<Circle cx="33" cy="38" r="13" fill="#6CCB57" stroke="#2F7F27" strokeWidth="2" /><Circle cx="67" cy="38" r="13" fill="#6CCB57" stroke="#2F7F27" strokeWidth="2" />
-<Circle cx="33" cy="38" r="8.5" fill="#fff" /><Circle cx="67" cy="38" r="8.5" fill="#fff" />
-<EyeDots y={39} l={34} r={66} rad={4.4} />
-<Ellipse cx="24" cy="64" rx="6" ry="4" fill="#FF8A8A" opacity={0.6} /><Ellipse cx="76" cy="64" rx="6" ry="4" fill="#FF8A8A" opacity={0.6} />
-<Path d="M30 66 Q50 84 70 66" stroke={INK} strokeWidth="2.8" strokeLinecap="round" fill="none" />
-<Shine />
-</>
-) : a === 'rocket' ? (
-<>
-<Defs><LinearGradient id="avbrocket" x1="0" y1="0" x2="0.3" y2="1"><Stop offset="0" stopColor="#3B4F86" /><Stop offset="1" stopColor="#121B33" /></LinearGradient></Defs>
-<Circle cx="50" cy="50" r="50" fill="url(#avbrocket)" />
-<Circle cx="18" cy="24" r="2" fill="#fff" /><Circle cx="82" cy="40" r="1.6" fill="#fff" /><Circle cx="26" cy="78" r="1.6" fill="#fff" /><Circle cx="78" cy="18" r="1.2" fill="#D6F25A" /><Circle cx="84" cy="74" r="1.4" fill="#fff" opacity={0.7} />
-<Polygon points="37,56 22,78 38,70" fill="#EF5A45" /><Polygon points="63,56 78,78 62,70" fill="#EF5A45" />
-<Path d="M43 72 Q50 99 57 72 Z" fill="#FFC94A" /><Path d="M46 72 Q50 88 54 72 Z" fill="#FFF1B8" />
-<Path d="M50 12 C67 27 69 52 62 72 L38 72 C31 52 33 27 50 12 Z" fill="#F4F7FB" stroke="#C9D3E0" strokeWidth="1.5" />
-<Path d="M50 12 C58 18 62 24 64 30 L36 30 C38 24 42 18 50 12 Z" fill="#EF5A45" />
-<Circle cx="50" cy="46" r="8" fill="#3B9AE1" stroke="#10201A" strokeWidth="2.5" /><Circle cx="47.5" cy="43.5" r="2.4" fill="#fff" opacity={0.85} />
-<Shine />
-</>
-) : (
-<>
-<AvBg id="robot" c="#D3E0EC" />
-<Rect x="46" y="14" width="8" height="16" fill="#8FA3B5" /><Circle cx="50" cy="13" r="6" fill="#EF5A45" /><Circle cx="48.3" cy="11.3" r="2" fill="#fff" opacity={0.8} />
-<Rect x="14" y="46" width="9" height="18" rx="4.5" fill="#6F8294" /><Rect x="77" y="46" width="9" height="18" rx="4.5" fill="#6F8294" />
-<Defs><LinearGradient id="avhrobot" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#B4C4D3" /><Stop offset="1" stopColor="#7A90A5" /></LinearGradient></Defs>
-<Rect x="22" y="30" width="56" height="50" rx="15" fill="url(#avhrobot)" stroke="#5F7489" strokeWidth="2" />
-<Rect x="30" y="44" width="15" height="15" rx="5" fill="#D7F26B" /><Rect x="55" y="44" width="15" height="15" rx="5" fill="#D7F26B" />
-<Rect x="33" y="46" width="5" height="4" rx="2" fill="#fff" opacity={0.75} /><Rect x="58" y="46" width="5" height="4" rx="2" fill="#fff" opacity={0.75} />
-<Rect x="36" y="67" width="28" height="6" rx="3" fill="#10201A" />
-<Shine />
-</>
-)}
-</Svg>
+<Svg width={size} height={size} viewBox="0 0 100 100"><AvatarArt id={norm(id)} /></Svg>
 </View>
 );
 }

@@ -12,13 +12,26 @@ const APath = Animated.createAnimatedComponent(Path);
 
 type Pt = { t: number; o: number; h: number; l: number; c: number };
 
-// Interaktiver Kurs-Chart: Linie oder Kerzen, Finger/Maus zeigt den Kurs zu jedem Zeitpunkt.
-export function PriceChart({ candles, currency, base, height = 200, mode = 'line', onScrub, fmtTime }: {
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const two = (x: number) => String(x).padStart(2, '0');
+// Datum am Marker: Wochentag und Datum (bei Kursen innerhalb eines Tages auch die Uhrzeit)
+const tipDate = (t: number, intraday: boolean) => {
+  const d = new Date(t);
+  return WD[d.getDay()] + ', ' + two(d.getDate()) + '.' + two(d.getMonth() + 1) + '.' + d.getFullYear() + (intraday ? ' · ' + two(d.getHours()) + ':' + two(d.getMinutes()) : '');
+};
+const TIP_W = 150;
+
+// Interaktiver Kurs-Chart: Linie oder Kerzen. Finger oder Maus setzen einen Marker; am Marker stehen Datum, Preis
+// und die Veränderung seit Beginn des Zeitraums. sticky = der Marker bleibt nach dem Loslassen stehen (zum Lesen auf dem Handy).
+export function PriceChart({ candles, currency, base, height = 200, mode = 'line', onScrub, fmtTime, sticky = false }: {
   candles: Candle[]; currency: string; base?: number | null; height?: number; mode?: 'line' | 'candles';
-  onScrub?: (c: Pt | null) => void; fmtTime: (t: number) => string;
+  onScrub?: (c: Pt | null) => void; fmtTime: (t: number) => string; sticky?: boolean;
 }) {
   const [w, setW] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
+  useEffect(() => { setHover(null); }, [candles]); // neuer Zeitraum: Marker weg
+  const stickyRef = useRef(sticky);
+  stickyRef.current = sticky;
   const draw = useSharedValue(0);
   const reveal = useSharedValue(0);
   const pts: Pt[] = useMemo(() => candles.map((k) => ({ t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c })).filter((p) => Number.isFinite(p.c)), [candles]);
@@ -41,7 +54,7 @@ export function PriceChart({ candles, currency, base, height = 200, mode = 'line
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > Math.abs(g.dy),
     onPanResponderGrant: (e) => pick(e.nativeEvent.locationX),
     onPanResponderMove: (e) => pick(e.nativeEvent.locationX),
-    onPanResponderRelease: () => { setHover(null); onScrubRef.current?.(null); },
+    onPanResponderRelease: () => { if (stickyRef.current) return; setHover(null); onScrubRef.current?.(null); },
     onPanResponderTerminate: () => { setHover(null); onScrubRef.current?.(null); },
     onPanResponderTerminationRequest: () => true,
   })).current;
@@ -120,14 +133,33 @@ export function PriceChart({ candles, currency, base, height = 200, mode = 'line
           ) : null}
         </Svg>
       )}
-      {w > 0 && n > 0 && (
+      {w > 0 && n > 0 && !hp && (
         <>
           <Text style={[c.axis, { top: top - 11, right: 0 }]}>{money(hi, currency)}</Text>
           <Text style={[c.axis, { top: top + ih - 14, right: 0 }]}>{money(lo, currency)}</Text>
+        </>
+      )}
+      {w > 0 && n > 0 && (
+        <>
           <Text style={[c.axis, { bottom: 0, left: 0 }]}>{fmtTime(pts[0].t)}</Text>
           <Text style={[c.axis, { bottom: 0, right: 0 }]}>{fmtTime(pts[n - 1].t)}</Text>
         </>
       )}
+      {/* Schild am Marker: genaues Datum, Preis und Veränderung seit Beginn des Zeitraums */}
+      {hp && w > 0 ? (() => {
+        const x = X(hover!), left = Math.max(0, Math.min(w - TIP_W, x - TIP_W / 2));
+        const intraday = n > 1 && pts[n - 1].t - pts[0].t < 3 * 864e5;
+        const ch = first ? hp.c / first - 1 : 0;
+        return (
+          <View pointerEvents="none" style={[c.tip, { left, top: Y(hp.c) < top + 52 ? Math.min(ih - 30, Y(hp.c) + 12) : 0 }]}>
+            <Text style={c.tipD}>{tipDate(hp.t, intraday)}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+              <Text style={c.tipP}>{money(hp.c, currency)}</Text>
+              <Text style={[c.tipC, { color: ch >= 0 ? '#5DDE9A' : '#FF8A7A' }]}>{(ch >= 0 ? '+' : '') + (ch * 100).toFixed(1).replace('.', ',') + ' %'}</Text>
+            </View>
+          </View>
+        );
+      })() : null}
       {n === 0 && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={c.empty}>Keine Kursdaten für diesen Zeitraum</Text></View>}
     </View>
   );
@@ -137,6 +169,11 @@ const PADX = 4;
 const mkC = () => StyleSheet.create({
   axis: { position: 'absolute', fontSize: 11, color: C.mute, fontWeight: '700', backgroundColor: C.card, paddingHorizontal: 3, fontVariant: ['tabular-nums'] },
   empty: { color: C.mute, fontWeight: '700' },
+  // Schild am Marker (immer dunkel, damit es sich vom Chart abhebt)
+  tip: { position: 'absolute', width: TIP_W, backgroundColor: '#0F1512', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', paddingVertical: 6, paddingHorizontal: 10, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  tipD: { color: 'rgba(255,255,255,0.72)', fontSize: 11.5, fontWeight: '800' },
+  tipP: { color: '#fff', fontSize: 16, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  tipC: { fontSize: 12, fontWeight: '900' },
 });
 let c: any;
 onStyles(() => { c = mkC(); });
