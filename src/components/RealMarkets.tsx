@@ -1,6 +1,6 @@
 'use no memo';
 // Echte Kurse ohne Konto: 15 bekannte Werte, eine einfache Aktienseite und ein Spielgeld-Depot auf dem Gerät.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
@@ -181,6 +181,8 @@ function Detail({ k, quotes, dep, canTrade, onBack, onLesson, onDepot }: {
   const [h, setH] = useState<R.Loaded<R.Hist> | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { setH(null); R.loadHistory(k, range).then(setH); }, [k, range]);
+  // Der Verlauf endet genau beim Kurs oben
+  const candles = useMemo(() => (h?.data ? R.anchorToQuote(h.data, r) : null), [h, r]);
 
   const own = dep.pos[k];
   const worth = own && px !== null ? own.sh * px : null;
@@ -218,7 +220,7 @@ function Detail({ k, quotes, dep, canTrade, onBack, onLesson, onDepot }: {
       <View style={s.chart}>
         {!h ? <ActivityIndicator color={C.lime} /> : h.data ? (
           <>
-            <PriceChart candles={h.data.candles} currency={h.data.currency} height={200} fmtTime={(t) => date(t)} sticky />
+            <PriceChart candles={candles ?? h.data.candles} currency={h.data.currency} height={200} fmtTime={(t) => date(t)} sticky />
             <Text style={[s.meta, { marginTop: 6 }]}>
               {h.data.currency === 'USD' ? 'Verlauf in US-Dollar, so wie an der Börse' : 'Verlauf in ' + h.data.currency}
               {h.source === 'saved' ? ' · gespeichert am ' + date(h.data.savedAt) : ''}

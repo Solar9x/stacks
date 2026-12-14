@@ -105,6 +105,31 @@ export async function loadHistory(key: string, range: Range): Promise<Loaded<His
   }
 }
 
+// Der Verlauf endet genau beim angezeigten Kurs. Kurs und Verlauf kommen getrennt und werden
+// unterschiedlich lange zwischengespeichert. Ist der Kurs neuer als die letzte Tageskerze, kommt
+// er als letzter Punkt dazu. Gehört er zum selben Tag, ersetzt er dessen Schlusskurs. Kerzen nach
+// dem Kurs-Zeitpunkt fallen weg, damit Chart und Anzeige denselben Stand zeigen.
+const DAY_MS = 24 * 3600_000;
+export function anchorToQuote(hist: Hist, q: QuoteResult | undefined): Candle[] {
+  const list = hist.candles;
+  if (!q || !q.ok || !list.length) return list;
+  const price = Number(q.quote.price);
+  const at = Number(q.quote.asOf);
+  if (!(price > 0) || !(at > 0) || (q.quote.currency || 'USD') !== (hist.currency || 'USD')) return list;
+  const out = list.filter((c) => c.t <= at);
+  if (!out.length) return list;
+  const last = out[out.length - 1];
+  const px = q.quote.price;
+  if (at - last.t < DAY_MS) {
+    out[out.length - 1] = { ...last, c: px, h: String(Math.max(Number(last.h), price)), l: String(Math.min(Number(last.l), price)) };
+  } else {
+    // Neuer Tag: als Tagespunkt einordnen wie die übrigen Kerzen
+    const t = Math.max(at - (at % DAY_MS), last.t + 1);
+    out.push({ t, o: last.c, h: String(Math.max(Number(last.c), price)), l: String(Math.min(Number(last.c), price)), c: px, v: null });
+  }
+  return out;
+}
+
 // Kurs in Euro. Nur Dollar und Euro kommen in der Startliste vor.
 export function priceEur(q: QuoteResult | undefined, usdToEur: number | null): number | null {
   if (!q || !q.ok) return null;

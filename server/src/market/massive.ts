@@ -127,13 +127,16 @@ function usSessionOpen(now: number) {
   return minutes >= 9 * 60 + 30 && minutes < 16 * 60;
 }
 
+// Crypto trades every day, so a daily window needs one bar per calendar day. Each limit covers the
+// whole window, and charts are requested newest first: if the provider still cuts the list, it drops
+// the oldest bars and the chart always reaches the latest price.
 const RANGES: Record<HistoryRange, { mult: number; span: 'minute' | 'hour' | 'day' | 'week'; back: number; limit: number; interval: string; aggregate?: '4h' }> = {
   '1D': { mult: 5, span: 'minute', back: 3, limit: 8000, interval: '5min' },
   '1W': { mult: 30, span: 'minute', back: 10, limit: 20000, interval: '30min' },
-  '1M': { mult: 1, span: 'day', back: 40, limit: 40, interval: '1day' },
-  '6M': { mult: 1, span: 'day', back: 200, limit: 160, interval: '1day' },
-  '1Y': { mult: 1, span: 'day', back: 380, limit: 270, interval: '1day' },
-  '5Y': { mult: 1, span: 'week', back: 2000, limit: 280, interval: '1week' },
+  '1M': { mult: 1, span: 'day', back: 40, limit: 50, interval: '1day' },
+  '6M': { mult: 1, span: 'day', back: 200, limit: 220, interval: '1day' },
+  '1Y': { mult: 1, span: 'day', back: 380, limit: 400, interval: '1day' },
+  '5Y': { mult: 1, span: 'week', back: 2000, limit: 300, interval: '1week' },
 };
 
 const INTERVALS: Record<CandleInterval, { mult: number; span: 'minute' | 'hour' | 'day' | 'week'; back: number; limit: number; interval: string; aggregate?: '4h' }> = {
@@ -355,7 +358,7 @@ export class MassiveProvider implements QuoteProvider {
     const to = etDate(this.now());
     const from = shiftDate(to, -spec.back);
     const body = await this.get(`/v2/aggs/ticker/${encodeURIComponent(ticker)}/range/${spec.mult}/${spec.span}/${from}/${to}`, {
-      adjusted: 'true', sort: 'asc', limit: String(spec.limit),
+      adjusted: 'true', sort: 'desc', limit: String(spec.limit),
     });
     let candles: Candle[] = (body?.results ?? [])
       .map((r: any) => {
@@ -378,7 +381,7 @@ export class MassiveProvider implements QuoteProvider {
     const to = etDate(this.now());
     const from = shiftDate(to, -spec.back);
     const body = await this.get(`/v2/aggs/ticker/${encodeURIComponent(ticker)}/range/${spec.mult}/${spec.span}/${from}/${to}`, {
-      adjusted: 'true', sort: 'asc', limit: String(spec.limit),
+      adjusted: 'true', sort: 'desc', limit: String(spec.limit),
     });
     let candles: Candle[] = (body?.results ?? [])
       .map((r: any) => {

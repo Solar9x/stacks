@@ -24791,14 +24791,15 @@ function markActive(p, today2) {
 var ITEMS = [
   { id: "freeze", k: "freeze", e: "freeze", n: "Streak-Freeze", d: "Rettet deine Serie 1 Tag", c: 50 },
   { id: "herzen", k: "heart", e: "heart", n: "Leben auff\xFCllen", d: "Alle Leben sofort wieder voll", c: 25 },
-  { id: "robot", k: "avatar", e: "robot", n: "Robo", d: "Avatar", c: 0 },
-  { id: "bear", k: "avatar", e: "bear", n: "B\xE4r", d: "Avatar", c: 40 },
-  { id: "cat", k: "avatar", e: "cat", n: "Katze", d: "Avatar", c: 40 },
-  { id: "frog", k: "avatar", e: "frog", n: "Frosch", d: "Avatar", c: 50 },
-  { id: "fox", k: "avatar", e: "fox", n: "Fuchs", d: "Avatar", c: 30 },
-  { id: "panda", k: "avatar", e: "panda", n: "Panda", d: "Avatar", c: 30 },
-  { id: "lion", k: "avatar", e: "lion", n: "L\xF6we", d: "Avatar", c: 40 },
-  { id: "rocket", k: "avatar", e: "rocket", n: "Rakete", d: "Avatar", c: 60 },
+  // Avatare: Die IDs sind noch die alten (fox, panda, ...), damit gekaufte Avatare erhalten bleiben. Aussehen: components/AvatarArt.tsx.
+  { id: "robot", k: "avatar", e: "robot", n: "Cyborg", d: "Avatar \xB7 Neon-Visier", c: 0 },
+  { id: "fox", k: "avatar", e: "fox", n: "Ninja", d: "Avatar \xB7 Lautlos und schnell", c: 30 },
+  { id: "panda", k: "avatar", e: "panda", n: "DJ", d: "Avatar \xB7 Immer im Takt", c: 30 },
+  { id: "bear", k: "avatar", e: "bear", n: "B\xF6rsen-B\xE4r", d: "Avatar \xB7 Wenn die Kurse fallen", c: 40 },
+  { id: "cat", k: "avatar", e: "cat", n: "B\xF6rsen-Bulle", d: "Avatar \xB7 Wenn die Kurse steigen", c: 40 },
+  { id: "lion", k: "avatar", e: "lion", n: "Samurai", d: "Avatar \xB7 Mit Ehre und Plan", c: 40 },
+  { id: "frog", k: "avatar", e: "frog", n: "Alien", d: "Avatar \xB7 Von weit her", c: 50 },
+  { id: "rocket", k: "avatar", e: "rocket", n: "Astronaut", d: "Avatar \xB7 Ab in den Orbit", c: 60 },
   { id: "nacht", k: "theme", e: "nacht", n: "Nacht", d: "Theme", c: 60 },
   { id: "sunset", k: "theme", e: "sunset", n: "Sunset", d: "Theme", c: 60 },
   { id: "neon", k: "theme", e: "neon", n: "Neon Mint", d: "Theme", c: 70 },
@@ -31306,10 +31307,10 @@ function usSessionOpen(now) {
 var RANGES = {
   "1D": { mult: 5, span: "minute", back: 3, limit: 8e3, interval: "5min" },
   "1W": { mult: 30, span: "minute", back: 10, limit: 2e4, interval: "30min" },
-  "1M": { mult: 1, span: "day", back: 40, limit: 40, interval: "1day" },
-  "6M": { mult: 1, span: "day", back: 200, limit: 160, interval: "1day" },
-  "1Y": { mult: 1, span: "day", back: 380, limit: 270, interval: "1day" },
-  "5Y": { mult: 1, span: "week", back: 2e3, limit: 280, interval: "1week" }
+  "1M": { mult: 1, span: "day", back: 40, limit: 50, interval: "1day" },
+  "6M": { mult: 1, span: "day", back: 200, limit: 220, interval: "1day" },
+  "1Y": { mult: 1, span: "day", back: 380, limit: 400, interval: "1day" },
+  "5Y": { mult: 1, span: "week", back: 2e3, limit: 300, interval: "1week" }
 };
 var INTERVALS2 = {
   "1m": { mult: 1, span: "minute", back: 1, limit: 2e3, interval: "1min" },
@@ -31513,7 +31514,7 @@ var MassiveProvider = class {
     const from = shiftDate(to, -spec.back);
     const body = await this.get(`/v2/aggs/ticker/${encodeURIComponent(ticker)}/range/${spec.mult}/${spec.span}/${from}/${to}`, {
       adjusted: "true",
-      sort: "asc",
+      sort: "desc",
       limit: String(spec.limit)
     });
     let candles = (body?.results ?? []).map((r) => {
@@ -31535,7 +31536,7 @@ var MassiveProvider = class {
     const from = shiftDate(to, -spec.back);
     const body = await this.get(`/v2/aggs/ticker/${encodeURIComponent(ticker)}/range/${spec.mult}/${spec.span}/${from}/${to}`, {
       adjusted: "true",
-      sort: "asc",
+      sort: "desc",
       limit: String(spec.limit)
     });
     let candles = (body?.results ?? []).map((r) => {

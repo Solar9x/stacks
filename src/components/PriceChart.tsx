@@ -147,15 +147,19 @@ export function PriceChart({ candles, currency, base, height = 200, mode = 'line
       )}
       {/* Schild am Marker: genaues Datum, Preis und Veränderung seit Beginn des Zeitraums */}
       {hp && w > 0 ? (() => {
-        const x = X(hover!), left = Math.max(0, Math.min(w - TIP_W, x - TIP_W / 2));
         const intraday = n > 1 && pts[n - 1].t - pts[0].t < 3 * 864e5;
         const ch = first ? hp.c / first - 1 : 0;
+        const price = money(hp.c, currency);
+        const chT = (ch >= 0 ? '+' : '') + (ch * 100).toFixed(1).replace('.', ',') + ' %';
+        // Hohe Kurse wie Bitcoin brauchen ein breiteres Schild, damit nichts umbricht
+        const tw = Math.min(w, Math.max(TIP_W, Math.round(price.length * 9.8 + chT.length * 7.6 + 32)));
+        const x = X(hover!), left = Math.max(0, Math.min(w - tw, x - tw / 2));
         return (
-          <View pointerEvents="none" style={[c.tip, { left, top: Y(hp.c) < top + 52 ? Math.min(ih - 30, Y(hp.c) + 12) : 0 }]}>
-            <Text style={c.tipD}>{tipDate(hp.t, intraday)}</Text>
+          <View pointerEvents="none" style={[c.tip, { width: tw, left, top: Y(hp.c) < top + 52 ? Math.min(ih - 30, Y(hp.c) + 12) : 0 }]}>
+            <Text style={c.tipD} numberOfLines={1}>{tipDate(hp.t, intraday)}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-              <Text style={c.tipP}>{money(hp.c, currency)}</Text>
-              <Text style={[c.tipC, { color: ch >= 0 ? '#5DDE9A' : '#FF8A7A' }]}>{(ch >= 0 ? '+' : '') + (ch * 100).toFixed(1).replace('.', ',') + ' %'}</Text>
+              <Text style={c.tipP} numberOfLines={1}>{price}</Text>
+              <Text style={[c.tipC, { color: ch >= 0 ? '#5DDE9A' : '#FF8A7A' }]} numberOfLines={1}>{chT}</Text>
             </View>
           </View>
         );

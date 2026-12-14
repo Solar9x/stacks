@@ -95,4 +95,28 @@ describe('Massive instrument mapping', () => {
     await provider.quotes(['BTC-USD:CRYPTO', 'EUR-USD:FX', 'SPX:INDEX']);
     expect(urls.length).toBe(again);
   });
+
+  // Crypto has a bar for every calendar day. A cut list used to end the chart weeks before the price.
+  it('ends every crypto chart at the latest day, even when the provider cuts the list', async () => {
+    const DAY = 86_400_000;
+    const fetchImpl = async (url: unknown) => {
+      const u = new URL(String(url));
+      const [from, to] = u.pathname.split('/').slice(-2);
+      const bars: { o: number; h: number; l: number; c: number; v: number; t: number }[] = [];
+      for (let t = Date.parse(from + 'T00:00:00Z'); t <= Date.parse(to + 'T00:00:00Z'); t += DAY) bars.push({ o: 1, h: 2, l: 1, c: t / DAY, v: 1, t });
+      if (u.searchParams.get('sort') === 'desc') bars.reverse();
+      const limit = Number(u.searchParams.get('limit'));
+      return new Response(JSON.stringify({ results: bars.slice(0, limit) }), { status: 200 });
+    };
+    const now = Date.parse('2026-12-14T10:00:00Z');
+    const provider = new MassiveProvider('test', fetchImpl as typeof fetch, () => now);
+    for (const range of ['1M', '6M', '1Y'] as const) {
+      const h = await provider.history('BTC:CRYPTO', range);
+      const last = h.candles[h.candles.length - 1];
+      expect(new Date(last.t).toISOString().slice(0, 10)).toBe('2026-12-14');
+      expect(h.candles.every((c, i) => i === 0 || c.t > h.candles[i - 1].t)).toBe(true);
+      const days = (h.candles[h.candles.length - 1].t - h.candles[0].t) / DAY;
+      expect(days).toBeGreaterThanOrEqual(range === '1M' ? 28 : range === '6M' ? 180 : 360);
+    }
+  });
 });
