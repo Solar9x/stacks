@@ -272,12 +272,12 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
       f.hp = Math.max(0, f.hp - f.dmg);
       f.res = 'hit';
       if (f.hp <= 0) {
-        feedback.levelUp(); hitFx(true); speak(one(TAUNT.down)); render();
+        feedback.hit(true); hitFx(true); speak(one(TAUNT.down)); render();
         later(defeatFx, 380);
         later(() => end(true), 1700);
         return;
       }
-      if (f.mult === 3) feedback.levelUp(); else feedback.ok();
+      feedback.hit(f.mult >= 2); // großer Treffer ab Combo x2, passend zum Effekt
       hitFx(f.mult >= 2);
       speak(one(f.hp <= 30 ? TAUNT.low : f.mult >= 2 ? TAUNT.combo : TAUNT.hit));
       render();
@@ -336,7 +336,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
   const ready = () => pool.current.qs.length >= MIN_BOSS_QS;
   const start = () => {
     pool.current = props.current.getPool();
-    if (!ready() || !Hearts.canPlay()) { feedback.bad(); render(); return; }
+    if (!ready() || !Hearts.canPlay()) { feedback.nope(); render(); return; }
     timers.current.forEach(clearTimeout); timers.current = [];
     const f = fresh();
     f.phase = 'fight'; f.asked = 1;

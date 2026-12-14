@@ -53,7 +53,8 @@ import { PortfolioScreen } from './Portfolio';
 import { BottomTabs, Drawer, MobileBar, NAV_LABEL, Sidebar, type NavId } from './Nav';
 import { NAV_PATH, navFromPath } from '../lib/routes';
 
-const buzz = (k: 'l' | 'ok' | 'bad' = 'l') => (k === 'l' ? feedback.tap() : k === 'ok' ? feedback.ok() : feedback.bad());
+// l = Antippen, ok = richtig, bad = falsch, nope = geht gerade nicht (gesperrt, keine Leben)
+const buzz = (k: 'l' | 'ok' | 'bad' | 'nope' = 'l') => (k === 'l' ? feedback.tap() : k === 'ok' ? feedback.ok() : k === 'nope' ? feedback.nope() : feedback.bad());
 
 const { width: W0, height: H } = Dimensions.get('window');
 const W = Math.min(W0, 480); // im Browser bleibt die App im Handy-Format
@@ -390,7 +391,7 @@ return () => clearTimeout(id);
 const showToast = (msg: string) => { setToastMsg(msg); clearTimeout(toastT.current); toastT.current = setTimeout(() => setToastMsg(''), 2300); };
 const pickChapter = (id: string) => {
 const ci = chapters.findIndex((c) => c.id === id);
-if (ci > 0 && !chStats[ci].open) { buzz('bad'); showToast('Schließe zuerst Kapitel ' + ci + ' ab.'); return; } // gesperrtes Kapitel
+if (ci > 0 && !chStats[ci].open) { buzz('nope'); showToast('Schließe zuerst Kapitel ' + ci + ' ab.'); return; } // gesperrtes Kapitel
 setChap(id);
 if (scrollY.current > chipsY.current) scrollRef.current?.scrollTo({ y: chipsY.current, animated: true }); // Pfad ab dem Kapitel-Banner zeigen
 };
@@ -421,11 +422,11 @@ else showToast('Diese Lektion schaltest du im Lernpfad frei.');
 // Antippen eines Knotens im Pfad
 const onNode = (nd: PNode) => {
 if (nd.kind === 'lesson') {
-if (nd.state === 'locked' || nd.state === 'soon') { buzz('bad'); showToast(nd.state === 'soon' ? 'Diese Lektion kommt bald.' : nd.sub); return; }
+if (nd.state === 'locked' || nd.state === 'soon') { buzz('nope'); showToast(nd.state === 'soon' ? 'Diese Lektion kommt bald.' : nd.sub); return; }
 start(nd.k as number); // der gewohnte Lektions-Screen, inklusive Zurück-Pfeil und gemerktem Stand
 return;
 }
-if (nd.state === 'locked') { buzz('bad'); showToast('Schließe zuerst die Lektion davor ab.'); return; }
+if (nd.state === 'locked') { buzz('nope'); showToast('Schließe zuerst die Lektion davor ab.'); return; }
 if (nd.kind === 'boss') { setBossScope(nd.mile ? scopeOfBoss(chapters, nd.mile.id) : null); setBoss(true); return; }
 if (nd.state === 'claimed') { showToast('Diese Truhe hast du schon geöffnet.'); return; }
 setChestMile(nd.mile); // Truhe im eigenen Fenster: erst beim Antippen geht sie auf
@@ -453,12 +454,12 @@ const d = qq.drill;
 if (d && drillMeta(d) && !(P.drills || []).includes(d)) setTimeout(() => setDrillOffer(d), 750);
 };
 const answer = (i: number) => {
-if (!Hearts.canPlay()) { buzz('bad'); setNoHearts(true); return; } // ohne Leben keine Antwort
+if (!Hearts.canPlay()) { buzz('nope'); setNoHearts(true); return; } // ohne Leben keine Antwort
 setPick(i); if (i === (qq as MC).a) right(); else wrong();
 };
 // Lektion starten. Wer früher mittendrin aufgehört hat, macht genau dort weiter (Karte oder Quizfrage)
 const start = (k: number) => {
-if (!Hearts.canPlay()) { buzz('bad'); setNoHearts(true); return; } // ohne Leben keine neue Lektion
+if (!Hearts.canPlay()) { buzz('nope'); setNoHearts(true); return; } // ohne Leben keine neue Lektion
 const L = LESSONS[k], sv = (P.prog || {})[L.id], back = savedValid(sv, L.cards.length, L.quiz.length);
 setLi(k); setPick(null); setOk(false); setBad(false);
 setStep(back && sv.s === 'lesson' ? sv.step : 0); setQi(back && sv.s === 'quiz' ? sv.qi : 0);

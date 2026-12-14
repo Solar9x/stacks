@@ -26,15 +26,18 @@ export function SpringPressable({ onPress, style, children, disabled, haptic = t
   const { outer, inner, opacity: o } = splitStyle(style);
   // Eine Transparenz aus style (zum Beispiel bei gesperrten Knöpfen) bleibt erhalten und wird nur beim Drücken weiter gedimmt
   const base = typeof o === 'number' ? o : 1;
+  // Sichtbar gesperrt (deaktiviert und abgedunkelt): Antippen macht nichts, gibt aber ein kurzes „geht nicht“ als Ton und Vibration
+  const nope = !!disabled && base < 1;
   const anim = useAnimatedStyle(() => ({ opacity: dim.value * base, transform: [{ scale: scale.value }] }));
   return (
     <Pressable
-      disabled={disabled}
+      disabled={!!disabled && !nope}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       style={[outer, Platform.OS === 'web' ? ({ cursor: disabled ? 'default' : 'pointer' } as any) : null]}
       onPressIn={() => {
+        if (nope) return;
         scale.value = withSpring(0.975, pressIn);
         dim.value = withTiming(0.9, { duration: 90 });
       }}
@@ -42,7 +45,7 @@ export function SpringPressable({ onPress, style, children, disabled, haptic = t
         scale.value = withSpring(1, pressOut);
         dim.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
       }}
-      onPress={() => { if (haptic) feedback.tap(); onPress?.(); }}
+      onPress={() => { if (nope) { feedback.nope(); return; } if (haptic) feedback.tap(); onPress?.(); }}
     >
       <Animated.View style={[inner, anim]}>{children}</Animated.View>
     </Pressable>

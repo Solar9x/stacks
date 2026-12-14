@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Choice, Text } from './Extras';
 import { PopIn, SpringPressable } from './Spring';
-import { onStyles, sound } from '../lib/feedback';
+import { feedback, onStyles, sound } from '../lib/feedback';
 import { Hearts, useHearts } from '../lib/hearts';
 import { today } from '../lib/store';
 import { storyFor, type StorySlide } from '../content/stories';
@@ -322,7 +322,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
   // Falsche Antwort kostet auch hier ein Leben (zentrale Regel in lib/hearts.ts). Ohne Leben ist die Frage gesperrt.
   const ans = (k: number) => {
     if (solved) return;
-    if (!Hearts.canPlay()) { sound('bad'); return; }
+    if (!Hearts.canPlay()) { feedback.nope(); return; }
     setPick(k); setTries((t) => t + 1);
     sound(k === right ? 'ok' : 'bad');
     if (k !== right) Hearts.miss();

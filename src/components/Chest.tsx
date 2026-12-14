@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Text } from './Extras';
 import { PopIn, SpringPressable } from './Spring';
-import { C, feedback, onStyles, sound } from '../lib/feedback';
+import { C, feedback, onStyles } from '../lib/feedback';
 
 // Schatztruhe zum Antippen: nach einer Lektion und als Bonus-Truhe im Lernpfad.
 // Geschlossen hüpft sie leicht und funkelt. Antippen: Sie wackelt, der Deckel springt auf, Licht und Münzen fliegen heraus,
@@ -103,8 +103,7 @@ export function TreasureChest({ rewards, load, onOpened, hint = 'Tippe auf die T
     } else await shake;
     setGot(r);
     setState('open');
-    sound('coin');
-    feedback.levelUp();
+    feedback.chest();
     Animated.parallel([
       Animated.spring(lid, { toValue: 1, friction: 5, tension: 90, useNativeDriver: ND }),
       Animated.timing(glow, { toValue: 1, duration: 420, useNativeDriver: ND }),

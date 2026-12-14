@@ -198,8 +198,8 @@ const val = slotValue;
 const tap = async (it: ShopItem) => {
 const has = P.owned.includes(it.id) || FREE.has(it.id);
 if (!cons(it.k) && has) { upd({ [it.k]: val(it) }); return; }
-if (it.k === 'heart' && heartsView().hearts >= MAX_HEARTS) { sound('bad'); return; } // Leben sind schon voll
-if (P.coins < it.c) { sound('bad'); return; }
+if (it.k === 'heart' && heartsView().hearts >= MAX_HEARTS) { feedback.nope(); return; } // Leben sind schon voll
+if (P.coins < it.c) { feedback.nope(); return; }
 setBusy(it.id);
 const r = await act.shop(it.id);
 setBusy(null);
