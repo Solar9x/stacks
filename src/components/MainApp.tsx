@@ -276,7 +276,7 @@ const sheetOpen = hubSheet || boss || !!drillOpen || !!drillOffer || lvOpen || t
 const [overlayFree, setOverlayFree] = useState(true);
 useEffect(() => {
 if (sheetOpen) { setOverlayFree(false); return; }
-const t = setTimeout(() => setOverlayFree(true), 450);
+const t = setTimeout(() => setOverlayFree(true), scr === 'reward' ? 1500 : 450); // nach der Truhe erst die Münzen ausfliegen lassen
 return () => clearTimeout(t);
 }, [sheetOpen]);
 const [chap, setChap] = useState<string | null>(null); // gewähltes Kapitel (null = Kapitel der aktuellen Lektion)
@@ -409,7 +409,6 @@ const claimChest = async (mile: any) => {
 if ((P.chests || []).includes(mile.id)) return null;
 const r = await act.claimChest(mile.id);
 if (!r) return null;
-setBurst((b) => b + 1);
 // Nur der Bonus der Truhe selbst. Münzen aus einem gleichzeitig freigeschalteten Abzeichen zeigt dessen eigenes Fenster.
 return [{ icon: 'cash', color: '#FFC94A', ink: '#3A2600', value: mile.coins || r.events.coins, label: 'Münzen' }];
 };
@@ -673,7 +672,7 @@ rewards={[
 ...(gain > 0 ? [{ icon: 'flash', color: C.lime, ink: '#10201A', value: gain, label: 'XP' }] : []),
 ...(gainCoins > 0 ? [{ icon: 'cash', color: '#FFC94A', ink: '#3A2600', value: gainCoins, label: 'Münzen' }] : []),
 ]}
-onOpened={() => { setChestOpened(true); setBurst((b) => b + 1); }}
+onOpened={() => setChestOpened(true)}
 />
 ) : <View style={s.emoji}><Ionicons name="checkmark-done-circle" size={72} color={C.mint} /></View>}
 {shown ? (
