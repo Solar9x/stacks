@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Extras';
 import { FeedbackFx, SpringPressable as Tap } from './Spring';
+import { KeyShell, RiseIn, StateFx, STEP, TfTile, XpFloat, useAnswerFx, type FxState, type Hit } from './QuizFx';
 import { C, feedback, onStyles } from '../lib/feedback';
 import type { Fill, Match, Question, TF } from './Lessons';
 
@@ -16,34 +17,42 @@ export type QKind = 'mc' | 'tf' | 'fill' | 'match';
 export const qType = (q: Question): QKind => (q as any).type || 'mc';
 export const Q_LABEL: Record<QKind, string> = { mc: 'QUIZFRAGE', tf: 'WAHR ODER FALSCH', fill: 'LÜCKENTEXT', match: 'ZUORDNEN' };
 
-// colored = farbige Symbole bei Wahr/Falsch (Lektionen im Lernpfad). Im Boss-Fight bleiben sie neutral.
-type Props<T> = { q: T; onWrong: () => void; onSolved: () => void; colored?: boolean };
+// lesson = Frage in einer Lektion im Lernpfad: mit allen Effekten aus QuizFx.tsx. Der Text steht auf dem Schild bei „Richtig“ (z. B. +10 XP).
+// Ohne lesson (Boss-Fight) bleibt alles schlicht und neutral.
+type Props<T> = { q: T; onWrong: () => void; onSolved: () => void; lesson?: string };
 
-export function QuestionBody({ q, onWrong, onSolved, colored }: Props<Question>) {
+export function QuestionBody({ q, onWrong, onSolved, lesson }: Props<Question>) {
   const t = qType(q);
-  if (t === 'tf') return <TrueFalse colored={colored} q={q as TF} onWrong={onWrong} onSolved={onSolved} />;
-  if (t === 'fill') return <FillBlanks q={q as Fill} onWrong={onWrong} onSolved={onSolved} />;
-  if (t === 'match') return <MatchPairs q={q as Match} onWrong={onWrong} onSolved={onSolved} />;
+  if (t === 'tf') return <TrueFalse lesson={lesson} q={q as TF} onWrong={onWrong} onSolved={onSolved} />;
+  if (t === 'fill') return <FillBlanks lesson={lesson} q={q as Fill} onWrong={onWrong} onSolved={onSolved} />;
+  if (t === 'match') return <MatchPairs lesson={lesson} q={q as Match} onWrong={onWrong} onSolved={onSolved} />;
   return null;
 }
 
+// Taste für Wörter (Lückentext) und Zellen (Zuordnen) in den Lektionen
+function Key({ state, children, ...rest }: any) {
+  return <KeyShell fx={useAnswerFx(state)} base={C.card} edge={C.tile3} border={C.line} {...rest}>{children}</KeyShell>;
+}
+
 // ---------- Wahr oder Falsch ----------
-function TrueFalse({ q, onWrong, onSolved, colored }: Props<TF>) {
+function TrueFalse({ q, onWrong, onSolved, lesson }: Props<TF>) {
   const [pick, setPick] = useState<boolean | null>(null);
   const solved = pick === q.a;
-  const choose = (v: boolean) => {
-    if (solved) return;
+  const choose = (v: boolean): Hit | null => {
+    if (solved) return null;
     setPick(v);
-    if (v === q.a) onSolved(); else onWrong();
+    if (v === q.a) { onSolved(); return 'ok'; }
+    onWrong(); return 'bad';
   };
   const btn = (v: boolean) => {
     const on = pick === v;
     const st = solved && on ? 'ok' : on ? 'bad' : solved ? 'dim' : '';
+    if (lesson) return <TfTile key={String(v)} v={v} xp={lesson} disabled={solved} onPress={() => choose(v)} state={st || (pick !== null ? 'hint' : '')} />;
     return (
       <FeedbackFx key={String(v)} state={st} radius={18} style={{ flex: 1 }}>
         <Tap onPress={() => choose(v)} disabled={solved} style={[Q.tf, st === 'ok' && Q.tfOk, st === 'bad' && Q.tfBad]}>
-          {/* Die Farbe gehört zum Symbol (Wahr/Falsch) und verrät nicht die Lösung */}
-          <Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={36} color={st === 'ok' || st === 'bad' ? '#fff' : !colored ? C.ink : v ? C.mint : C.coral} />
+          {/* Vor der Antwort neutral, Grün und Rot erst als Ergebnis */}
+          <Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={36} color={st === 'ok' || st === 'bad' ? '#fff' : C.ink} />
           <Text style={[Q.tfT, (st === 'ok' || st === 'bad') && { color: '#fff' }]}>{v ? 'Wahr' : 'Falsch'}</Text>
         </Tap>
       </FeedbackFx>
@@ -57,12 +66,13 @@ function TrueFalse({ q, onWrong, onSolved, colored }: Props<TF>) {
 const words = (p: string) => p.split(' ').filter(Boolean);
 const glued = (p: string) => !p.startsWith(' ') && /^[.,;:!?)]/.test(p); // Satzzeichen direkt nach einer Lücke
 
-function FillBlanks({ q, onWrong, onSolved }: Props<Fill>) {
+function FillBlanks({ q, onWrong, onSolved, lesson }: Props<Fill>) {
   const parts = q.text.split('___');
   const n = parts.length - 1;
   const [slots, setSlots] = useState<(number | null)[]>(Array(n).fill(null)); // pro Lücke: Nummer des Worts aus der Bank
   const [res, setRes] = useState<'idle' | 'bad' | 'ok'>('idle');
   const [wrong, setWrong] = useState<boolean[]>([]);
+  const [hints, setHints] = useState<string[]>([]); // nach einem Fehler: die Wörter, die richtig gewesen wären (nur in Lektionen)
   const word = (k: number | null) => (k === null ? '' : q.bank[k]);
   const used = (k: number) => slots.includes(k);
   const full = slots.every((s) => s !== null);
@@ -86,8 +96,8 @@ function FillBlanks({ q, onWrong, onSolved }: Props<Fill>) {
   const check = () => {
     if (!full || res !== 'idle') return;
     const bad = slots.map((s, i) => word(s) !== q.answer[i]);
-    if (!bad.some(Boolean)) { setRes('ok'); onSolved(); return; }
-    setRes('bad'); setWrong(bad); onWrong();
+    if (!bad.some(Boolean)) { setRes('ok'); setHints([]); onSolved(); return; }
+    setRes('bad'); setWrong(bad); setHints(q.answer.filter((_, i) => bad[i])); onWrong();
     // Falsche Wörter springen kurz darauf zurück in die Bank, richtige bleiben stehen
     setTimeout(() => { setSlots((cur) => cur.map((s, i) => (bad[i] ? null : s))); setSel(null); setRes('idle'); setWrong([]); }, 900);
   };
@@ -95,34 +105,45 @@ function FillBlanks({ q, onWrong, onSolved }: Props<Fill>) {
   const slot = (i: number) => {
     const filled = slots[i] !== null;
     const st = res === 'ok' ? 'ok' : res === 'bad' && wrong[i] ? 'bad' : '';
-    return (
+    const box = (
       <Tap key={'s' + i} onPress={() => clear(i)} haptic={false} style={[Q.slot, filled && Q.slotOn, sel === i && Q.slotSel, st === 'ok' && Q.slotOk, st === 'bad' && Q.slotBad]}>
         <Text style={[Q.slotT, st === 'ok' && { color: C.mint }, st === 'bad' && { color: C.coral }]}>{word(slots[i]) || ' '}</Text>
       </Tap>
     );
+    return lesson ? <StateFx key={'s' + i} state={st} radius={12}>{box}</StateFx> : box;
   };
 
+  const Card = lesson ? RiseIn : View;
   return (
     <View>
-      <View style={Q.sent}>
+      {lesson && res === 'ok' ? <XpFloat text={lesson} /> : null}
+      <Card {...(lesson ? { delay: STEP } : {})} style={Q.sent}>
         {parts.map((p, i) => (
           <Fragment key={i}>
             {words(p).map((w, j) => <Text key={j} style={[Q.w, j === 0 && glued(p) && { marginLeft: -6 }]}>{w}</Text>)}
             {i < n && slot(i)}
           </Fragment>
         ))}
-      </View>
+      </Card>
       <View style={Q.bank}>
-        {q.bank.map((b, k) => (
+        {q.bank.map((b, k) => lesson ? (
+          <RiseIn key={b} delay={STEP * 2 + k * 45}>
+            <Key state={(res === 'ok' || used(k) ? 'dim' : hints.includes(b) ? 'hint' : '') as FxState} radius={14} disabled={res !== 'idle'} label={b} face={Q.chipKey} onPress={() => { feedback.tap(); put(k); }}>
+              <Text style={Q.chipT}>{b}</Text>
+            </Key>
+          </RiseIn>
+        ) : (
           <Tap key={b} onPress={() => put(k)} disabled={res !== 'idle'} style={[Q.chip, used(k) && { opacity: 0.3 }]}>
             <Text style={Q.chipT}>{b}</Text>
           </Tap>
         ))}
       </View>
       {res !== 'ok' && (
-        <Tap onPress={check} disabled={!full || res !== 'idle'} style={[Q.btn, (!full || res !== 'idle') && { opacity: 0.4 }]}>
-          <Text style={Q.btnT}>Prüfen</Text>
-        </Tap>
+        <Card {...(lesson ? { delay: STEP * 2 + q.bank.length * 45 } : {})}>
+          <Tap onPress={check} disabled={!full || res !== 'idle'} style={[Q.btn, (!full || res !== 'idle') && { opacity: 0.4 }]}>
+            <Text style={Q.btnT}>Prüfen</Text>
+          </Tap>
+        </Card>
       )}
     </View>
   );
@@ -142,30 +163,46 @@ function shuffled(n: number, seed: string) {
   return a;
 }
 
-function MatchPairs({ q, onWrong, onSolved }: Props<Match>) {
+function MatchPairs({ q, onWrong, onSolved, lesson }: Props<Match>) {
   const pairs = q.pairs;
   const order = useMemo(() => shuffled(pairs.length, q.q + pairs[0][0]), []);
   const [sel, setSel] = useState<number | null>(null); // links angetippter Begriff
   const [done, setDone] = useState<boolean[]>(pairs.map(() => false));
   const [flash, setFlash] = useState<{ l: number; r: number } | null>(null); // falsches Paar, kurz rot
 
-  const pickL = (i: number) => { if (!done[i] && !flash) setSel(sel === i ? null : i); };
-  const pickR = (p: number) => {
+  const [hint, setHint] = useState<number | null>(null); // nach einem Fehler: die Bedeutung, die gepasst hätte (nur in Lektionen)
+
+  const pickL = (i: number) => { if (!done[i] && !flash) { setSel(sel === i ? null : i); setHint(null); } };
+  const pickR = (p: number): Hit | void => {
     if (done[p] || flash || sel === null) return;
     if (sel === p) {
       const nd = done.map((d, i) => d || i === p);
-      setDone(nd); setSel(null);
-      if (nd.every(Boolean)) onSolved();
+      setDone(nd); setSel(null); setHint(null);
+      if (nd.every(Boolean)) onSolved(); else if (lesson) feedback.tap();
+      return 'ok';
     } else {
-      setFlash({ l: sel, r: p }); onWrong();
+      setFlash({ l: sel, r: p }); setHint(sel); onWrong();
       setTimeout(() => { setFlash(null); setSel(null); }, 650);
+      return 'bad';
     }
   };
 
-  const cell = (p: number, label: string, side: 'l' | 'r') => {
+  const cell = (p: number, label: string, side: 'l' | 'r', row: number) => {
     const ok = done[p], col = PC[p % PC.length];
     const isSel = side === 'l' && sel === p && !ok;
     const bad = !!flash && (side === 'l' ? flash.l === p : flash.r === p);
+    if (lesson) {
+      const st: FxState = ok ? 'ok' : bad ? 'bad' : side === 'r' && hint === p ? 'hint' : '';
+      return (
+        <RiseIn key={side + p} delay={STEP * (row + 1) + (side === 'r' ? 30 : 0)} style={Q.cellWrap}>
+          <Key state={st} radius={16} okColor={[col, col]} disabled={ok} label={label} onPress={() => { if (side === 'r' && sel !== null) return pickR(p); feedback.tap(); if (side === 'l') pickL(p); }}
+            base={isSel ? C.okBg : C.card} border={isSel ? C.green : C.line} edge={isSel ? C.green : C.tile3} face={Q.cellKey}>
+            <Text style={[Q.cellT, side === 'l' && { fontWeight: '800' }, (ok || bad) && { color: '#fff' }]}>{label}</Text>
+            {ok && <Ionicons name="checkmark-circle" size={18} color="#fff" />}
+          </Key>
+        </RiseIn>
+      );
+    }
     return (
       <View key={side + p} style={Q.cellWrap}>
         <Tap onPress={() => (side === 'l' ? pickL(p) : pickR(p))} disabled={ok} haptic={!ok}
@@ -177,12 +214,14 @@ function MatchPairs({ q, onWrong, onSolved }: Props<Match>) {
     );
   };
 
+  const Card = lesson ? RiseIn : View;
   return (
     <View>
-      <Text style={Q.help}>Tippe links einen Begriff an, dann rechts die passende Bedeutung.</Text>
+      {lesson && done.every(Boolean) ? <XpFloat text={lesson} /> : null}
+      <Card {...(lesson ? { delay: STEP } : {})}><Text style={Q.help}>Tippe links einen Begriff an, dann rechts die passende Bedeutung.</Text></Card>
       <View style={Q.cols}>
-        <View style={Q.col}>{pairs.map((p, i) => cell(i, p[0], 'l'))}</View>
-        <View style={Q.col}>{order.map((p) => cell(p, pairs[p][1], 'r'))}</View>
+        <View style={Q.col}>{pairs.map((p, i) => cell(i, p[0], 'l', i))}</View>
+        <View style={Q.col}>{order.map((p, i) => cell(p, pairs[p][1], 'r', i))}</View>
       </View>
     </View>
   );
@@ -206,6 +245,7 @@ const mkQ = () => StyleSheet.create({
   slotT: { color: C.ink, fontSize: 18, fontWeight: '800' },
   bank: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
   chip: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderBottomWidth: 2, borderBottomColor: C.tile3, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 16 },
+  chipKey: { paddingVertical: 10, paddingHorizontal: 16 },
   chipT: { color: C.ink, fontSize: 17, fontWeight: '800' },
   btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 18, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
@@ -215,6 +255,7 @@ const mkQ = () => StyleSheet.create({
   col: { flex: 1 },
   cellWrap: { marginBottom: 10 },
   cell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 64, backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderBottomWidth: 2, borderBottomColor: C.tile3, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 10 },
+  cellKey: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 64, paddingHorizontal: 10, paddingVertical: 10 },
   cellSel: { borderColor: C.green, borderBottomColor: C.green, backgroundColor: C.okBg },
   cellBad: { borderColor: C.coral, borderBottomColor: C.coral, backgroundColor: C.badBg },
   cellT: { flexShrink: 1, color: C.ink, fontSize: 15, fontWeight: '600', lineHeight: 20, textAlign: 'center' },

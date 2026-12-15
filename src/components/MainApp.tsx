@@ -15,7 +15,7 @@ import { LESSONS, type MC } from './Lessons';
 import { GText, GlossaryScreen, TermSheetHost } from './Glossary';
 import { AchievementsScreen, AchPopup } from './Achievements';
 import { QuestionBody, Q_LABEL, qType } from './Questions';
-import { AnswerBar, QuizProgress, RiseIn } from './QuizFx';
+import { AnswerBar, QuizHeart, QuizProgress, RiseIn, type Hit } from './QuizFx';
 import { ReminderRow } from './Reminder';
 import { syncReminders } from '../lib/reminders';
 import { ACH } from '../lib/achievements';
@@ -138,7 +138,8 @@ const P = useRef(Array.from({ length: 40 }, (_, i) => ({ v: new Animated.Value(0
 useEffect(() => { if (k) P.forEach((p) => { p.v.setValue(0); Animated.timing(p.v, { toValue: 1, duration: p.d, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(); }); }, [k]);
 if (!k) return null;
 return (
-<View pointerEvents="none" style={StyleSheet.absoluteFill}>
+// overflow hidden: sonst machen Schnipsel am Rand die Seite im Browser breiter als den Bildschirm
+<View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
 {P.map((p, i) => (
 <Animated.View key={i} style={{ position: 'absolute', top: 0, left: p.x, width: p.w, height: p.w * 1.6, borderRadius: 2, backgroundColor: p.c, opacity: p.v.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }), transform: [{ translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [-30, H] }) }, { translateX: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, p.dx] }) }, { rotate: p.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', p.r + 'deg'] }) }] }} />
 ))}
@@ -254,7 +255,6 @@ const [lvOpen, setLvOpen] = useState(false); // Level-Fenster offen?
 const [up, setUp] = useState<any>(null); // Level-Up-Glückwunsch
 const dep = useDepot(act.apply); // Übungs-Szenario (bleibt beim Tab-Wechsel erhalten)
 const pf = usePortfolio(!LOCAL_MODE); // echtes Übungsdepot
-const shake = useRef(new Animated.Value(0)).current;
 const [ok, setOk] = useState(false); // aktuelle Quizfrage richtig gelöst?
 const [bad, setBad] = useState(false); // letzter Versuch war falsch?
 const mistakes = useRef(0); // Fehler in der laufenden Lektion (für das Abzeichen "Fehlerlos")
@@ -436,27 +436,28 @@ const cur = LESSONS[li];
 const qq = cur.quiz[qi] || cur.quiz[0];
 const steps = cur.cards.length + cur.quiz.length;
 
-// Falsche Antwort (egal welcher Fragetyp): Vibration, ein Herz weniger, Karte wackelt
+// Falsche Antwort (egal welcher Fragetyp): Ton und Vibration, ein Herz weniger
 const wrong = () => {
 buzz('bad'); setBad(true); mistakes.current++;
 if (scr === 'quiz') upd({ prog: { ...(P.prog || {}), [cur.id]: { s: 'quiz', step: 0, qi, m: mistakes.current } } }); // Fehlerzahl mitspeichern
 // Die zentrale Regel aus lib/hearts.ts: ein Leben weniger. Bei 0 öffnet sich „Keine Leben mehr“ (über Hearts.onEmpty),
 // und die Lektion geht kurz danach zurück zur Startseite. Der Stand der Lektion bleibt gemerkt.
 if (Hearts.miss() <= 0) setTimeout(() => setScr('home'), 900);
-// Bei Auswahl und Wahr/Falsch wackelt die gewählte Antwort selbst (FeedbackFx). Sonst wackelt die ganze Fläche, weich abklingend.
-const k = qType(qq);
-if (k !== 'mc' && k !== 'tf') Animated.sequence([7, -6, 4, -2.5, 1, 0].map((x) => Animated.timing(shake, { toValue: x, duration: 65, easing: Easing.inOut(Easing.sin), useNativeDriver: Platform.OS !== 'web' }))).start();
+// Das Wackeln macht bei jedem Fragetyp die falsche Antwort selbst (QuizFx.tsx)
 };
 // Richtige Antwort: Konfetti, die Frage gilt als gelöst.
 // Hängt an der Frage eine Mini-Übung, die noch nicht gelöst ist, kommt kurz danach das Angebot dazu.
 const right = () => {
 buzz('ok'); setBurst((b) => b + 1); setBad(false); setOk(true);
 const d = qq.drill;
-if (d && drillMeta(d) && !(P.drills || []).includes(d)) setTimeout(() => setDrillOffer(d), 750);
+if (d && drillMeta(d) && !(P.drills || []).includes(d)) setTimeout(() => setDrillOffer(d), 1500);
 };
-const answer = (i: number) => {
-if (!Hearts.canPlay()) { buzz('nope'); setNoHearts(true); return; } // ohne Leben keine Antwort
-setPick(i); if (i === (qq as MC).a) right(); else wrong();
+// Gibt das Ergebnis direkt zurück, damit der Balken sofort reagiert und nicht erst nach dem Neuzeichnen
+const answer = (i: number): Hit | null => {
+if (!Hearts.canPlay()) { buzz('nope'); setNoHearts(true); return null; } // ohne Leben keine Antwort
+setPick(i);
+if (i === (qq as MC).a) { right(); return 'ok'; }
+wrong(); return 'bad';
 };
 // Lektion starten. Wer früher mittendrin aufgehört hat, macht genau dort weiter (Karte oder Quizfrage)
 const start = (k: number) => {
@@ -607,25 +608,29 @@ body = (
 );
 } else if (scr === 'quiz') {
 const kind = qType(qq);
+// Schild bei „Richtig“: der Anteil dieser Frage an den XP der Lektion (zusammen genau cur.xp, gutgeschrieben am Ende der Lektion).
+// Beim Wiederholen gibt es nur noch wenige XP für die ganze Lektion, dann steht dort keine Zahl.
+const share = (k: number) => Math.round((cur.xp * k) / cur.quiz.length);
+const xpTag = isDone(cur.id) ? 'Richtig!' : '+' + (share(qi + 1) - share(qi)) + ' XP';
 body = (
 <View key={'quiz-' + cur.id}>
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
 <BackBtn onPress={() => setScr('home')} />
 <View style={{ flex: 1 }}><QuizProgress value={((cur.cards.length + qi + (ok ? 1 : 0)) / steps) * 100} /></View>
-<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name="heart" size={20} color="#FF8A7A" /><Text style={s.chipT}>{hearts}</Text></View>
+<QuizHeart hearts={hearts} hits={mistakes.current} style={s.chipT} />
 </View>
 {/* Nur der Teil unter dem Fortschritt wechselt mit der Frage, der Balken oben läuft durch */}
 <View key={qi}>
-<RiseIn from={16} style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
+<RiseIn style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
 <Text style={{ color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.4 }}>{Q_LABEL[kind]}</Text>
 <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', lineHeight: 30, letterSpacing: -0.4, marginTop: 6 }}>{qq.q}</Text>
 </RiseIn>
-<Animated.View style={{ transform: [{ translateX: shake }], marginTop: 8 }}>
+<View style={{ marginTop: 8 }}>
 {kind === 'mc' ? (qq as MC).o.map((o, i) => (
-<AnswerBar key={o} i={i} text={o} disabled={ok} tries={mistakes.current}
-state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} onPress={() => answer(i)} />
-)) : <RiseIn delay={110}><QuestionBody colored q={qq} onWrong={wrong} onSolved={right} /></RiseIn>}
-</Animated.View>
+<AnswerBar key={o} i={i} text={o} disabled={ok} xp={xpTag}
+state={ok ? (i === (qq as MC).a ? 'ok' : 'dim') : pick === null ? '' : pick === i ? 'bad' : i === (qq as MC).a ? 'hint' : ''} onPress={() => answer(i)} />
+)) : <QuestionBody lesson={xpTag} q={qq} onWrong={wrong} onSolved={right} />}
+</View>
 {ok && <RiseIn delay={160} from={12}><Text style={[s.fb, { color: C.mint }]}>Richtig! {qq.why}</Text></RiseIn>}
 {ok && qq.drill && drillMeta(qq.drill) ? (() => {
 const dm = drillMeta(qq.drill)!, solvedD = (P.drills || []).includes(dm.id);
