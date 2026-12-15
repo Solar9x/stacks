@@ -16,18 +16,19 @@ export type QKind = 'mc' | 'tf' | 'fill' | 'match';
 export const qType = (q: Question): QKind => (q as any).type || 'mc';
 export const Q_LABEL: Record<QKind, string> = { mc: 'QUIZFRAGE', tf: 'WAHR ODER FALSCH', fill: 'LÜCKENTEXT', match: 'ZUORDNEN' };
 
-type Props<T> = { q: T; onWrong: () => void; onSolved: () => void };
+// colored = farbige Symbole bei Wahr/Falsch (Lektionen im Lernpfad). Im Boss-Fight bleiben sie neutral.
+type Props<T> = { q: T; onWrong: () => void; onSolved: () => void; colored?: boolean };
 
-export function QuestionBody({ q, onWrong, onSolved }: Props<Question>) {
+export function QuestionBody({ q, onWrong, onSolved, colored }: Props<Question>) {
   const t = qType(q);
-  if (t === 'tf') return <TrueFalse q={q as TF} onWrong={onWrong} onSolved={onSolved} />;
+  if (t === 'tf') return <TrueFalse colored={colored} q={q as TF} onWrong={onWrong} onSolved={onSolved} />;
   if (t === 'fill') return <FillBlanks q={q as Fill} onWrong={onWrong} onSolved={onSolved} />;
   if (t === 'match') return <MatchPairs q={q as Match} onWrong={onWrong} onSolved={onSolved} />;
   return null;
 }
 
 // ---------- Wahr oder Falsch ----------
-function TrueFalse({ q, onWrong, onSolved }: Props<TF>) {
+function TrueFalse({ q, onWrong, onSolved, colored }: Props<TF>) {
   const [pick, setPick] = useState<boolean | null>(null);
   const solved = pick === q.a;
   const choose = (v: boolean) => {
@@ -41,8 +42,8 @@ function TrueFalse({ q, onWrong, onSolved }: Props<TF>) {
     return (
       <FeedbackFx key={String(v)} state={st} radius={18} style={{ flex: 1 }}>
         <Tap onPress={() => choose(v)} disabled={solved} style={[Q.tf, st === 'ok' && Q.tfOk, st === 'bad' && Q.tfBad]}>
-          {/* Vor der Antwort neutral, Grün und Rot erst als Ergebnis */}
-          <Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={36} color={st === 'ok' || st === 'bad' ? '#fff' : C.ink} />
+          {/* Die Farbe gehört zum Symbol (Wahr/Falsch) und verrät nicht die Lösung */}
+          <Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={36} color={st === 'ok' || st === 'bad' ? '#fff' : !colored ? C.ink : v ? C.mint : C.coral} />
           <Text style={[Q.tfT, (st === 'ok' || st === 'bad') && { color: '#fff' }]}>{v ? 'Wahr' : 'Falsch'}</Text>
         </Tap>
       </FeedbackFx>

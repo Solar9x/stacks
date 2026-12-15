@@ -4,7 +4,7 @@ import { router, usePathname } from 'expo-router';
 import { BackHandler, Animated, Dimensions, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Avatar, AvatarRing, Badge, BadgeMedal, Choice, Flame, XPBar, Hub, THEMES, Text } from './Extras';
+import { Avatar, AvatarRing, Badge, BadgeMedal, Flame, XPBar, Hub, THEMES, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
@@ -15,6 +15,7 @@ import { LESSONS, type MC } from './Lessons';
 import { GText, GlossaryScreen, TermSheetHost } from './Glossary';
 import { AchievementsScreen, AchPopup } from './Achievements';
 import { QuestionBody, Q_LABEL, qType } from './Questions';
+import { AnswerBar, QuizProgress, RiseIn } from './QuizFx';
 import { ReminderRow } from './Reminder';
 import { syncReminders } from '../lib/reminders';
 import { ACH } from '../lib/achievements';
@@ -607,23 +608,25 @@ body = (
 } else if (scr === 'quiz') {
 const kind = qType(qq);
 body = (
-<Appear key={qi}>
+<View key={'quiz-' + cur.id}>
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
 <BackBtn onPress={() => setScr('home')} />
-<View style={{ flex: 1 }}><Bar p={((cur.cards.length + qi + (ok ? 1 : 0)) / steps) * 100} /></View>
+<View style={{ flex: 1 }}><QuizProgress value={((cur.cards.length + qi + (ok ? 1 : 0)) / steps) * 100} /></View>
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Ionicons name="heart" size={20} color="#FF8A7A" /><Text style={s.chipT}>{hearts}</Text></View>
 </View>
-<View style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
+{/* Nur der Teil unter dem Fortschritt wechselt mit der Frage, der Balken oben läuft durch */}
+<View key={qi}>
+<RiseIn from={16} style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
 <Text style={{ color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.4 }}>{Q_LABEL[kind]}</Text>
 <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', lineHeight: 30, letterSpacing: -0.4, marginTop: 6 }}>{qq.q}</Text>
-</View>
+</RiseIn>
 <Animated.View style={{ transform: [{ translateX: shake }], marginTop: 8 }}>
 {kind === 'mc' ? (qq as MC).o.map((o, i) => (
-<Choice key={o} letter={'ABCD'[i]} text={o} disabled={ok}
+<AnswerBar key={o} i={i} text={o} disabled={ok} tries={mistakes.current}
 state={i === (qq as MC).a && ok ? 'ok' : pick === i ? 'bad' : ok ? 'dim' : ''} onPress={() => answer(i)} />
-)) : <QuestionBody q={qq} onWrong={wrong} onSolved={right} />}
+)) : <RiseIn delay={110}><QuestionBody colored q={qq} onWrong={wrong} onSolved={right} /></RiseIn>}
 </Animated.View>
-{ok && <Text style={[s.fb, { color: C.mint }]}>Richtig! {qq.why}</Text>}
+{ok && <RiseIn delay={160} from={12}><Text style={[s.fb, { color: C.mint }]}>Richtig! {qq.why}</Text></RiseIn>}
 {ok && qq.drill && drillMeta(qq.drill) ? (() => {
 const dm = drillMeta(qq.drill)!, solvedD = (P.drills || []).includes(dm.id);
 return (
@@ -640,9 +643,10 @@ return (
 </Appear>
 );
 })() : null}
-{bad && !ok && <Text style={[s.fb, { color: C.coral }]}>Nicht ganz, noch {hearts} Leben. {qq.hint}</Text>}
-{ok && <Btn t={qi < cur.quiz.length - 1 ? 'Weiter' : busy ? 'Wird gespeichert …' : 'Lektion abschließen'} off={busy} go={nextQ} />}
-</Appear>
+{bad && !ok && <RiseIn from={12}><Text style={[s.fb, { color: C.coral }]}>Nicht ganz, noch {hearts} Leben. {qq.hint}</Text></RiseIn>}
+{ok && <RiseIn delay={240} from={14}><Btn t={qi < cur.quiz.length - 1 ? 'Weiter' : busy ? 'Wird gespeichert …' : 'Lektion abschließen'} off={busy} go={nextQ} /></RiseIn>}
+</View>
+</View>
 );
 } else if (scr === 'glossary') {
 body = <GlossaryScreen onBack={() => setScr('home')} seen={P.terms || []} />;
