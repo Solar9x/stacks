@@ -202,6 +202,8 @@ const [cat, setCat] = useState('all'); // Filter: all, avatar, theme, badge
 const [busy, setBusy] = useState<string | null>(null);
 const [look, setLook] = useState<string | null>(null); // Theme, das gerade nur anprobiert wird
 const sw = useWindowDimensions().width, cols = sw >= 960 ? 6 : sw >= 640 ? 4 : sw >= 480 ? 3 : 2; // Spalten der Themes, bei 12 Themes gehen alle Reihen auf
+// Platz einer Karte in Spalte c: 12 Punkte Abstand, so verteilt, dass alle Karten gleich breit sind und am Rand nichts übersteht
+const cell = (c: number): any => ({ width: `${Math.floor(10000 / cols) / 100}%`, paddingLeft: (c * 12) / cols, paddingRight: 12 - ((c + 1) * 12) / cols });
 const wear = (id: string | null) => { setLook(id); tryTheme(id); };
 useEffect(() => () => tryTheme(null), []); // Shop zu: wieder das eigene Theme
 const val = slotValue;
@@ -261,7 +263,7 @@ return (
 <Text style={x.thHint}>Ein Theme färbt die ganze App. Tippe auf ein Bild, um es anzuprobieren.</Text>
 <View style={x.thGrid}>
 {items.map((it, idx) => (
-<FadeUp key={it.id} i={idx} style={[x.thWrap, { width: `${Math.floor(10000 / cols) / 100}%` }]}>
+<FadeUp key={it.id} i={idx} style={[x.thWrap, cell(idx % cols)]}>
 {/* Gekaufte Themes wählt das Bild direkt aus, die anderen zeigt es nur in der Vorschau. Münzen kostet erst der Knopf. */}
 <ThemeCard it={it} on={active(it) && !look} look={look === it.id} onPic={() => { if (owns(it)) tap(it); else { feedback.tap(); wear(look === it.id ? null : it.id); } }}>
 {button(it, active(it), x.thBuy)}
@@ -720,8 +722,8 @@ statIc: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justify
 statT: { fontWeight: '900', color: C.ink, fontSize: 16.5 },
 // Themes im Shop: Karten nebeneinander, oben die Landschaft
 thHint: { color: C.mute, fontSize: 13.5, lineHeight: 19, marginTop: 8 },
-thGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, marginTop: 4 },
-thWrap: { padding: 6 },
+thGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
+thWrap: { paddingVertical: 6 },
 th: { backgroundColor: C.card, borderRadius: 22, borderWidth: 2, borderColor: C.line, overflow: 'hidden' },
 thPic: { height: 108, overflow: 'hidden', backgroundColor: C.tile },
 thTag: { position: 'absolute', top: 9, left: 9 },
