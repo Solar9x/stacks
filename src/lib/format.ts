@@ -8,11 +8,12 @@ const fmtr = (key: string, o: Intl.NumberFormatOptions) => {
   return nf.get(key)!;
 };
 
+// sign = Gewinn oder Verlust: mit Plus und immer auf Cent genau. Ohne sign zeigen winzige Kurse (Krypto) mehr Stellen.
 export function money(v: string | number | null | undefined, cur = 'EUR', o: { sign?: boolean; dp?: number } = {}) {
   const x = n(v);
   if (!Number.isFinite(x)) return '–';
   const abs = Math.abs(x);
-  let dp = o.dp;
+  let dp = o.dp ?? (o.sign ? 2 : undefined);
   if (dp === undefined) {
     if (!(abs > 0)) dp = 2;
     else if (abs < 0.0001) dp = Math.min(8, Math.ceil(-Math.log10(abs)) + 2);
@@ -26,7 +27,7 @@ export function money(v: string | number | null | undefined, cur = 'EUR', o: { s
   } catch {
     s = fmtr('n' + dp, { minimumFractionDigits: dp, maximumFractionDigits: dp }).format(shown) + '\u00A0' + cur;
   }
-  return o.sign && x > 0.004 ? '+' + s : s;
+  return o.sign && shown > 0 ? '+' + s : s;
 }
 
 // fraction (0.0123) -> "+1,23 %"

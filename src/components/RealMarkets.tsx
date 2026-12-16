@@ -102,7 +102,7 @@ export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
         <Text style={s.totalN}>{money(v.total)}</Text>
         <View style={s.two}>
           <View style={s.tile}><Text style={s.tileL}>FREI</Text><Text style={s.tileN}>{money(dep.cash)}</Text></View>
-          <View style={s.tile}><Text style={s.tileL}>GEWINN/VERLUST</Text><Text style={[s.tileN, { color: v.gain > 0.004 ? C.mint : v.gain < -0.004 ? C.coral : '#fff' }]}>{money(v.gain, 'EUR', { sign: true })}</Text></View>
+          <View style={s.tile}><Text style={s.tileL}>GEWINN/VERLUST</Text><Text style={[s.tileN, { color: v.gain >= 0.005 ? C.mint : v.gain <= -0.005 ? C.coral : '#fff' }]}>{money(v.gain, 'EUR', { sign: true })}</Text></View>
         </View>
       </FadeUp>
 
