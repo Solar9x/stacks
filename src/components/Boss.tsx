@@ -53,7 +53,7 @@ const TAUNT = {
 const RULES: [string, string][] = [
   ['flash', 'Jede richtige Antwort trifft den Boss.'],
   ['flame', 'Mehrere richtige hintereinander sind eine Combo: erst doppelter, dann dreifacher Schaden.'],
-  ['heart', 'Jede falsche Antwort kostet ein Leben, wie überall in divito. Sind deine Leben leer, gewinnt der Boss.'],
+  ['heart', 'Pro Frage hast du einen Versuch. Ein Fehler kostet ein Leben und du siehst die Lösung. Sind deine Leben leer, gewinnt der Boss.'],
   ['time', 'Pro Frage hast du 20 Sekunden, beim Lückentext 35.'],
   ['book', 'Unterstrichene Begriffe kannst du antippen. Solange du liest, bleibt die Zeit stehen.'],
 ];
@@ -323,7 +323,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
     if (win) feedback.levelUp();
     A.bossS.setValue(1); A.bossO.setValue(1);
     render();
-    // Belohnung buchen (mit Pause zwischen zwei Kämpfen). Für den Sieg zählen höchstens 3 übrige Leben.
+    // Belohnung buchen (mit Pause zwischen zwei Kämpfen). Für den Sieg zählt jedes übrige Leben.
     const hearts = win ? Math.max(1, Math.min(BOSS_HEARTS, f.left)) : 0;
     Promise.resolve(cur.onResult({ won: win, hearts, hits: f.hits, best: f.best })).then((res: any) => {
       if (F.current !== f) return;
@@ -571,13 +571,14 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
                 <Choice
                   compact key={f.asked + o} letter={'ABCD'[i]} text={o} disabled={!!f.res}
                   state={f.res ? (i === (q as MC).a ? 'ok' : f.pick === i ? 'bad' : 'dim') : ''}
-                  onPress={() => { f.pick = i; resolve(i === (q as MC).a); }}
+                  onPress={() => { if (f.res) return; f.pick = i; resolve(i === (q as MC).a); }}
                 />
               ))}
             </View>
           ) : (
             <View pointerEvents={f.res ? 'none' : 'auto'}>
-              <QuestionBody key={f.asked} q={q} onWrong={() => resolve(false)} onSolved={() => resolve(true)} />
+              {/* lost auch, wenn die Zeit um ist: Dann zeigt die Frage ebenfalls die Lösung */}
+              <QuestionBody key={f.asked} q={q} onWrong={() => resolve(false)} onSolved={() => resolve(true)} lost={f.res === 'miss'} />
             </View>
           )}
         </Animated.View>

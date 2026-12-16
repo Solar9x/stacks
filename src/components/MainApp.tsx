@@ -28,6 +28,7 @@ import { DailyGoal } from './DailyGoal';
 import TimeTravel from './TimeTravel';
 import { MISSIONS } from '../lib/timetravel';
 import { resumeText, savedValid } from '../lib/progress';
+import { whyAfterMiss } from '../lib/boss';
 import { Hearts, useHearts } from '../lib/hearts';
 import { ITEMS } from '../lib/shop';
 // Der Shop-Artikel „Leben auffüllen“ (Preis steht in lib/shop.ts)
@@ -261,7 +262,8 @@ const [up, setUp] = useState<any>(null); // Level-Up-Glückwunsch
 const dep = useDepot(act.apply); // Übungs-Szenario (bleibt beim Tab-Wechsel erhalten)
 const pf = usePortfolio(!LOCAL_MODE); // echtes Übungsdepot
 const [ok, setOk] = useState(false); // aktuelle Quizfrage richtig gelöst?
-const [bad, setBad] = useState(false); // letzter Versuch war falsch?
+const [bad, setBad] = useState(false); // falsch beantwortet? Dann ist die Frage gesperrt und zeigt nur noch die Lösung
+const judged = useRef(false); // Frage schon gewertet? Schützt vor zwei ganz schnellen Tipps auf verschiedene Antworten
 const mistakes = useRef(0); // Fehler in der laufenden Lektion (für das Abzeichen "Fehlerlos")
 const [achPop, setAchPop] = useState<any[] | null>(null); // frisch freigeschaltete Abzeichen
 const [boss, setBoss] = useState(false); // Boss-Fight offen?
@@ -404,7 +406,7 @@ if (scrollY.current > chipsY.current) scrollRef.current?.scrollTo({ y: chipsY.cu
 // Lernpfad zurücksetzen (Entwickler-Knopf): Speicher wird geleert, die Anzeige springt sofort auf den Start
 const resetPath = async () => {
 if (!(await act.resetPath())) return false;
-setLi(0); setStep(0); setQi(0); setPick(null); setOk(false); setBad(false); HP.fill();
+setLi(0); setStep(0); setQi(0); setPick(null); setOk(false); setBad(false); judged.current = false; HP.fill();
 setScr('home'); setChap(null); setUp(null); setAchPop(null); mistakes.current = 0;
 scrollRef.current?.scrollTo({ y: 0, animated: false });
 return true;
@@ -440,24 +442,28 @@ const cur = LESSONS[li];
 const qq = cur.quiz[qi] || cur.quiz[0];
 const steps = cur.cards.length + cur.quiz.length;
 
-// Falsche Antwort (egal welcher Fragetyp): Ton und Vibration, ein Herz weniger
+// Falsche Antwort (egal welcher Fragetyp): ein Leben weniger, die Frage ist gesperrt und zeigt die Lösung. Weiter geht es mit dem Knopf darunter.
 const wrong = () => {
+if (judged.current) return;
+judged.current = true;
 buzz('bad'); setBad(true); mistakes.current++;
-if (scr === 'quiz') upd({ prog: { ...(P.prog || {}), [cur.id]: { s: 'quiz', step: 0, qi, m: mistakes.current } } }); // Fehlerzahl mitspeichern
-// Die zentrale Regel aus lib/hearts.ts: ein Leben weniger. Bei 0 öffnet sich „Keine Leben mehr“ (über Hearts.onEmpty),
-// und die Lektion geht kurz danach zurück zur Startseite. Der Stand der Lektion bleibt gemerkt.
-if (Hearts.miss() <= 0) setTimeout(() => setScr('home'), 900);
+// Gleich speichern, auch dass diese Frage verloren ist (w). Sonst könnte man rausgehen und nochmal raten.
+if (scr === 'quiz') upd({ prog: { ...(P.prog || {}), [cur.id]: { s: 'quiz', step: 0, qi, m: mistakes.current, w: true } } });
+Hearts.miss(); // bei 0 öffnet sich „Keine Leben mehr“ (über Hearts.onEmpty), sobald man die Lösung gelesen hat
 // Das Wackeln macht bei jedem Fragetyp die falsche Antwort selbst (QuizFx.tsx)
 };
 // Richtige Antwort: Konfetti, die Frage gilt als gelöst.
 // Hängt an der Frage eine Mini-Übung, die noch nicht gelöst ist, kommt kurz danach das Angebot dazu.
 const right = () => {
+if (judged.current) return;
+judged.current = true;
 buzz('ok'); setBurst((b) => b + 1); setBad(false); setOk(true);
 const d = qq.drill;
 if (d && drillMeta(d) && !(P.drills || []).includes(d)) setTimeout(() => setDrillOffer(d), 1500);
 };
 // Gibt das Ergebnis direkt zurück, damit der Balken sofort reagiert und nicht erst nach dem Neuzeichnen
 const answer = (i: number): Hit | null => {
+if (judged.current) return null; // nur ein Versuch pro Frage
 if (!Hearts.canPlay()) { buzz('nope'); setNoHearts(true); return null; } // ohne Leben keine Antwort
 setPick(i);
 if (i === (qq as MC).a) { right(); return 'ok'; }
@@ -467,7 +473,8 @@ wrong(); return 'bad';
 const start = (k: number) => {
 if (!Hearts.canPlay()) { buzz('nope'); setNoHearts(true); return; } // ohne Leben keine neue Lektion
 const L = LESSONS[k], sv = (P.prog || {})[L.id], back = savedValid(sv, L.cards.length, L.quiz.length);
-setLi(k); setPick(null); setOk(false); setBad(false);
+const lostQ = back && sv.s === 'quiz' && !!sv.w; // dort aufgehört, wo die Frage schon falsch war
+setLi(k); setPick(null); setOk(false); setBad(lostQ); judged.current = lostQ;
 setStep(back && sv.s === 'lesson' ? sv.step : 0); setQi(back && sv.s === 'quiz' ? sv.qi : 0);
 mistakes.current = back ? sv.m || 0 : 0;
 setScr(back ? sv.s : 'lesson');
@@ -484,7 +491,10 @@ setChap(null); // danach wieder das Kapitel der nächsten Lektion zeigen
 setChestOpened(false); setChestKey((k) => k + 1); // neue, geschlossene Truhe
 setScr('reward');
 };
-const nextQ = () => { if (qi < cur.quiz.length - 1) { setQi(qi + 1); setPick(null); setOk(false); setBad(false); } else finish(); };
+const nextQ = () => {
+if (bad && !Hearts.canPlay()) { setScr('home'); return; } // letztes Leben weg: Hier ist Schluss, der Stand der Lektion bleibt gemerkt
+if (qi < cur.quiz.length - 1) { setQi(qi + 1); setPick(null); setOk(false); setBad(false); judged.current = false; } else finish();
+};
 // Glossar: merkt sich, welche Begriffe schon nachgeschlagen wurden
 const seenTerm = (id: string) => { const t: string[] = P.terms || []; if (!t.includes(id)) upd({ terms: [...t, id] }); };
 
@@ -595,7 +605,7 @@ body = (
 </View>
 </Appear>
 <Appear i={4}>
-<Tap onPress={() => (!last ? setStep(step + 1) : (setPick(null), setOk(false), setBad(false), setQi(0), setScr('quiz')))} style={[s.btn, { backgroundColor: pal.color }]}>
+<Tap onPress={() => (!last ? setStep(step + 1) : (setPick(null), setOk(false), setBad(false), (judged.current = false), setQi(0), setScr('quiz')))} style={[s.btn, { backgroundColor: pal.color }]}>
 <Text style={[s.btnT, { color: pal.ink }]}>{last ? 'Zum Quiz' : 'Weiter'}</Text>
 </Tap>
 </Appear>
@@ -611,8 +621,8 @@ body = (
 <View key={'quiz-' + cur.id}>
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
 <BackBtn onPress={() => setScr('home')} />
-<View style={{ flex: 1 }}><QuizProgress value={((cur.cards.length + qi + (ok ? 1 : 0)) / steps) * 100} /></View>
-<QuizHeart hearts={hearts} hits={mistakes.current} style={s.chipT} />
+<View style={{ flex: 1 }}><QuizProgress value={((cur.cards.length + qi + (ok || bad ? 1 : 0)) / steps) * 100} /></View>
+<QuizHeart hearts={hearts} hits={mistakes.current} inf={HP.inf} style={s.chipT} />
 </View>
 {/* Nur der Teil unter dem Fortschritt wechselt mit der Frage, der Balken oben läuft durch */}
 <View key={qi}>
@@ -622,12 +632,18 @@ body = (
 </RiseIn>
 <View style={{ marginTop: 8 }}>
 {kind === 'mc' ? (qq as MC).o.map((o, i) => (
-<AnswerBar key={o} i={i} text={o} disabled={ok} xp={xpTag}
-state={ok ? (i === (qq as MC).a ? 'ok' : 'dim') : pick === null ? '' : pick === i ? 'bad' : i === (qq as MC).a ? 'hint' : ''} onPress={() => answer(i)} />
-)) : <QuestionBody lesson={xpTag} q={qq} onWrong={wrong} onSolved={right} />}
+<AnswerBar key={o} i={i} text={o} disabled={ok || bad} xp={xpTag}
+state={!ok && !bad ? '' : i === (qq as MC).a ? (ok ? 'ok' : 'sol') : pick === i ? 'bad' : 'dim'} onPress={() => answer(i)} />
+)) : <QuestionBody lesson={xpTag} q={qq} onWrong={wrong} onSolved={right} lost={bad} />}
 </View>
 {ok && <RiseIn delay={160} from={12}><Text style={[s.fb, { color: C.mint }]}>Richtig! {qq.why}</Text></RiseIn>}
-{ok && qq.drill && drillMeta(qq.drill) ? (() => {
+{bad && (
+<RiseIn delay={160} from={12}>
+<Text style={[s.fb, { color: C.coral }]}>{'Leider falsch. ' + (HP.inf ? '' : hearts > 0 ? 'Du hast noch ' + hearts + ' Leben.' : 'Das war dein letztes Leben.')}</Text>
+<Text style={[s.fb, { color: C.ink, marginTop: 4 }]}>{whyAfterMiss(qq.why)}</Text>
+</RiseIn>
+)}
+{(ok || bad) && qq.drill && drillMeta(qq.drill) ? (() => {
 const dm = drillMeta(qq.drill)!, solvedD = (P.drills || []).includes(dm.id);
 return (
 <Appear i={1}>
@@ -643,8 +659,7 @@ return (
 </Appear>
 );
 })() : null}
-{bad && !ok && <RiseIn from={12}><Text style={[s.fb, { color: C.coral }]}>Nicht ganz, noch {hearts} Leben. {qq.hint}</Text></RiseIn>}
-{ok && <RiseIn delay={240} from={14}><Btn t={qi < cur.quiz.length - 1 ? 'Weiter' : busy ? 'Wird gespeichert …' : 'Lektion abschließen'} off={busy} go={nextQ} /></RiseIn>}
+{(ok || bad) && <RiseIn delay={240} from={14}><Btn t={bad && hearts <= 0 ? 'Quiz beenden' : qi < cur.quiz.length - 1 ? 'Weiter' : busy ? 'Wird gespeichert …' : 'Lektion abschließen'} off={busy} go={nextQ} /></RiseIn>}
 </View>
 </View>
 );
@@ -723,11 +738,11 @@ return (
 <LevelUp info={overlayFree ? up : null} onClose={() => setUp(null)} />
 <TermSheetHost onSeen={seenTerm} />
 <AchPopup list={overlayFree && !up ? achPop : null} onClose={() => setAchPop(null)} />
-<NoHearts show={noHearts && overlayFree && !up && !(achPop && achPop.length)} ms={HP.ms} coins={P.coins} price={HEART_PRICE}
+<NoHearts show={noHearts && hearts <= 0 && overlayFree && !(tab === 'learn' && scr === 'quiz' && bad) && !up && !(achPop && achPop.length)} ms={HP.ms} coins={P.coins} price={HEART_PRICE}
 onClose={() => setNoHearts(false)}
 onBuy={async () => { const r = await act.shop(HEART_ITEM); if (r) { Hearts.fill(); setNoHearts(false); showToast('Leben aufgefüllt!'); } }}
 onShop={() => { setNoHearts(false); setTab('learn'); setTimeout(() => setHubReq({ n: Date.now(), screen: 'shop' }), 500); }}
-onDepot={() => { setNoHearts(false); setTab('depot'); }} />
+onFree={LOCAL_MODE ? () => { setNoHearts(false); setInst(null); setTab('depot'); setScen(true); } : undefined} />
 {/* Mini-Übungen: Angebot nur, solange die Frage mit der Übung gerade richtig beantwortet auf dem Schirm ist */}
 <DrillOffer id={scr === 'quiz' && ok && drillOffer === qq.drill ? drillOffer : null} solved={(P.drills || []).includes(drillOffer || '')}
 onStart={() => { const d = drillOffer; setDrillOffer(null); setTimeout(() => setDrillOpen(d), 380); }} onLater={() => setDrillOffer(null)} />

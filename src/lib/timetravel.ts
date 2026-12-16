@@ -3,12 +3,14 @@
 //
 // Jede Mission gehört zu einer Lektion und wird mit ihr freigeschaltet. Sie erzählt eine kurze Geschichte,
 // an einer spannenden Stelle triffst du eine Entscheidung, dann spult die Zeitmaschine vor.
+// Pro Entscheidung gibt es einen Versuch. Passt die Wahl nicht zur Lektion, kostet das ein Leben (lib/hearts.ts)
+// und die passende Wahl wird gezeigt. Danach geht die Reise mit deiner eigenen Wahl weiter, damit du die Folgen siehst.
 // Am Ende gibt es 1 bis 3 Sterne: nicht für Glück oder Gewinn, sondern dafür, ob deine Entscheidung zur Lektion passt.
 // Alle Kurse sind ausgedacht. Keine Anlageberatung, keine Gewinnversprechen.
 
 // Antworten haben absichtlich keine eigene Farbe: Vor der Wahl sehen alle gleich aus, sonst verrät die Farbe die Lösung.
 export type Choice = { id: string; t: string; sub: string; icon: string };
-export type Decision = { id: string; at: number; title: string; text: string; icon: string; choices: Choice[] };
+export type Decision = { id: string; at: number; title: string; text: string; icon: string; choices: Choice[]; why: string }; // why = warum die Lösung zur Lektion passt
 export type Mark = { at: number; text: string; icon: string; up: boolean };
 // v = Wert deines Geldes pro Schritt, paid = selbst eingezahlt (nur bei Spar-Missionen), marks = Nachrichten
 export type Run = { v: number[]; paid?: number[]; marks: Mark[] };
@@ -80,7 +82,8 @@ const START: Mission = {
   goal: 'Kurse gehen rauf und runter. Wichtig ist, was am Ende rauskommt.',
   setup: '1.000 € Spielgeld',
   decisions: [{
-    id: 'buy', at: 0, title: 'Worin steckst du dein Geld?', text: 'Du kannst nur einmal am Anfang entscheiden.', icon: 'cart',
+    id: 'buy', at: 0, title: 'Worin steckst du dein Geld?', text: 'Such die Wahl, bei der dich ein schlechtes Jahr einer einzelnen Firma am wenigsten trifft.', icon: 'cart',
+    why: 'Halb und halb verteilt das Risiko: Läuft es bei einer Firma schlecht, kann die andere das abfedern.',
     choices: [
       { id: 'game', t: 'Alles in eine Gaming-Firma', sub: 'Spannend, aber wild', icon: 'game-controller' },
       { id: 'drink', t: 'Alles in eine Getränke-Firma', sub: 'Eher ruhig', icon: 'water' },
@@ -121,6 +124,7 @@ const KORB: Mission = {
   setup: '1.000 € Spielgeld',
   decisions: [{
     id: 'buy', at: 0, title: 'Wie legst du die 1.000 € an?', text: 'Die FlugTaxi AG ist gerade in aller Munde.', icon: 'airplane',
+    why: 'Verteilst du dein Geld auf mehrere Firmen, kann ein einzelner Flop nicht alles mitreißen.',
     choices: [
       { id: 'one', t: 'Alles in die FlugTaxi AG', sub: 'Volles Risiko auf eine Firma', icon: 'airplane' },
       { id: 'four', t: 'Auf 4 Firmen verteilen', sub: 'Eine davon ist die FlugTaxi AG', icon: 'grid' },
@@ -160,6 +164,7 @@ const SCHNEEBALL: Mission = {
   decisions: [
     {
       id: 'start', at: 0, title: 'Wann fängst du an?', text: 'Du kannst jetzt loslegen oder erst später.', icon: 'time',
+      why: 'Je früher du anfängst, desto mehr Jahre hat der Zinseszins zum Arbeiten.',
       choices: [
         { id: 'now', t: 'Jetzt, mit 15', sub: '25 € jeden Monat ab heute', icon: 'flash' },
         { id: 'later', t: 'Später, mit 25', sub: 'Erst mal das Leben genießen', icon: 'bed' },
@@ -167,6 +172,7 @@ const SCHNEEBALL: Mission = {
     },
     {
       id: 'gains', at: 10, title: 'Du bist jetzt 25.', text: 'Dein Geld hat Erträge gebracht. Was machst du damit?', icon: 'cash',
+      why: 'Bleiben die Erträge drin, bringen sie selbst wieder Erträge. Genau das ist der Zinseszins.',
       choices: [
         { id: 'keep', t: 'Drin lassen', sub: 'Die Erträge arbeiten weiter', icon: 'repeat' },
         { id: 'spend', t: 'Jedes Jahr auszahlen', sub: 'Und für Schönes ausgeben', icon: 'bag-handle' },
@@ -213,6 +219,7 @@ const CRASH: Mission = {
   setup: '1.000 € im Welt-ETF · 200 € Rücklage auf dem Konto',
   decisions: [{
     id: 'move', at: 14, title: 'Dein ETF ist 30 % im Minus!', text: 'Die Nachrichten sind voller Angst. Freunde verkaufen.', icon: 'alert-circle',
+    why: 'Ein Minus auf dem Papier wird erst durch den Verkauf zum echten Verlust. Wer einen Plan hat, verkauft nicht aus Panik.',
     choices: [
       { id: 'sell', t: 'Alles verkaufen', sub: 'Raus, bevor es noch schlimmer wird', icon: 'exit' },
       { id: 'hold', t: 'Ruhig bleiben', sub: 'Ich bleibe bei meinem Plan', icon: 'shield-checkmark' },
@@ -259,6 +266,7 @@ const SPARPLAN: Mission = {
   setup: '25 € pro Monat in einen ETF',
   decisions: [{
     id: 'dip', at: 7, title: 'Der Kurs ist 22 % gefallen.', text: 'Dein Sparplan ist gerade im Minus.', icon: 'trending-down',
+    why: 'Im Tief bekommst du für dieselben 25 € mehr Anteile. Wer pausiert, verpasst genau diese Monate.',
     choices: [
       { id: 'pause', t: 'Sparplan pausieren', sub: 'Erst weiter, wenn es wieder gut aussieht', icon: 'pause-circle' },
       { id: 'keep', t: 'Weiterlaufen lassen', sub: 'Jeden Monat 25 €, egal was passiert', icon: 'play-circle' },
@@ -302,6 +310,7 @@ const GEBUEHREN: Mission = {
   setup: '2.000 € · 20 Jahre · Beispiel: rund 6 % pro Jahr',
   decisions: [{
     id: 'fund', at: 0, title: 'Welchen Fonds nimmst du?', text: 'Beide investieren in dieselben Firmen.', icon: 'documents',
+    why: 'Wenn beide dasselbe kaufen, zählen die Kosten. Weniger Kosten heißt: Jedes Jahr bleibt mehr von deinem Geld übrig.',
     choices: [
       { id: 'pricey', t: 'Fonds A: 2 % Kosten pro Jahr', sub: 'Mit schicker Werbung', icon: 'sparkles' },
       { id: 'cheap', t: 'Fonds B: 0,2 % Kosten pro Jahr', sub: 'Ein schlichter ETF', icon: 'leaf' },
@@ -339,6 +348,7 @@ const HYPE: Mission = {
   setup: '1.000 € in einem ruhigen ETF',
   decisions: [{
     id: 'jump', at: 6, title: 'HypeCam: +120 % in 6 Wochen!', text: 'Überall Videos und Kommentare. Alle wollen rein.', icon: 'flame',
+    why: 'Nach so einem Anstieg ist der große Sprung oft schon vorbei. Dein Plan schützt dich vor einer hektischen Entscheidung.',
     choices: [
       { id: 'all', t: 'Alles in HypeCam', sub: 'Ich will auch dabei sein!', icon: 'rocket' },
       { id: 'some', t: 'Nur 100 € als Versuch', sub: 'Der Rest bleibt im ETF', icon: 'flask' },
@@ -384,6 +394,15 @@ export function missionReward(best: number, stars: number) {
 
 // Bewertungsfarbe erst in der Auswertung: 3 Sterne grün, 2 Sterne gelb, sonst rot
 export const gradeColor = (stars: number) => (stars >= 3 ? '#1F9D6B' : stars === 2 ? '#E8A100' : '#EF5A45');
+
+// Welche Antworten passen zur Lektion? Die, mit denen noch die meisten Sterne möglich sind. Manchmal sind es zwei.
+export function rightChoices(m: Mission, d: Decision): string[] {
+  const others = m.decisions.filter((x) => x.id !== d.id)
+    .reduce<Picks[]>((acc, x) => acc.flatMap((p) => x.choices.map((c) => ({ ...p, [x.id]: c.id }))), [{}]);
+  const top = d.choices.map((c) => Math.max(...others.map((p) => m.stars({ ...p, [d.id]: c.id }))));
+  const max = Math.max(...top);
+  return d.choices.filter((_, k) => top[k] === max).map((c) => c.id);
+}
 
 // Ergebnis jeder Wahl einer Entscheidung, die anderen Entscheidungen bleiben wie gewählt (für „Was wäre wenn?“)
 export function whatIf(m: Mission, p: Picks) {

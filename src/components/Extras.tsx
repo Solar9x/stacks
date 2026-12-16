@@ -17,7 +17,7 @@ import { DAILY_GOALS } from '../lib/profile';
 import { api, ApiError, type User } from '../lib/api';
 import { setToken } from '../lib/session';
 import { confirm, inform } from '../lib/confirm';
-import { FadeUp, FeedbackFx, SpringPressable } from './Spring';
+import { FadeUp, FeedbackFx, SpringPressable, useFlash } from './Spring';
 import { AV_INFO, AvatarArt } from './AvatarArt';
 import { Grad, Halo, SceneFill } from './ThemeArt';
 
@@ -333,7 +333,10 @@ return <Animated.View style={st}><Ionicons name={name as any} size={26} color="#
 
 // 3D-Antwortknopf (Quiz, Boss-Fight, Daily Story). compact = etwas flacher, damit der Boss-Fight auf eine Seite passt.
 // Vor der Antwort sehen alle Knöpfe gleich aus. Grün und Rot gibt es erst nach dem Antippen, sonst wirkt eine Farbe wie ein Hinweis.
-export function Choice({ letter, text, state, onPress, disabled, compact }: any) {
+// Eine falsche Antwort („bad“) ist kurz rot und wird dann blass, damit nur die Lösung hervorsticht.
+export function Choice({ letter, text, state: st, onPress, disabled, compact }: any) {
+const red = useFlash(st === 'bad');
+const state = st === 'bad' && !red ? 'dim' : st;
 const p = useSharedValue(0);
 const a = useAnimatedStyle(() => ({ transform: [{ translateY: p.value * 2 }], borderBottomWidth: 3 - p.value * 2 }));
 const done = state === 'ok' || state === 'bad';

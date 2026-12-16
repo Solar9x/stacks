@@ -14,7 +14,9 @@ import { C, prefs } from '../lib/feedback';
 // Ist auf dem Gerät „Bewegung reduzieren“ an, springen alle Animationen direkt ans Ziel (macht Reanimated selbst).
 
 export type Hit = 'ok' | 'bad';
-export type FxState = '' | 'ok' | 'bad' | 'dim' | 'hint'; // hint = das wäre richtig gewesen (grüner Rahmen)
+// ok = richtig gewählt, bad = falsch gewählt (blitzt rot auf und wird dann blass), sol = Lösung nach einem Fehler, dim = blass
+export type FxState = '' | 'ok' | 'bad' | 'sol' | 'dim';
+export const FLASH = 700; // so lange bleibt eine falsche Antwort rot, danach leuchtet nur noch die Lösung
 
 // Farbe und Unterkante je Platz (A, B, C, D). Sie hängen nur am Platz und verraten nichts über die Lösung.
 const COLORS: [string, string][] = [['#2F80ED', '#1F5FBF'], ['#EF5A45', '#C23F2E'], ['#E8A100', '#B87F00'], ['#6F7A72', '#4F5A54']];
@@ -41,56 +43,61 @@ export function RiseIn({ delay = 0, from = 38, children, style }: { delay?: numb
 
 // ---------- Effekte einer Antwort ----------
 type Fx = {
-  press: SharedValue<number>; ok: SharedValue<number>; bad: SharedValue<number>; dim: SharedValue<number>; hint: SharedValue<number>;
+  press: SharedValue<number>; ok: SharedValue<number>; bad: SharedValue<number>; dim: SharedValue<number>;
   x: SharedValue<number>; pop: SharedValue<number>; halo: SharedValue<number>; shine: SharedValue<number>; mark: SharedValue<number>;
   hit: (h: Hit) => void;
 };
 // hit() startet Richtig oder Falsch sofort beim Antippen, ohne auf das Neuzeichnen zu warten.
 // Ändert sich state von außen (z. B. die Lücken nach „Prüfen“), startet derselbe Effekt von selbst.
 export function useAnswerFx(state: FxState): Fx {
-  const press = useSharedValue(0), ok = useSharedValue(0), bad = useSharedValue(0), dim = useSharedValue(0), hint = useSharedValue(0);
+  const press = useSharedValue(0), ok = useSharedValue(0), bad = useSharedValue(0), dim = useSharedValue(0);
   const x = useSharedValue(0), pop = useSharedValue(1), halo = useSharedValue(0), shine = useSharedValue(0), mark = useSharedValue(0);
-  const last = useRef<Hit | null>(null);
+  const last = useRef<FxState>('');
   const hit = (h: Hit) => {
-    const again = last.current === h;
     last.current = h;
-    mark.value = withSequence(withTiming(again ? 0.6 : 0, { duration: again ? 60 : 0 }), withSpring(1, { damping: 9, stiffness: 300, mass: 0.5 }));
+    const jump = withSpring(1, { damping: 9, stiffness: 300, mass: 0.5 });
     if (h === 'ok') {
+      mark.value = jump; dim.value = t(0, 120);
       ok.value = t(1, 120); bad.value = t(0, 120);
       pop.value = withSequence(t(1.05, 110), withSpring(1, { damping: 8, stiffness: 260, mass: 0.6 }));
       halo.value = withSequence(t(1, 140), t(0.4, 800));
       shine.value = 0;
       shine.value = withDelay(90, withTiming(1, { duration: 620, easing: Easing.inOut(Easing.quad) }));
     } else {
-      bad.value = t(1, 110); ok.value = t(0, 110);
+      ok.value = t(0, 110);
+      bad.value = withSequence(t(1, 110), withDelay(FLASH, t(0, 260)));
+      mark.value = jump; // das X bleibt stehen, damit man seine eigene Wahl wiederfindet
+      dim.value = withDelay(FLASH + 110, t(1, 320));
       // Kurz nach links gestoßen, dann schwingt der Balken wie an einer Feder aus
       x.value = withSequence(t(-10, 45), withSpring(0, { damping: 7, stiffness: 900, mass: 0.5 }));
     }
   };
   useEffect(() => {
-    if (state === 'ok' || state === 'bad') { if (last.current !== state) hit(state); }
-    else {
+    if (state === last.current) return;
+    if (state === 'ok' || state === 'bad') { hit(state); return; }
+    if (state === 'sol') {
+      // Die Lösung nach einem Fehler: wird ruhig grün und leuchtet zweimal auf, ohne den Jubel von „Richtig“
+      ok.value = t(1, 240); bad.value = t(0, 120); dim.value = t(0, 120);
+      mark.value = withDelay(80, withSpring(1, { damping: 12, stiffness: 240, mass: 0.5 }));
+      halo.value = withSequence(t(1, 260), t(0.35, 420), t(0.9, 380), t(0.4, 600));
+    } else {
       if (last.current) { ok.value = t(0, 200); bad.value = t(0, 200); halo.value = t(0, 200); mark.value = t(0, 160); }
-      last.current = null;
+      dim.value = t(state === 'dim' ? 1 : 0, 320);
     }
-    dim.value = t(state === 'dim' ? 1 : 0, 320);
-    // Das wäre richtig gewesen: grüner Rahmen, der zweimal ruhig atmet und dann stehen bleibt
-    hint.value = state === 'hint' ? withDelay(160, withSequence(t(1, 300), t(0.45, 380), t(1, 380), t(0.45, 380), t(0.9, 380))) : t(0, 160);
+    last.current = state;
   }, [state]);
-  return { press, ok, bad, dim, hint, x, pop, halo, shine, mark, hit };
+  return { press, ok, bad, dim, x, pop, halo, shine, mark, hit };
 }
 
-// Bewegung der ganzen Antwort plus grüner Schein und Rahmen dahinter
+// Bewegung der ganzen Antwort plus grüner Schein dahinter
 function FxBox({ fx, radius, children, style }: { fx: Fx; radius: number; children: any; style?: any }) {
-  const { press, dim, hint, x, pop, halo } = fx;
+  const { press, dim, x, pop, halo } = fx;
   const body = useAnimatedStyle(() => ({ opacity: 1 - dim.value * 0.65, transform: [{ translateX: x.value }, { scale: pop.value * (1 - press.value * 0.04) * (1 - dim.value * 0.035) }] }));
-  const glow = useAnimatedStyle(() => ({ opacity: Math.max(halo.value, hint.value * 0.55) }));
-  const ring = useAnimatedStyle(() => ({ opacity: hint.value }));
+  const glow = useAnimatedStyle(() => ({ opacity: halo.value }));
   return (
     <Animated.View style={[style, body]}>
       <Animated.View pointerEvents="none" style={[st.glow, { borderRadius: radius }, glow]} />
       {children}
-      <Animated.View pointerEvents="none" style={[st.ring, { borderRadius: radius + 3, borderColor: prefs.dark ? GLOW : OK[0] }, ring]} />
     </Animated.View>
   );
 }
@@ -159,11 +166,11 @@ export function KeyShell({ fx, base, edge, okColor = OK, radius = 18, border, di
 
 // Abzeichen, das sich verwandelt: Buchstabe (oder Symbol) dreht sich weg, Häkchen oder X springt herein
 function Morph({ fx, size, children, tile }: { fx: Fx; size: number; children: any; tile?: string }) {
-  const { mark, ok, bad } = fx;
+  const { mark, ok } = fx;
   const before = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - mark.value * 1.6), transform: [{ rotate: mark.value * 70 + 'deg' }, { scale: Math.max(0, 1 - mark.value * 0.7) }] }));
   const after = useAnimatedStyle(() => ({ opacity: Math.min(1, mark.value * 2), transform: [{ rotate: (1 - mark.value) * -70 + 'deg' }, { scale: mark.value }] }));
-  const okI = useAnimatedStyle(() => ({ opacity: ok.value >= bad.value ? 1 : 0 }));
-  const badI = useAnimatedStyle(() => ({ opacity: bad.value > ok.value ? 1 : 0 }));
+  const okI = useAnimatedStyle(() => ({ opacity: ok.value > 0 ? 1 : 0 }));
+  const badI = useAnimatedStyle(() => ({ opacity: ok.value > 0 ? 0 : 1 }));
   return (
     <View style={{ width: size, height: size }}>
       <Animated.View style={[st.mid, { borderRadius: size / 3, backgroundColor: tile }, before]}>{children}</Animated.View>
@@ -198,7 +205,7 @@ export function AnswerBar({ i, text, state, xp, disabled, onPress }: { i: number
   return (
     <RiseIn delay={STEP * (i + 1)} style={{ marginTop: 12, zIndex: state === 'ok' ? 5 : 0 }}>
       <KeyShell fx={fx} base={base} edge={edge} disabled={disabled} onPress={onPress} face={st.bar}
-        label={'ABCD'[i] + ': ' + text + (state === 'ok' ? ', richtig' : state === 'bad' ? ', falsch' : state === 'hint' ? ', das wäre richtig' : '')}>
+        label={'ABCD'[i] + ': ' + text + (state === 'ok' ? ', richtig' : state === 'bad' ? ', falsch' : state === 'sol' ? ', das ist die Lösung' : '')}>
         <Morph fx={fx} size={36} tile="rgba(255,255,255,0.24)"><Text style={st.letterT}>{'ABCD'[i]}</Text></Morph>
         <Text style={st.text}>{text}</Text>
       </KeyShell>
@@ -209,11 +216,11 @@ export function AnswerBar({ i, text, state, xp, disabled, onPress }: { i: number
 
 // ---------- Wahr / Falsch ----------
 export function TfTile({ v, state, xp, disabled, onPress }: { v: boolean; state: FxState; xp: string; disabled?: boolean; onPress: () => Hit | null }) {
-  const fx = useAnswerFx(state), on = state === 'ok' || state === 'bad';
+  const fx = useAnswerFx(state), on = state === 'ok' || state === 'sol';
   return (
     <RiseIn delay={STEP * (v ? 1 : 2)} style={{ flex: 1, zIndex: state === 'ok' ? 5 : 0 }}>
       <KeyShell fx={fx} base={C.tile} edge={prefs.dark ? '#0E1311' : C.tile3} border={C.line} radius={20} disabled={disabled} onPress={onPress} face={st.tf}
-        label={(v ? 'Wahr' : 'Falsch') + (state === 'ok' ? ', richtig gewählt' : state === 'bad' ? ', falsch gewählt' : state === 'hint' ? ', das wäre richtig' : '')}>
+        label={(v ? 'Wahr' : 'Falsch') + (state === 'ok' ? ', richtig gewählt' : state === 'bad' ? ', falsch gewählt' : state === 'sol' ? ', das ist die Lösung' : '')}>
         {/* Die Farbe gehört zum Symbol (Wahr/Falsch) und verrät nicht die Lösung */}
         <Morph fx={fx} size={44}><Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={42} color={v ? C.mint : C.coral} /></Morph>
         <Text style={[st.tfT, { color: on ? '#fff' : C.ink }]}>{v ? 'Wahr' : 'Falsch'}</Text>
@@ -225,7 +232,8 @@ export function TfTile({ v, state, xp, disabled, onPress }: { v: boolean; state:
 
 // ---------- Leben oben rechts ----------
 // hits = Fehler in dieser Lektion. Steigt die Zahl, bekommt das Herz einen Treffer; „-1“ erscheint nur, wenn wirklich ein Leben weg ist.
-export function QuizHeart({ hearts, hits, style }: { hearts: number; hits: number; style: any }) {
+// inf = „Unendlich Leben“ aus dem Entwickler-Modus: dann steht dort ein Unendlich-Zeichen statt einer Zahl, die nie sinkt.
+export function QuizHeart({ hearts, hits, inf, style }: { hearts: number; hits: number; inf?: boolean; style: any }) {
   const s = useSharedValue(1), r = useSharedValue(0), wave = useSharedValue(1), red = useSharedValue(0);
   const prev = useRef({ hearts, hits });
   const [lost, setLost] = useState(0);
@@ -243,7 +251,7 @@ export function QuizHeart({ hearts, hits, style }: { hearts: number; hits: numbe
   const ring = useAnimatedStyle(() => ({ opacity: (1 - wave.value) * 0.7, transform: [{ scale: 0.5 + wave.value * 1.7 }] }));
   const hot = useAnimatedStyle(() => ({ opacity: red.value }));
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessibilityLabel={hearts + ' Leben'}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessibilityLabel={inf ? 'Unendlich Leben' : hearts + ' Leben'}>
       <View>
         <Animated.View pointerEvents="none" style={[st.wave, ring]} />
         <Animated.View style={heart}>
@@ -252,7 +260,7 @@ export function QuizHeart({ hearts, hits, style }: { hearts: number; hits: numbe
         </Animated.View>
         {lost ? <MinusOne key={lost} /> : null}
       </View>
-      <Text style={style}>{hearts}</Text>
+      {inf ? <Ionicons name="infinite" size={20} color="#FF8A7A" /> : <Text style={style}>{hearts}</Text>}
     </View>
   );
 }
@@ -289,7 +297,6 @@ export function QuizProgress({ value }: { value: number }) {
 
 const st = StyleSheet.create({
   glow: { position: 'absolute', top: 2, left: 2, right: 2, bottom: 2, backgroundColor: GLOW, shadowColor: GLOW, shadowOpacity: 1, shadowRadius: 18, shadowOffset: { width: 0, height: 0 } },
-  ring: { position: 'absolute', top: -3, left: -3, right: -3, bottom: -3, borderWidth: 3 },
   drop: { position: 'absolute', top: EDGE * 2, left: 2, right: 2, bottom: 0, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 8, shadowOffset: { width: 0, height: 5 } },
   edge: { position: 'absolute', top: EDGE * 2, left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   face: { marginBottom: EDGE, overflow: 'hidden' },

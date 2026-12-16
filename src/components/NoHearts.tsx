@@ -12,9 +12,9 @@ const mmss = (ms: number) => { const s = Math.ceil(ms / 1000); return String(Mat
 
 // Fenster "Keine Leben mehr": Ohne Leben geht es nicht weiter. Entweder warten (alle 15 Minuten kommt ein Leben zurück)
 // oder im Shop mit Münzen auffüllen. Münzen gibt es nur durchs Lernen, nie für echtes Geld.
-export function NoHearts({ show, ms, coins, price, onBuy, onShop, onClose, onDepot }: {
+export function NoHearts({ show, ms, coins, price, onBuy, onShop, onClose, onFree }: {
   show: boolean; ms: number; coins: number; price: number;
-  onBuy: () => Promise<void>; onShop: () => void; onClose: () => void; onDepot?: () => void;
+  onBuy: () => Promise<void>; onShop: () => void; onClose: () => void; onFree?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const enough = coins >= price;
@@ -46,7 +46,8 @@ export function NoHearts({ show, ms, coins, price, onBuy, onShop, onClose, onDep
           </Tap>
           <Text style={H.small}>{enough ? 'Du hast ' + coins + ' Münzen.' : 'Du hast ' + coins + ' Münzen, dir fehlen noch ' + (price - coins) + '.'}</Text>
           <Tap onPress={onShop} style={[H.btn, H.alt]}><Ionicons name="storefront" size={18} color={C.ink} /><Text style={[H.btnT, { color: C.ink }]}>Zum Shop</Text></Tap>
-          {onDepot ? <Tap onPress={onDepot} style={[H.btn, H.alt]}><Ionicons name="hourglass" size={18} color={C.ink} /><Text style={[H.btnT, { color: C.ink }]}>Zeitreise spielen (ohne Leben)</Text></Tap> : null}
+          {/* Das freie Börsenjahr hat keine Fragen, darum geht es auch ohne Leben */}
+          {onFree ? <Tap onPress={onFree} style={[H.btn, H.alt]}><Ionicons name="infinite" size={18} color={C.ink} /><Text style={[H.btnT, { color: C.ink }]}>Freies Börsenjahr spielen</Text></Tap> : null}
           <Tap onPress={onClose} style={H.later} haptic={false}><Text style={H.laterT}>Später</Text></Tap>
         </Animated.View>
       </View>

@@ -1,6 +1,7 @@
 // Merkt sich, wo man in einer Lektion aufgehört hat. Nur Rechnen, nichts Sichtbares.
-// s = 'lesson' (Lernkarten) oder 'quiz', step = Nummer der Karte (ab 0), qi = Nummer der Quizfrage (ab 0), m = bisherige Fehler
-export type Saved = { s: 'lesson' | 'quiz'; step: number; qi: number; m: number };
+// s = 'lesson' (Lernkarten) oder 'quiz', step = Nummer der Karte (ab 0), qi = Nummer der Quizfrage (ab 0), m = bisherige Fehler,
+// w = diese Quizfrage ist schon falsch beantwortet (beim Weitermachen bleibt sie gesperrt und zeigt die Lösung)
+export type Saved = { s: 'lesson' | 'quiz'; step: number; qi: number; m: number; w?: boolean };
 
 // Passt der gespeicherte Stand noch zur Lektion?
 // Wenn Karten oder Fragen später geändert wurden, fängt man einfach von vorn an.

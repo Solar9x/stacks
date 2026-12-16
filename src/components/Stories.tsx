@@ -8,6 +8,7 @@ import { PopIn, SpringPressable } from './Spring';
 import { feedback, onStyles, sound } from '../lib/feedback';
 import { Hearts, useHearts } from '../lib/hearts';
 import { today } from '../lib/store';
+import { whyAfterMiss } from '../lib/boss';
 import { storyFor, type StorySlide } from '../content/stories';
 
 // Daily Story: jeden Tag eine neue Story aus src/content/stories.ts (3 Karten und eine Mini-Frage).
@@ -228,13 +229,16 @@ function Done({ earned, next, onAgain }: { earned: { xp: number; coins: number }
   );
 }
 
+// Die heutige Antwort merken: Wer die Story kurz verlässt, soll die Frage danach nicht nochmal raten können
+let kept: { day: number; pick: number } | null = null;
+const keptPick = (day: number) => (kept && kept.day === day ? kept.pick : null);
+
 export function Stories({ act, P }: { act: any; P?: any }) {
   const [day, setDay] = useState(today());
   const story = storyFor(day);
   const N = story.slides.length, Q = N, DONE = N + 1; // 0 bis N-1 Karten, Q = Mini-Frage, DONE = fertig
   const [i, setI] = useState(0);
-  const [pick, setPick] = useState<number | null>(null);
-  const [tries, setTries] = useState(0);
+  const [pick, setPick] = useState<number | null>(() => keptPick(day));
   const [earned, setEarned] = useState<{ xp: number; coins: number } | null>(null);
   const [prev, setPrev] = useState<[string, string] | null>(null); // alte Farbe, über der die neue einblendet
   const hv = useHearts();
@@ -257,7 +261,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
   useEffect(() => {
     if (day === firstDay.current) return;
     firstDay.current = day;
-    setI(0); setPick(null); setTries(0); setEarned(null); setPrev(null);
+    setI(0); setPick(keptPick(day)); setEarned(null); setPrev(null);
   }, [day]);
 
   const colsFor = (k: number): [string, string] => (k < N ? (k % 2 ? [story.c[1], story.c[0]] : story.c) : k === Q ? ['#10201A', story.c[1]] : ['#E8A100', '#EF5A45']);
@@ -314,16 +318,15 @@ export function Stories({ act, P }: { act: any; P?: any }) {
   const tf = q.type === 'tf';
   const opts = q.type === 'tf' ? ['Wahr', 'Falsch'] : q.o;
   const right = q.type === 'tf' ? (q.a ? 0 : 1) : q.a;
-  const solved = pick === right;
-  // Nach der richtigen Antwort nach unten gleiten, damit „Story abschließen“ sofort zu sehen ist (auch auf kleinen Handys)
+  const solved = pick === right, over = pick !== null; // genau ein Versuch: Nach einer Antwort ist die Frage zu
+  // Nach der Antwort nach unten gleiten, damit „Story abschließen“ sofort zu sehen ist (auch auf kleinen Handys)
   const qScroll = useRef<any>(null);
-  useEffect(() => { if (!solved) return; const t = setTimeout(() => qScroll.current?.scrollToEnd?.({ animated: true }), 350); return () => clearTimeout(t); }, [solved]);
-  useEffect(() => { if (pick !== null && !solved) { const t = setTimeout(() => qScroll.current?.scrollToEnd?.({ animated: true }), 250); return () => clearTimeout(t); } }, [tries]);
+  useEffect(() => { if (!over) return; const t = setTimeout(() => qScroll.current?.scrollToEnd?.({ animated: true }), solved ? 350 : 900); return () => clearTimeout(t); }, [over]);
   // Falsche Antwort kostet auch hier ein Leben (zentrale Regel in lib/hearts.ts). Ohne Leben ist die Frage gesperrt.
   const ans = (k: number) => {
-    if (solved) return;
+    if (over || keptPick(day) !== null) return; // keptPick sperrt sofort, auch bei zwei ganz schnellen Tipps
     if (!Hearts.canPlay()) { feedback.nope(); return; }
-    setPick(k); setTries((t) => t + 1);
+    setPick(k); kept = { day, pick: k };
     sound(k === right ? 'ok' : 'bad');
     if (k !== right) Hearts.miss();
   };
@@ -334,7 +337,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
     sound('done');
     go(DONE, 1);
   };
-  const again = () => { setPick(null); setTries(0); go(0, -1); };
+  const again = () => { setPick(null); kept = null; go(0, -1); };
 
   const doneToday = P?.storyDay === day;
   return (
@@ -370,16 +373,16 @@ export function Stories({ act, P }: { act: any; P?: any }) {
             {opts.map((o, k) => (
               <Rise key={o} d={220 + k * 90}>
                 <Choice
-                  letter={tf ? (k ? 'F' : 'W') : 'ABC'[k]} text={o} disabled={solved || blocked}
-                  state={solved ? (k === right ? 'ok' : 'dim') : pick === k ? 'bad' : ''}
+                  letter={tf ? (k ? 'F' : 'W') : 'ABC'[k]} text={o} disabled={over || blocked}
+                  state={!over ? '' : k === right ? 'ok' : pick === k ? 'bad' : 'dim'}
                   onPress={() => ans(k)}
                 />
               </Rise>
             ))}
-            {solved ? (
+            {over ? (
               <PopIn style={S.okBox}>
-                <View style={S.okRow}><Ionicons name="checkmark-circle" size={22} color="#fff" /><Text style={S.okH}>Richtig!</Text></View>
-                <Text style={S.okP}>{q.why}</Text>
+                <View style={S.okRow}><Ionicons name={solved ? 'checkmark-circle' : 'heart-dislike'} size={22} color={solved ? '#fff' : '#FFD1CA'} /><Text style={S.okH}>{solved ? 'Richtig!' : 'Leider falsch.' + (hv.inf ? '' : ' -1 Leben')}</Text></View>
+                <Text style={S.okP}>{solved ? q.why : whyAfterMiss(q.why)}</Text>
                 <SpringPressable onPress={finish} style={S.wbtn}><Text style={S.wbtnT}>Story abschließen</Text></SpringPressable>
               </PopIn>
             ) : blocked ? (
@@ -387,11 +390,6 @@ export function Stories({ act, P }: { act: any; P?: any }) {
                 <Ionicons name="heart-dislike" size={22} color="#fff" />
                 <Text style={S.noLivesT}>Keine Leben mehr. Die Frage ist gerade gesperrt. Alle 15 Minuten kommt ein Leben zurück, oder du füllst sie im Shop mit Münzen auf.</Text>
               </PopIn>
-            ) : pick !== null ? (
-              <Rise key={'bad' + tries} style={S.badRow}>
-                <Ionicons name="heart-dislike" size={18} color="#FFD1CA" />
-                <Text style={S.badT}>Nicht ganz, das hat ein Leben gekostet. Versuch es nochmal!</Text>
-              </Rise>
             ) : null}
           </ScrollView>
         ) : null}
@@ -454,8 +452,6 @@ const mkS = () => StyleSheet.create({
   okRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   okH: { color: '#fff', fontSize: 18, fontWeight: '900' },
   okP: { color: 'rgba(255,255,255,0.92)', fontSize: 15.5, lineHeight: 21, marginTop: 4, fontWeight: '600' },
-  badRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14 },
-  badT: { color: '#FFD1CA', fontWeight: '800', fontSize: 15, flexShrink: 1 },
   noLives: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(239,90,69,0.92)', borderRadius: 18, padding: 14, marginTop: 14 },
   noLivesT: { flex: 1, color: '#fff', fontSize: 14.5, fontWeight: '800', lineHeight: 20 },
   wbtn: { backgroundColor: '#fff', borderRadius: 18, paddingVertical: 14, alignItems: 'center', marginTop: 14 },

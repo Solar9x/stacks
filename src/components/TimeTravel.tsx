@@ -5,16 +5,18 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './Extras';
-import { FadeUp, PopIn, SpringPressable as Tap } from './Spring';
+import { FadeUp, FeedbackFx, PopIn, SpringPressable as Tap, useFlash } from './Spring';
+import { QuizHeart } from './QuizFx';
 import { LESSONS } from './Lessons';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
+import { Hearts, useHearts } from '../lib/hearts';
 import { alpha } from '../lib/themes';
-import { MAX_STARS, MISSIONS, eur, gradeColor, whatIf, type Decision, type Mission, type Picks } from '../lib/timetravel';
+import { MAX_STARS, MISSIONS, eur, gradeColor, rightChoices, whatIf, type Decision, type Mission, type Picks } from '../lib/timetravel';
 
 // Zeitreise: Missionen, in denen man in einer Minute erlebt, was an der Börse sonst Monate oder Jahre dauert.
 // Die Missionen und alle Zahlen stehen in lib/timetravel.ts. Hier ist nur die Anzeige:
 // Startseite mit Zeitportal und Missionen, dann im Vollbild Briefing, Zeitmaschine mit Entscheidung und Auswertung.
-// Kein Leben-Abzug: Es gibt keine falschen Antworten, nur Folgen.
+// Entscheidungen zählen wie Quizfragen (lib/hearts.ts): ein Versuch, ein Fehler kostet ein Leben, dann leuchtet die Lösung.
 
 const ND = Platform.OS !== 'web'; // nativer Animations-Treiber, den gibt es im Browser nicht
 const STEP_MS: Record<string, number> = { Woche: 115, Monat: 300, Jahr: 280 }; // Tempo der Zeitmaschine pro Schritt
@@ -142,6 +144,11 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
   const [playing, setPlaying] = useState(false);
   const [fast, setFast] = useState(false);
   const [ask, setAsk] = useState<Decision | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null); // Antwort auf die offene Entscheidung, danach ist sie gesperrt
+  const judged = useRef(''); // zuletzt gewertete Entscheidung
+  const [hits, setHits] = useState(0); // Fehler in dieser Reise
+  const hv = useHearts(), alive = hv.inf || hv.hearts > 0;
+  const good = ask ? rightChoices(m, ask) : [], missed = chosen !== null && !good.includes(chosen);
   const [reward, setReward] = useState<{ xp: number; coins: number } | null>(null);
   const [w, setW] = useState(0);
   const flash = useRef(new Animated.Value(0)).current; // weißer Blitz beim Zeitsprung
@@ -150,8 +157,9 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
 
   // Zeitsprung: Blitz, dann geht es los. Eine Entscheidung ganz am Anfang kommt sofort.
   const launch = () => {
+    if (!Hearts.canPlay()) { feedback.nope(); return; } // ohne Leben keine neue Reise
     feedback.levelUp();
-    setPicks({}); setI(0); setReward(null);
+    setPicks({}); setI(0); setReward(null); setChosen(null); setHits(0); judged.current = '';
     flash.setValue(0);
     Animated.sequence([Animated.timing(flash, { toValue: 1, duration: 220, useNativeDriver: ND }), Animated.timing(flash, { toValue: 0, duration: 520, useNativeDriver: ND })]).start();
     setTimeout(() => {
@@ -170,17 +178,29 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
       setI(n);
       if (run.marks.some((k) => k.at === n)) feedback.tap();
       const d = m.decisions.find((x) => x.at === n && !picks[x.id]);
-      if (d) { setPlaying(false); setAsk(d); sound('bad'); }
+      if (d) { setPlaying(false); setAsk(d); feedback.tap(); }
     }, STEP_MS[m.unit] / (fast ? 3 : 1));
     return () => clearTimeout(t);
   }, [phase, playing, i, ask, fast]);
 
+  // Antwort auf eine Entscheidung: genau ein Versuch, wie bei jeder Frage in divito
   const choose = (d: Decision, id: string) => {
-    feedback.tap();
-    setPicks((p) => ({ ...p, [d.id]: id }));
-    setAsk(null);
-    setPlaying(true);
+    if (judged.current === d.id) return; // sperrt sofort, auch bei zwei ganz schnellen Tipps
+    judged.current = d.id;
+    setChosen(id);
+    if (good.includes(id)) { feedback.ok(); return; }
+    feedback.bad(); setHits((n) => n + 1); Hearts.miss(); // bei 0 öffnet MainApp nach der Mission „Keine Leben mehr“
   };
+  // Weiter mit der eigenen Wahl, damit man sieht, was daraus wird. Ohne Leben ist die Reise hier zu Ende.
+  const goOn = () => {
+    if (!ask || chosen === null) return;
+    if (missed && !Hearts.canPlay()) { onClose(); return; }
+    const id = chosen;
+    setPicks((p) => ({ ...p, [ask.id]: id }));
+    setAsk(null); setChosen(null); setPlaying(true);
+  };
+  // Richtig: kurz feiern, dann fährt die Zeitmaschine von selbst weiter
+  useEffect(() => { if (chosen === null || missed) return; const t = setTimeout(goOn, 1500); return () => clearTimeout(t); }, [chosen]);
 
   const finish = () => {
     setPlaying(false);
@@ -191,12 +211,18 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
   };
 
   const close = <Tap onPress={onClose} style={T.close} accessibilityLabel="Schließen"><Ionicons name="close" size={22} color="#fff" /></Tap>;
+  const noLives = (
+    <View style={T.noLives}>
+      <Ionicons name="heart-dislike" size={22} color="#FF8A7A" />
+      <Text style={T.noLivesT}>Deine Leben sind leer. Alle 15 Minuten kommt eins zurück, oder du füllst sie im Shop mit Münzen auf.</Text>
+    </View>
+  );
   let body: any;
 
   if (phase === 'brief') {
     body = (
       <ScrollView key="brief" contentContainerStyle={T.pad} showsVerticalScrollIndicator={false}>
-        <View style={T.topRow}>{close}<View style={{ flex: 1 }} />{best ? <View style={T.bestPill}><Stars n={best} size={14} off="rgba(255,255,255,0.4)" /></View> : null}</View>
+        <View style={T.topRow}>{close}<View style={{ flex: 1 }} /><View style={T.heartPill}><QuizHeart hearts={hv.hearts} hits={hits} inf={hv.inf} style={T.heartT} /></View>{best ? <View style={T.bestPill}><Stars n={best} size={14} off="rgba(255,255,255,0.4)" /></View> : null}</View>
         <View style={{ alignItems: 'center', marginTop: 4 }}>
           <PopIn><Portal size={170} color={m.c[0] === '#C23F2E' ? '#FF8A7A' : C.lime} icon={m.icon} /></PopIn>
           <FadeUp i={1}><Text style={T.kicker}>Mission {nr} · Zeitreise</Text></FadeUp>
@@ -217,7 +243,8 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
           <View style={T.goal}><Ionicons name="school" size={20} color={C.onLime} /><View style={{ flex: 1 }}><Text style={T.goalL}>Das übst du</Text><Text style={T.goalT}>{m.goal}</Text></View></View>
           <Text style={T.lessonLink}>Passt zur Lektion „{lessonTitle(m.lesson)}“</Text>
         </FadeUp>
-        <Tap onPress={launch} style={T.go}><Ionicons name="flash" size={20} color={C.onLime} /><Text style={T.goT}>Zeitmaschine starten</Text></Tap>
+        {alive ? null : noLives}
+        <Tap onPress={launch} disabled={!alive} style={[T.go, !alive && { opacity: 0.45 }]}><Ionicons name="flash" size={20} color={C.onLime} /><Text style={T.goT}>Zeitmaschine starten</Text></Tap>
       </ScrollView>
     );
   } else if (phase === 'play') {
@@ -343,8 +370,9 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
               : <Text style={T.note}>{stars <= best ? 'Für neue Münzen brauchst du mehr Sterne als dein Bestwert.' : ''}</Text>}
           </FadeUp>
 
-          {stars < 3 ? <Tap onPress={launch} style={T.go}><Ionicons name="refresh" size={20} color={C.onLime} /><Text style={T.goT}>Nochmal reisen und anders entscheiden</Text></Tap>
-            : <Tap onPress={launch} style={[T.go, T.goAlt]}><Ionicons name="refresh" size={20} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Andere Wege ausprobieren</Text></Tap>}
+          {alive ? null : noLives}
+          {stars < 3 ? <Tap onPress={launch} disabled={!alive} style={[T.go, !alive && { opacity: 0.45 }]}><Ionicons name="refresh" size={20} color={C.onLime} /><Text style={T.goT}>Nochmal reisen und anders entscheiden</Text></Tap>
+            : <Tap onPress={launch} disabled={!alive} style={[T.go, T.goAlt, !alive && { opacity: 0.45 }]}><Ionicons name="refresh" size={20} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Andere Wege ausprobieren</Text></Tap>}
           <Tap onPress={() => onLesson(m.lesson)} style={[T.go, T.goAlt]}><Ionicons name="book" size={18} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Lektion „{lessonTitle(m.lesson)}“</Text></Tap>
           <Tap onPress={onClose} style={[T.go, T.goGhost]}><Text style={[T.goT, { color: 'rgba(255,255,255,0.8)' }]}>Fertig</Text></Tap>
         </ScrollView>
@@ -362,25 +390,49 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
         <View style={T.overlay}>
           <PopIn key={ask.id} style={T.decCard}>
             <View style={[T.decIc, { backgroundColor: m.c[0] }]}><Ionicons name={ask.icon as any} size={30} color="#fff" /></View>
+            <View style={T.decHearts}><QuizHeart hearts={hv.hearts} hits={hits} inf={hv.inf} style={T.decHeartT} /></View>
             <Text style={T.decKick}>Entscheidung · {m.label ? m.label(i) : ''}</Text>
             <Text style={T.decH}>{ask.title}</Text>
             <Text style={T.decP}>{ask.text}</Text>
-            {/* Alle Antworten sehen gleich aus. Rot, Gelb und Grün gibt es erst in der Auswertung. */}
+            {/* Vor der Wahl sehen alle Antworten gleich aus. Grün und Rot gibt es erst danach. */}
             {ask.choices.map((c, k) => (
               <FadeUp key={c.id} i={2 + k * 2}>
-                <Tap onPress={() => choose(ask, c.id)} style={T.choice} accessibilityLabel={c.t}>
-                  <View style={T.choiceIc}><Ionicons name={c.icon as any} size={20} color={C.ink} /></View>
-                  <View style={{ flex: 1 }}><Text style={T.choiceT}>{c.t}</Text><Text style={T.choiceS}>{c.sub}</Text></View>
-                  <Ionicons name="chevron-forward" size={18} color={C.mute} />
-                </Tap>
+                <DecChoice
+                  t={c.t} sub={c.sub} icon={c.icon} disabled={chosen !== null} onPress={() => choose(ask, c.id)}
+                  state={chosen === null ? '' : chosen === c.id ? (missed ? 'bad' : 'ok') : missed && good.includes(c.id) ? 'ok' : 'dim'}
+                />
               </FadeUp>
             ))}
-            <Text style={T.decHint}>Es gibt keine falsche Antwort, nur Folgen. Die siehst du gleich.</Text>
+            {chosen === null ? (
+              <Text style={T.decHint}>Denk an die Lektion. Du hast einen Versuch, ein Fehler kostet ein Leben.</Text>
+            ) : (
+              <FadeUp i={missed ? 6 : 1}>
+                <Text style={[T.decRes, { color: missed ? C.coral : C.mint }]}>{!missed ? 'Richtig!' : alive ? 'Das passt nicht zur Lektion.' : 'Das war dein letztes Leben.'}</Text>
+                <Text style={T.decWhy}>{ask.why}</Text>
+                {missed ? <Tap onPress={goOn} style={[T.go, { marginTop: 12 }]}><Text style={T.goT}>{alive ? 'Sehen, was daraus wird' : 'Mission beenden'}</Text></Tap> : null}
+              </FadeUp>
+            )}
           </PopIn>
         </View>
       ) : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: flash }]} />
     </View>
+  );
+}
+
+// Eine Antwort in der Entscheidungs-Karte. ok = richtig oder Lösung, bad = falsch gewählt (kurz rot, dann blass)
+function DecChoice({ t, sub, icon, state, disabled, onPress }: { t: string; sub: string; icon: string; state: string; disabled: boolean; onPress: () => void }) {
+  const red = useFlash(state === 'bad');
+  const st = state === 'bad' && !red ? 'dim' : state, on = st === 'ok' || st === 'bad';
+  const col = on ? '#fff' : C.ink;
+  return (
+    <FeedbackFx state={st} radius={18} style={{ marginTop: 8 }}>
+      <Tap onPress={onPress} disabled={disabled} style={[T.choice, st === 'ok' && T.choiceOk, st === 'bad' && T.choiceBad]} accessibilityLabel={t + (state === 'ok' ? ', richtig' : state === 'bad' ? ', falsch' : '')}>
+        <View style={[T.choiceIc, on && { backgroundColor: 'rgba(255,255,255,0.2)' }]}><Ionicons name={icon as any} size={20} color={col} /></View>
+        <View style={{ flex: 1 }}><Text style={[T.choiceT, { color: col }]}>{t}</Text><Text style={[T.choiceS, on && { color: 'rgba(255,255,255,0.85)' }]}>{sub}</Text></View>
+        <Ionicons name={st === 'ok' ? 'checkmark-circle' : st === 'bad' ? 'close-circle' : 'chevron-forward'} size={on ? 24 : 18} color={on ? '#fff' : C.mute} />
+      </Tap>
+    </FeedbackFx>
   );
 }
 
@@ -571,7 +623,17 @@ const mkT = () => StyleSheet.create({
   decKick: { color: C.mute, fontSize: 12.5, fontWeight: '800', textAlign: 'center', marginTop: 8 },
   decH: { color: C.ink, fontSize: 22, fontWeight: '900', letterSpacing: -0.5, textAlign: 'center', marginTop: 2 },
   decP: { color: C.mute, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 4, marginBottom: 6, fontWeight: '600' },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.bg, borderRadius: 18, borderWidth: 2, borderColor: C.line, padding: 12, marginTop: 8 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.bg, borderRadius: 18, borderWidth: 2, borderColor: C.line, padding: 12 },
+  choiceOk: { backgroundColor: '#1F9D6B', borderColor: '#157A52' },
+  choiceBad: { backgroundColor: '#B3261E', borderColor: '#7A1913' },
+  decRes: { fontSize: 16.5, fontWeight: '900', textAlign: 'center', marginTop: 12 },
+  decWhy: { color: C.ink, fontSize: 14.5, lineHeight: 20, fontWeight: '700', textAlign: 'center', marginTop: 2 },
+  decHearts: { position: 'absolute', top: 14, right: 16 },
+  decHeartT: { color: C.ink, fontSize: 16, fontWeight: '900' },
+  heartPill: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 99, paddingVertical: 5, paddingHorizontal: 10 },
+  heartT: { color: '#fff', fontSize: 15, fontWeight: '900' },
+  noLives: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(239,90,69,0.2)', borderRadius: 18, padding: 14, marginTop: 14 },
+  noLivesT: { flex: 1, color: '#fff', fontSize: 14.5, fontWeight: '700', lineHeight: 20 },
   choiceIc: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: C.tile2 },
   choiceT: { color: C.ink, fontSize: 15.5, fontWeight: '900' },
   choiceS: { color: C.mute, fontSize: 13, fontWeight: '600', marginTop: 1 },

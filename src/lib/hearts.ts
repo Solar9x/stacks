@@ -1,4 +1,5 @@
-// Leben: Fehler im Quiz kosten ein Leben. Ohne Leben gibt es keine neue Lektion. Alle 15 Minuten kommt ein Leben zurück.
+// Leben: ein gemeinsamer Vorrat von 5 Leben für die ganze App. Er wird nie bei einer neuen Frage oder Lektion aufgefüllt,
+// verlorene Leben bleiben verloren. Zurück kommen sie nur mit der Zeit (alle 15 Minuten eins) oder über den Shop.
 // Der Stand liegt auf dem Gerät (AsyncStorage). Entwickler-Modus: "Unendlich Leben" und "Leben auffüllen".
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
@@ -42,9 +43,10 @@ function lose() {
 
 export const Hearts = {
   lose,
-  // Die eine Regel für die ganze App: Jede falsche Antwort kostet ein Leben, egal wo
-  // (Lektion, Lückentext, Zuordnen, Boss-Fight, Daily Story). Gibt die übrigen Leben zurück.
-  // Ausnahmen mit Absicht: der Einstufungstest beim Start und die Mini-Übungen mit simulierten Kursen.
+  // Die eine Regel für die ganze App, egal ob Lektion, Boss-Fight, Zeitreise-Mission oder Daily Story:
+  // Jede Frage hat genau einen Versuch. Ist er falsch, kostet das ein Leben, die Frage ist gesperrt und nur die Lösung leuchtet.
+  // Bei 0 Leben ist der Durchlauf nach der Lösung zu Ende. Gibt die übrigen Leben zurück.
+  // Ausnahmen mit Absicht: der Einstufungstest beim Start und die freiwilligen Mini-Übungen mit simulierten Kursen.
   miss(): number {
     if (st.inf) return MAX_HEARTS;
     lose();

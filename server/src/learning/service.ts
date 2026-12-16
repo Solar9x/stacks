@@ -249,7 +249,7 @@ export function patchProfile(c: Ctx, patch: Record<string, unknown>) {
       for (const [id, v] of Object.entries((patch.prog as Record<string, any>) || {})) {
         if (!LESSON_IDS.has(id) || !v || (v.s !== 'lesson' && v.s !== 'quiz')) continue;
         const ints = [v.step, v.qi, v.m].every((x) => Number.isInteger(x) && x >= 0 && x < 1000);
-        if (ints) out[id] = { s: v.s, step: v.step, qi: v.qi, m: v.m };
+        if (ints) out[id] = { s: v.s, step: v.step, qi: v.qi, m: v.m, ...(v.w === true ? { w: true } : {}) };
       }
       n.prog = out;
     }

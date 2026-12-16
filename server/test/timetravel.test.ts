@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MISSIONS, missionReward, path, whatIf } from '../../src/lib/timetravel';
+import { MISSIONS, missionReward, path, rightChoices, whatIf } from '../../src/lib/timetravel';
 import { LESSONS } from '../../src/components/Lessons';
 
 const combos = (m: (typeof MISSIONS)[number]) =>
@@ -44,6 +44,20 @@ describe('Zeitreise', () => {
     expect(best('gebuehren').stars({ fund: 'cheap' })).toBe(3);
     expect(best('schneeball').stars({ start: 'now', gains: 'keep' })).toBe(3);
     expect(whatIf(best('hype'), { jump: 'plan' }).find((x) => x.mine)?.stars).toBe(3);
+  });
+
+  it('every decision has a solution, at least one wrong choice and an explanation', () => {
+    const right = Object.fromEntries(MISSIONS.flatMap((m) => m.decisions.map((d) => {
+      const ok = rightChoices(m, d);
+      expect(ok.length).toBeGreaterThan(0);
+      expect(ok.length).toBeLessThan(d.choices.length);
+      expect(d.why.length).toBeGreaterThan(20);
+      return [m.id + '.' + d.id, ok];
+    })));
+    expect(right).toEqual({
+      'start.buy': ['mix'], 'korb.buy': ['four', 'etf'], 'schneeball.start': ['now'], 'schneeball.gains': ['keep'],
+      'crash.move': ['hold', 'add'], 'sparplan.dip': ['keep'], 'gebuehren.fund': ['cheap'], 'hype.jump': ['plan'],
+    });
   });
 
   it('rewards only new stars', () => {

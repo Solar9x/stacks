@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated as RNAnimated, Easing as RNEasing, Platform, Pressable, StyleSheet } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { feedback } from '../lib/feedback';
@@ -73,6 +73,17 @@ export function PopIn({ children, style }: { children: any; style?: any }) {
   }, []);
   const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ scale: s.value }] }));
   return <Animated.View style={[style, a]}>{children}</Animated.View>;
+}
+
+// Eine falsche Antwort ist nur kurz rot, danach soll allein die Lösung leuchten. Gibt true zurück, solange sie rot ist.
+export function useFlash(on: boolean, ms = 700) {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    if (!on) { setOver(false); return; }
+    const id = setTimeout(() => setOver(true), ms);
+    return () => clearTimeout(id);
+  }, [on]);
+  return on && !over;
 }
 
 // Feedback für eine Antwort. state: 'ok' = richtig, 'bad' = falsch, 'dim' = nicht gewählt, '' = neutral.

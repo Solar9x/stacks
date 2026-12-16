@@ -4,8 +4,8 @@ import type { Term } from './glossary';
 import type { Fill, Lesson, MC, Question } from '../components/Lessons';
 
 export const BOSS_HP = 100; // Lebenspunkte des Bosses
-// Im Kampf zählen die normalen Leben der App (lib/hearts.ts). Für die Belohnung zählen höchstens 3 übrige Leben.
-export const BOSS_HEARTS = 3;
+// Im Kampf zählen die normalen 5 Leben der App (lib/hearts.ts). Jedes übrige Leben erhöht die Belohnung.
+export const BOSS_HEARTS = 5;
 export const MIN_BOSS_QS = 8; // so viele gelernte Fragen braucht der Boss mindestens
 export const BASE_DMG = 10; // Schaden einer richtigen Antwort ohne Combo
 export const POOL = 20; // so viele Fragen werden gemischt bereitgelegt
@@ -20,6 +20,12 @@ export const timeFor = (q: Question) => ((q as any).type === 'fill' ? 35000 : 20
 // Belohnung: Wer gewinnt, bekommt mehr, je mehr Herzen übrig sind. Wer verliert, bekommt für jeden Treffer etwas.
 export const winReward = (hearts: number, best: number) => ({ xp: 25 + hearts * 5, coins: 20 + hearts * 5 + Math.min(best, 6) * 3 });
 export const loseReward = (hits: number) => ({ xp: Math.min(hits, 7) * 2, coins: hits * 3 });
+
+// Erklärung nach einem Fehler: dieselbe wie bei „Richtig!“, nur ohne ein Lob am Anfang („Genau: …“, „Richtig. …“)
+export function whyAfterMiss(why: string): string {
+  const s = why.replace(/^(Genau|Richtig|Stimmt)[.:,!]\s*/, '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 // Die richtige Antwort als Text (für "Richtig war: ..." nach einem Fehler)
 export function rightAnswer(q: Question): string {

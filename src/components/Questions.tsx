@@ -1,17 +1,19 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Extras';
-import { FeedbackFx, SpringPressable as Tap } from './Spring';
-import { KeyShell, RiseIn, StateFx, STEP, TfTile, XpFloat, useAnswerFx, type FxState, type Hit } from './QuizFx';
+import { FeedbackFx, SpringPressable as Tap, useFlash } from './Spring';
+import { FLASH, KeyShell, RiseIn, StateFx, STEP, TfTile, XpFloat, useAnswerFx, type FxState, type Hit } from './QuizFx';
 import { C, feedback, onStyles } from '../lib/feedback';
 import type { Fill, Match, Question, TF } from './Lessons';
 
 // Die neuen Fragetypen der Quiz-Seite. Mehrfachauswahl (A/B/C) bleibt in MainApp.
 // Jeder Typ meldet nur zwei Dinge nach oben:
-//   onWrong()  = falscher Versuch (MainApp zieht ein Herz ab, lässt die Karte wackeln)
-//   onSolved() = Frage geschafft (MainApp zeigt "Richtig!" und den Weiter-Knopf)
+//   onWrong()  = falsch beantwortet (kostet ein Leben)
+//   onSolved() = richtig beantwortet
+// Jede Frage hat genau einen Versuch. Nach einem Fehler ist sie gesperrt und zeigt nur noch die Lösung.
+// lost = von außen: Die Frage ist verloren (Fehler, Zeit um, oder beim Weitermachen schon falsch beantwortet).
 
 export type QKind = 'mc' | 'tf' | 'fill' | 'match';
 export const qType = (q: Question): QKind => (q as any).type || 'mc';
@@ -19,13 +21,13 @@ export const Q_LABEL: Record<QKind, string> = { mc: 'QUIZFRAGE', tf: 'WAHR ODER 
 
 // lesson = Frage in einer Lektion im Lernpfad: mit allen Effekten aus QuizFx.tsx. Der Text steht auf dem Schild bei „Richtig“ (z. B. +10 XP).
 // Ohne lesson (Boss-Fight) bleibt alles schlicht und neutral.
-type Props<T> = { q: T; onWrong: () => void; onSolved: () => void; lesson?: string };
+type Props<T> = { q: T; onWrong: () => void; onSolved: () => void; lesson?: string; lost?: boolean };
 
-export function QuestionBody({ q, onWrong, onSolved, lesson }: Props<Question>) {
+export function QuestionBody({ q, ...p }: Props<Question>) {
   const t = qType(q);
-  if (t === 'tf') return <TrueFalse lesson={lesson} q={q as TF} onWrong={onWrong} onSolved={onSolved} />;
-  if (t === 'fill') return <FillBlanks lesson={lesson} q={q as Fill} onWrong={onWrong} onSolved={onSolved} />;
-  if (t === 'match') return <MatchPairs lesson={lesson} q={q as Match} onWrong={onWrong} onSolved={onSolved} />;
+  if (t === 'tf') return <TrueFalse q={q as TF} {...p} />;
+  if (t === 'fill') return <FillBlanks q={q as Fill} {...p} />;
+  if (t === 'match') return <MatchPairs q={q as Match} {...p} />;
   return null;
 }
 
@@ -35,25 +37,28 @@ function Key({ state, children, ...rest }: any) {
 }
 
 // ---------- Wahr oder Falsch ----------
-function TrueFalse({ q, onWrong, onSolved, lesson }: Props<TF>) {
+function TrueFalse({ q, onWrong, onSolved, lesson, lost }: Props<TF>) {
   const [pick, setPick] = useState<boolean | null>(null);
-  const solved = pick === q.a;
+  const solved = pick === q.a, miss = !solved && (!!lost || pick !== null), over = solved || miss;
+  const red = useFlash(miss);
+  const judged = useRef(false); // sperrt sofort, auch bei zwei ganz schnellen Tipps
   const choose = (v: boolean): Hit | null => {
-    if (solved) return null;
+    if (over || judged.current) return null;
+    judged.current = true;
     setPick(v);
     if (v === q.a) { onSolved(); return 'ok'; }
     onWrong(); return 'bad';
   };
   const btn = (v: boolean) => {
-    const on = pick === v;
-    const st = solved && on ? 'ok' : on ? 'bad' : solved ? 'dim' : '';
-    if (lesson) return <TfTile key={String(v)} v={v} xp={lesson} disabled={solved} onPress={() => choose(v)} state={st || (pick !== null ? 'hint' : '')} />;
+    const st: FxState = !over ? '' : v === q.a ? (solved ? 'ok' : 'sol') : pick === v || (lesson && miss) ? 'bad' : 'dim';
+    if (lesson) return <TfTile key={String(v)} v={v} xp={lesson} disabled={over} onPress={() => choose(v)} state={st} />;
+    const good = st === 'ok' || st === 'sol', bad = st === 'bad' && red;
     return (
-      <FeedbackFx key={String(v)} state={st} radius={18} style={{ flex: 1 }}>
-        <Tap onPress={() => choose(v)} disabled={solved} style={[Q.tf, st === 'ok' && Q.tfOk, st === 'bad' && Q.tfBad]}>
+      <FeedbackFx key={String(v)} state={good ? 'ok' : bad ? 'bad' : over ? 'dim' : ''} radius={18} style={{ flex: 1 }}>
+        <Tap onPress={() => choose(v)} disabled={over} style={[Q.tf, good && Q.tfOk, bad && Q.tfBad]}>
           {/* Vor der Antwort neutral, Grün und Rot erst als Ergebnis */}
-          <Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={36} color={st === 'ok' || st === 'bad' ? '#fff' : C.ink} />
-          <Text style={[Q.tfT, (st === 'ok' || st === 'bad') && { color: '#fff' }]}>{v ? 'Wahr' : 'Falsch'}</Text>
+          <Ionicons name={(over ? good : v) ? 'checkmark-circle' : 'close-circle'} size={36} color={good || bad ? '#fff' : C.ink} />
+          <Text style={[Q.tfT, (good || bad) && { color: '#fff' }]}>{v ? 'Wahr' : 'Falsch'}</Text>
         </Tap>
       </FeedbackFx>
     );
@@ -66,20 +71,20 @@ function TrueFalse({ q, onWrong, onSolved, lesson }: Props<TF>) {
 const words = (p: string) => p.split(' ').filter(Boolean);
 const glued = (p: string) => !p.startsWith(' ') && /^[.,;:!?)]/.test(p); // Satzzeichen direkt nach einer Lücke
 
-function FillBlanks({ q, onWrong, onSolved, lesson }: Props<Fill>) {
+function FillBlanks({ q, onWrong, onSolved, lesson, lost }: Props<Fill>) {
   const parts = q.text.split('___');
   const n = parts.length - 1;
   const [slots, setSlots] = useState<(number | null)[]>(Array(n).fill(null)); // pro Lücke: Nummer des Worts aus der Bank
-  const [res, setRes] = useState<'idle' | 'bad' | 'ok'>('idle');
+  const [res, setRes] = useState<'idle' | 'bad' | 'ok' | 'sol'>('idle'); // bad = falsche Wörter sind kurz rot, sol = die Lösung steht in den Lücken
   const [wrong, setWrong] = useState<boolean[]>([]);
-  const [hints, setHints] = useState<string[]>([]); // nach einem Fehler: die Wörter, die richtig gewesen wären (nur in Lektionen)
+  const over = res !== 'idle' || !!lost, sol = res === 'sol' || (!!lost && res === 'idle');
   const word = (k: number | null) => (k === null ? '' : q.bank[k]);
   const used = (k: number) => slots.includes(k);
   const full = slots.every((s) => s !== null);
 
   const [sel, setSel] = useState<number | null>(null); // gewählte Lücke: das nächste Wort kommt dort hinein
   const put = (k: number) => {
-    if (res !== 'idle') return;
+    if (over) return;
     if (used(k)) { setSlots(slots.map((s) => (s === k ? null : s))); return; } // Wort nochmal antippen: zurück in die Bank
     let i = sel !== null ? sel : slots.indexOf(null);
     if (i < 0) i = n - 1; // alle Lücken voll: die letzte Lücke tauschen
@@ -87,27 +92,26 @@ function FillBlanks({ q, onWrong, onSolved, lesson }: Props<Fill>) {
     setSel(null);
   };
   const clear = (i: number) => {
-    if (res !== 'idle') return;
+    if (over) return;
     feedback.tap();
     if (slots[i] === null) { setSel(sel === i ? null : i); return; } // leere Lücke antippen = auswählen
     setSlots(slots.map((s, j) => (j === i ? null : s)));
     setSel(i); // Wort tauschen: Lücke ist frei und gewählt, jetzt ein anderes Wort antippen
   };
   const check = () => {
-    if (!full || res !== 'idle') return;
+    if (!full || over) return;
     const bad = slots.map((s, i) => word(s) !== q.answer[i]);
-    if (!bad.some(Boolean)) { setRes('ok'); setHints([]); onSolved(); return; }
-    setRes('bad'); setWrong(bad); setHints(q.answer.filter((_, i) => bad[i])); onWrong();
-    // Falsche Wörter springen kurz darauf zurück in die Bank, richtige bleiben stehen
-    setTimeout(() => { setSlots((cur) => cur.map((s, i) => (bad[i] ? null : s))); setSel(null); setRes('idle'); setWrong([]); }, 900);
+    if (!bad.some(Boolean)) { setRes('ok'); onSolved(); return; }
+    setRes('bad'); setWrong(bad); setSel(null); onWrong();
+    setTimeout(() => setRes('sol'), FLASH); // gleich danach stehen die richtigen Wörter in den Lücken
   };
 
   const slot = (i: number) => {
     const filled = slots[i] !== null;
-    const st = res === 'ok' ? 'ok' : res === 'bad' && wrong[i] ? 'bad' : '';
+    const st: FxState = res === 'ok' ? 'ok' : sol ? 'sol' : res === 'bad' && wrong[i] ? 'bad' : '', good = st === 'ok' || st === 'sol';
     const box = (
-      <Tap key={'s' + i} onPress={() => clear(i)} haptic={false} style={[Q.slot, filled && Q.slotOn, sel === i && Q.slotSel, st === 'ok' && Q.slotOk, st === 'bad' && Q.slotBad]}>
-        <Text style={[Q.slotT, st === 'ok' && { color: C.mint }, st === 'bad' && { color: C.coral }]}>{word(slots[i]) || ' '}</Text>
+      <Tap key={'s' + i} onPress={() => clear(i)} haptic={false} style={[Q.slot, filled && Q.slotOn, sel === i && !over && Q.slotSel, good && Q.slotOk, st === 'bad' && Q.slotBad]}>
+        <Text style={[Q.slotT, good && { color: C.mint }, st === 'bad' && { color: C.coral }]}>{(sol ? q.answer[i] : word(slots[i])) || ' '}</Text>
       </Tap>
     );
     return lesson ? <StateFx key={'s' + i} state={st} radius={12}>{box}</StateFx> : box;
@@ -128,19 +132,19 @@ function FillBlanks({ q, onWrong, onSolved, lesson }: Props<Fill>) {
       <View style={Q.bank}>
         {q.bank.map((b, k) => lesson ? (
           <RiseIn key={b} delay={STEP * 2 + k * 45}>
-            <Key state={(res === 'ok' || used(k) ? 'dim' : hints.includes(b) ? 'hint' : '') as FxState} radius={14} disabled={res !== 'idle'} label={b} face={Q.chipKey} onPress={() => { feedback.tap(); put(k); }}>
+            <Key state={over || used(k) ? 'dim' : ''} radius={14} disabled={over} label={b} face={Q.chipKey} onPress={() => { feedback.tap(); put(k); }}>
               <Text style={Q.chipT}>{b}</Text>
             </Key>
           </RiseIn>
         ) : (
-          <Tap key={b} onPress={() => put(k)} disabled={res !== 'idle'} style={[Q.chip, used(k) && { opacity: 0.3 }]}>
+          <Tap key={b} onPress={() => put(k)} disabled={over} style={[Q.chip, (over || used(k)) && { opacity: 0.3 }]}>
             <Text style={Q.chipT}>{b}</Text>
           </Tap>
         ))}
       </View>
-      {res !== 'ok' && (
+      {!over && (
         <Card {...(lesson ? { delay: STEP * 2 + q.bank.length * 45 } : {})}>
-          <Tap onPress={check} disabled={!full || res !== 'idle'} style={[Q.btn, (!full || res !== 'idle') && { opacity: 0.4 }]}>
+          <Tap onPress={check} disabled={!full} style={[Q.btn, !full && { opacity: 0.4 }]}>
             <Text style={Q.btnT}>Prüfen</Text>
           </Tap>
         </Card>
@@ -163,39 +167,40 @@ function shuffled(n: number, seed: string) {
   return a;
 }
 
-function MatchPairs({ q, onWrong, onSolved, lesson }: Props<Match>) {
+function MatchPairs({ q, onWrong, onSolved, lesson, lost }: Props<Match>) {
   const pairs = q.pairs;
   const order = useMemo(() => shuffled(pairs.length, q.q + pairs[0][0]), []);
   const [sel, setSel] = useState<number | null>(null); // links angetippter Begriff
   const [done, setDone] = useState<boolean[]>(pairs.map(() => false));
   const [flash, setFlash] = useState<{ l: number; r: number } | null>(null); // falsches Paar, kurz rot
+  const [miss, setMiss] = useState(false); // ein falsches Paar: Danach zeigen alle Farben die Lösung
+  const over = miss || !!lost;
+  const judged = useRef(false); // sperrt sofort, auch bei zwei ganz schnellen Tipps
 
-  const [hint, setHint] = useState<number | null>(null); // nach einem Fehler: die Bedeutung, die gepasst hätte (nur in Lektionen)
-
-  const pickL = (i: number) => { if (!done[i] && !flash) { setSel(sel === i ? null : i); setHint(null); } };
+  const pickL = (i: number) => { if (!done[i] && !over) setSel(sel === i ? null : i); };
   const pickR = (p: number): Hit | void => {
-    if (done[p] || flash || sel === null) return;
+    if (done[p] || over || judged.current || sel === null) return;
     if (sel === p) {
       const nd = done.map((d, i) => d || i === p);
-      setDone(nd); setSel(null); setHint(null);
+      setDone(nd); setSel(null);
       if (nd.every(Boolean)) onSolved(); else if (lesson) feedback.tap();
       return 'ok';
     } else {
-      setFlash({ l: sel, r: p }); setHint(sel); onWrong();
-      setTimeout(() => { setFlash(null); setSel(null); }, 650);
+      setFlash({ l: sel, r: p }); setSel(null); setMiss(true); judged.current = true; onWrong();
+      setTimeout(() => setFlash(null), FLASH);
       return 'bad';
     }
   };
 
   const cell = (p: number, label: string, side: 'l' | 'r', row: number) => {
-    const ok = done[p], col = PC[p % PC.length];
-    const isSel = side === 'l' && sel === p && !ok;
     const bad = !!flash && (side === 'l' ? flash.l === p : flash.r === p);
+    const sol = over && !done[p] && !bad, ok = done[p] || sol, col = PC[p % PC.length];
+    const isSel = side === 'l' && sel === p && !ok;
     if (lesson) {
-      const st: FxState = ok ? 'ok' : bad ? 'bad' : side === 'r' && hint === p ? 'hint' : '';
+      const st: FxState = sol ? 'sol' : ok ? 'ok' : bad ? 'bad' : '';
       return (
         <RiseIn key={side + p} delay={STEP * (row + 1) + (side === 'r' ? 30 : 0)} style={Q.cellWrap}>
-          <Key state={st} radius={16} okColor={[col, col]} disabled={ok} label={label} onPress={() => { if (side === 'r' && sel !== null) return pickR(p); feedback.tap(); if (side === 'l') pickL(p); }}
+          <Key state={st} radius={16} okColor={[col, col]} disabled={ok || over} label={label} onPress={() => { if (side === 'r' && sel !== null) return pickR(p); feedback.tap(); if (side === 'l') pickL(p); }}
             base={isSel ? C.tint : C.card} border={isSel ? C.green : C.line} edge={isSel ? C.green : C.tile3} face={Q.cellKey}>
             <Text style={[Q.cellT, side === 'l' && { fontWeight: '800' }, (ok || bad) && { color: '#fff' }]}>{label}</Text>
             {ok && <Ionicons name="checkmark-circle" size={18} color="#fff" />}
@@ -205,7 +210,7 @@ function MatchPairs({ q, onWrong, onSolved, lesson }: Props<Match>) {
     }
     return (
       <View key={side + p} style={Q.cellWrap}>
-        <Tap onPress={() => (side === 'l' ? pickL(p) : pickR(p))} disabled={ok} haptic={!ok}
+        <Tap onPress={() => (side === 'l' ? pickL(p) : pickR(p))} disabled={ok || over} haptic={!ok}
           style={[Q.cell, isSel && Q.cellSel, bad && Q.cellBad, ok && { backgroundColor: col + '26', borderColor: col, borderBottomColor: col }]}>
           <Text style={[Q.cellT, side === 'l' && { fontWeight: '800' }]}>{label}</Text>
           {ok && <Ionicons name="checkmark-circle" size={18} color={col} />}
@@ -218,7 +223,7 @@ function MatchPairs({ q, onWrong, onSolved, lesson }: Props<Match>) {
   return (
     <View>
       {lesson && done.every(Boolean) ? <XpFloat text={lesson} /> : null}
-      <Card {...(lesson ? { delay: STEP } : {})}><Text style={Q.help}>Tippe links einen Begriff an, dann rechts die passende Bedeutung.</Text></Card>
+      <Card {...(lesson ? { delay: STEP } : {})}><Text style={Q.help}>{over ? 'So gehören die Paare zusammen: gleiche Farbe, gleiches Paar.' : 'Tippe links einen Begriff an, dann rechts die passende Bedeutung.'}</Text></Card>
       <View style={Q.cols}>
         <View style={Q.col}>{pairs.map((p, i) => cell(i, p[0], 'l', i))}</View>
         <View style={Q.col}>{order.map((p, i) => cell(p, pairs[p][1], 'r', i))}</View>

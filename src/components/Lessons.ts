@@ -12,7 +12,8 @@ import { CHAPTERS } from '../lib/chapters';
 //   tf    { type: 'tf', q, a, why, hint }                     Wahr oder Falsch, a = true oder false
 //   fill  { type: 'fill', q, text, bank, answer, why, hint }  Lückentext: ___ = eine Lücke, answer = die Wörter der Reihe nach, bank = alle Wörter zum Antippen
 //   match { type: 'match', q, pairs, why, hint }              Zuordnen: pairs = [['links', 'rechts'], ...], 2 bis 5 Paare
-// q = Frage oder Aufgabe, why = Erklärung bei "Richtig!", hint = Tipp nach einem Fehler
+// q = Frage oder Aufgabe, why = Erklärung nach der Antwort (bei „Richtig!“ und zur Lösung nach einem Fehler)
+// hint = kurzer Tipp. Wird gerade nicht angezeigt, weil jede Frage nur einen Versuch hat.
 // drill (optional) = Mini-Übung mit simulierten Kursen, die nach der richtigen Antwort angeboten wird.
 //   Nur bei passenden Grundsatz-Fragen, nicht bei jeder. Die Übungen stehen in src/lib/drills.ts,
 //   jede Übung hängt an genau einer Frage.
