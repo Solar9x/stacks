@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated as RNAnimated, Easing as RNEasing, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated as RNAnimated, Easing as RNEasing, Platform, Pressable, StyleSheet } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { feedback } from '../lib/feedback';
 
@@ -100,24 +100,3 @@ export function FeedbackFx({ state, children, radius = 16, style }: { state?: st
     </Animated.View>
   );
 }
-
-// XP-Balken, der flüssig zum neuen Wert läuft
-export function XPBar({ value, max = 100, dark }: { value: number; max?: number; dark?: boolean }) {
-  const p = useSharedValue(0);
-  useEffect(() => {
-    p.value = withTiming(Math.max(0, Math.min(1, value / max)), { duration: 720, easing: Easing.out(Easing.cubic) });
-  }, [value, max]);
-  const fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
-  return (
-    <View style={[st.track, dark && st.trackDark]}>
-      <Animated.View style={[st.fill, dark && st.fillDark, fill]} />
-    </View>
-  );
-}
-
-const st = StyleSheet.create({
-  track: { height: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 99, overflow: 'hidden', marginBottom: 6 },
-  trackDark: { backgroundColor: 'rgba(255,255,255,0.16)' },
-  fill: { height: '100%', backgroundColor: '#D6F25A', borderRadius: 99 },
-  fillDark: { backgroundColor: '#D6F25A' },
-});

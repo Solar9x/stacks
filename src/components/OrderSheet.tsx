@@ -230,7 +230,7 @@ const mkO = () => StyleSheet.create({
   h: { fontSize: 19, fontWeight: '900', color: C.ink, letterSpacing: -0.4 },
   sub: { fontSize: 13.5, color: C.mute, fontWeight: '600', marginTop: 2, lineHeight: 19 },
   close: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
-  sim: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: C.okBg, borderRadius: 99, paddingVertical: 5, paddingHorizontal: 10, marginTop: 12 },
+  sim: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: C.tint, borderRadius: 99, paddingVertical: 5, paddingHorizontal: 10, marginTop: 12 },
   simT: { color: C.green, fontWeight: '800', fontSize: 12.5 },
   lab: { color: C.mute, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginTop: 16, marginBottom: 6 },
   inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14 },

@@ -4,7 +4,8 @@
 // Boss-Fights stehen am Ende jedes dritten Kapitels (nach seiner letzten Lektion) und fragen nur diese drei Kapitel ab.
 // Die übrigen Kapitel haben eine Schatztruhe.
 export type Mile = { id: string; kind: 'chest' | 'boss'; after: string; coins?: number };
-export type Chapter = { id: string; n: string; sub: string; icon: string; color: string; edge: string; lessons: string[]; miles: Mile[] };
+// color, edge = die Farben im Original, mit einem Theme aus dem Shop kommen sie aus lib/themes.ts (chapterColor). ink = Schrift darauf
+export type Chapter = { id: string; n: string; sub: string; icon: string; color: string; edge: string; ink?: string; lessons: string[]; miles: Mile[] };
 
 export const CHAPTERS: Chapter[] = [
   {

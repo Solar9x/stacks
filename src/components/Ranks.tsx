@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { Badge, Text } from './Extras';
+import { Badge, Text, XPBar } from './Extras';
 import { FadeUp, PopIn } from './Spring';
 import { C, onStyles, prefs } from '../lib/feedback';
 import { today } from '../lib/store';
@@ -91,9 +91,7 @@ function Grow({ p, color, h = 14, track }: { p: number; color: string; h?: numbe
   useEffect(() => { Animated.timing(v, { toValue: Math.max(0, Math.min(1, p)), duration: 900, delay: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [p]);
   return (
     <View style={[R.track, { height: h, borderRadius: h / 2 }, track ? { backgroundColor: track } : null]}>
-      <Animated.View style={{ height: '100%', borderRadius: h / 2, backgroundColor: color, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }}>
-        <View style={R.shine} />
-      </Animated.View>
+      <Animated.View style={{ height: '100%', borderRadius: h / 2, backgroundColor: color, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
     </View>
   );
 }
@@ -119,10 +117,9 @@ export function Ranks({ P }: { P: any }) {
   const week = WD.map((n, k) => { const d = now - wd + k; return { n, d, on: inStreak(d), isToday: d === now, future: d > now }; });
   const weekGoal = (P.dailyGoal || 30) * 5;
   const weekDone = P.weekXp >= weekGoal;
-  const dark = prefs.dark;
 
   const sources: [string, string, string, number, string][] = [
-    ['flash', '#D6F25A', 'XP aus Lektionen', parts.xp, 'Jede Lektion bringt XP'],
+    ['flash', C.lime, 'XP aus Lektionen', parts.xp, 'Jede Lektion bringt XP'],
     ['help-circle', '#5DB8FF', 'Quizze', parts.quiz, (P.quizzes || 0) + ' × 10 Punkte'],
     ['flame', '#FF8A3D', 'Streak-Tage', parts.streak, (P.streak || 0) + ' × 5 Punkte'],
     ['bag-handle', '#C08BFF', 'Shop-Items', parts.items, (P.owned || []).length + ' × 10 Punkte'],
@@ -154,9 +151,9 @@ export function Ranks({ P }: { P: any }) {
                 <Text style={R.nextT}>Noch {nx.at - pts} Punkte bis {nx.n}</Text>
                 <View style={[R.nextIc, { backgroundColor: nx.c }]}><RankIcon i={i + 1} size={16} /></View>
               </View>
-              <Grow p={(pts - r.at) / (nx.at - r.at)} color="#D6F25A" />
+              <XPBar value={pts - r.at} max={nx.at - r.at} dark />
             </View>
-          ) : <View style={R.maxTag}><Ionicons name="sparkles" size={16} color="#10201A" /><Text style={R.maxT}>Höchster Rang erreicht!</Text></View>}
+          ) : <View style={R.maxTag}><Ionicons name="sparkles" size={16} color={C.onLime} /><Text style={R.maxT}>Höchster Rang erreicht!</Text></View>}
         </View>
       </View>
 
@@ -219,7 +216,7 @@ export function Ranks({ P }: { P: any }) {
           <Text style={R.weekT}>Wochen-XP</Text>
           <Text style={R.weekN}>{Math.min(P.weekXp, weekGoal)} / {weekGoal}</Text>
         </View>
-        <Grow p={P.weekXp / weekGoal} color={dark ? '#D6F25A' : '#1F9D6B'} h={12} />
+        <XPBar value={P.weekXp} max={weekGoal} />
         <Text style={R.weekS}>{weekDone ? 'Wochenziel geschafft! Stark.' : 'Wochenziel: an 5 Tagen dein Tagesziel schaffen. Montags geht es von vorne los.'}</Text>
       </View>
 
@@ -254,9 +251,8 @@ const mkR = () => StyleSheet.create({
   nextT: { color: '#fff', fontSize: 14.5, fontWeight: '800' },
   nextIc: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.6)' },
   track: { backgroundColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
-  shine: { position: 'absolute', left: 6, right: 6, top: 2, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' },
-  maxTag: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#D6F25A', borderRadius: 99, paddingVertical: 7, paddingHorizontal: 14, marginTop: 12 },
-  maxT: { color: '#10201A', fontSize: 14.5, fontWeight: '900' },
+  maxTag: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.lime, borderRadius: 99, paddingVertical: 7, paddingHorizontal: 14, marginTop: 12 },
+  maxT: { color: C.onLime, fontSize: 14.5, fontWeight: '900' },
   sec: { color: C.ink, fontSize: 21, fontWeight: '900', letterSpacing: -0.5, marginTop: 24, marginBottom: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '47.5%', flexGrow: 1, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 12 },
@@ -264,10 +260,10 @@ const mkR = () => StyleSheet.create({
   tileN: { color: C.ink, fontSize: 22, fontWeight: '900', marginTop: 8 },
   tileT: { color: C.ink, fontSize: 14, fontWeight: '800' },
   tileS: { color: C.mute, fontSize: 12.5, fontWeight: '600', marginTop: 1 },
-  tip: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.okBg, borderRadius: 16, padding: 12, marginTop: 10 },
+  tip: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.tint, borderRadius: 16, padding: 12, marginTop: 10 },
   tipT: { flex: 1, color: C.ink, fontSize: 14, fontWeight: '700', lineHeight: 19 },
   road: { position: 'absolute', left: 34, top: 26, bottom: 26, width: 4, borderRadius: 2, backgroundColor: C.line },
-  roadFill: { position: 'absolute', left: 34, top: 26, width: 4, borderRadius: 2, backgroundColor: C.mint, maxHeight: '90%' },
+  roadFill: { position: 'absolute', left: 34, top: 26, width: 4, borderRadius: 2, backgroundColor: C.accent2, maxHeight: '90%' },
   step: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 10, marginTop: 8 },
   nodeBox: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
   nodeRing: { position: 'absolute', width: 46, height: 46, borderRadius: 23, borderWidth: 3 },

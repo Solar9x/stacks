@@ -29,7 +29,7 @@ const COINS = [[-118, 400, 5, 0.9, 0], [96, 430, 6, 1, 0.02], [-62, 470, 7, 0.8,
 const SPARKS = Array.from({ length: 16 }, (_, i) => { const a = (-168 + (i * 156) / 15) * (Math.PI / 180), r = 78 + ((i * 37) % 64); return { x: Math.cos(a) * r, y: Math.sin(a) * r, s: 3 + (i % 3) * 1.5, d: ((i * 5) % 7) * 0.03 }; });
 
 // Zahl, die hochzählt
-function Count({ to }: { to: number }) {
+function Count({ to, color }: { to: number; color: string }) {
   const [n, setN] = useState(0);
   useEffect(() => {
     const t0 = Date.now() + 250, dur = 900;
@@ -40,7 +40,7 @@ function Count({ to }: { to: number }) {
     }, 33);
     return () => clearInterval(id);
   }, [to]);
-  return <Text style={X.rewN}>+{n}</Text>;
+  return <Text style={[X.rewN, { color }]}>+{n}</Text>;
 }
 
 function Coin({ t, c }: { t: SharedValue<number>; c: (typeof COINS)[number] }) {
@@ -73,7 +73,7 @@ function Loot({ i, r }: { i: number; r: ChestReward }) {
   return (
     <Animated.View style={[X.rew, { backgroundColor: r.color }, a]}>
       <Ionicons name={r.icon as any} size={22} color={r.ink} />
-      <View><Count to={r.value} /><Text style={[X.rewL, { color: r.ink }]}>{r.label}</Text></View>
+      <View><Count to={r.value} color={r.ink} /><Text style={[X.rewL, { color: r.ink }]}>{r.label}</Text></View>
     </Animated.View>
   );
 }
@@ -262,7 +262,7 @@ const mkX = () => StyleSheet.create({
   hint: { color: C.mute, fontSize: 15, fontWeight: '800' },
   foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 6, minHeight: 66 },
   rew: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 16, minWidth: 130 },
-  rewN: { color: '#10201A', fontSize: 24, fontWeight: '900', letterSpacing: -0.5, lineHeight: 27 },
+  rewN: { fontSize: 24, fontWeight: '900', letterSpacing: -0.5, lineHeight: 27 },
   rewL: { fontSize: 13, fontWeight: '800' },
 });
 let X: any;

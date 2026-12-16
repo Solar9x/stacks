@@ -1,10 +1,11 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { C, feedback, onStyles, prefs, setDark, setPref, sound } from '../lib/feedback';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { C, feedback, onStyles, prefs, setDark, setPref, sound, tryTheme } from '../lib/feedback';
+import { legible, mix, themeOf } from '../lib/themes';
 import { today } from '../lib/store';
 import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
 import { Hearts, MAX_HEARTS, view as heartsView } from '../lib/hearts';
@@ -18,9 +19,8 @@ import { setToken } from '../lib/session';
 import { confirm, inform } from '../lib/confirm';
 import { FadeUp, FeedbackFx, SpringPressable } from './Spring';
 import { AV_INFO, AvatarArt } from './AvatarArt';
+import { Grad, Halo, SceneFill } from './ThemeArt';
 
-export const THEMES: Record<string, string> = { wald: '#0F5B43', nacht: '#1B2A4A', sunset: '#B5461B', neon: '#0A7D65', cyber: '#3A1C71', ocean: '#0B4F8A', berry: '#7C3AED', candy: '#D6336C', mint: '#0CA678', sky: '#1C7ED6', lava: '#E8590C', gold: '#B7791F' };
-const THEME_ICON: Record<string, string> = { nacht: 'moon', sunset: 'sunny', neon: 'sparkles', cyber: 'hardware-chip', ocean: 'water', berry: 'ice-cream', candy: 'heart', mint: 'leaf', sky: 'cloud', lava: 'flame', gold: 'trophy' };
 const ICON_BADGES: Record<string, [string, string]> = { bolt: ['flash', '#F2B01E'], flame: ['flame', '#F26B3A'], trophy: ['trophy', '#D4A017'], diamond: ['diamond', '#3B9AE1'], shield: ['shield-checkmark', '#1F9D6B'], leaf: ['leaf', '#16A34A'], sparkle: ['sparkles', '#EC4899'], bulb: ['bulb', '#EAB308'], medal: ['medal', '#F59E0B'], planet: ['planet', '#6366F1'] };
 
 // Runde Schrift (Nunito) für die ganze App
@@ -58,12 +58,11 @@ return (
 </View>
 );
 }
-// Avatar mit farbigem Ring (Übersicht, Shop): wirkt wie ein Profilbild statt wie ein flacher Kreis
-export function AvatarRing({ id, size = 40 }: { id: string; size?: number }) {
-const rc = AV_RING[norm(id)] || '#7C93A8';
+// Avatar mit farbigem Ring und schmalem Abstand (Übersicht, Shop): wirkt wie ein Profilbild statt wie ein flacher Kreis
+export function AvatarRing({ id, size = 40, color }: { id: string; size?: number; color?: string }) {
 return (
-<View style={{ width: size, height: size, borderRadius: size / 2, padding: 2.5, backgroundColor: rc, alignItems: 'center', justifyContent: 'center', shadowColor: rc, shadowOpacity: 0.45, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}>
-<View style={{ borderRadius: size / 2, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.85)' }}><Avatar id={id} size={size - 8} /></View>
+<View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color || AV_RING[norm(id)] || '#7C93A8', alignItems: 'center', justifyContent: 'center' }}>
+<View style={{ borderRadius: size / 2, borderWidth: 2, borderColor: C.card }}><Avatar id={id} size={size - 9} /></View>
 </View>
 );
 }
@@ -109,53 +108,32 @@ return (
 );
 }
 
-// ---------- Glänzende Kacheln für Shop und Profil ----------
-// Farbe aufhellen (amt > 0) oder abdunkeln (amt < 0), für Verläufe aus einer Grundfarbe
-function shade(hex: string, amt: number) {
-const n = parseInt(hex.replace('#', ''), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-const f = (c: number) => Math.round(amt >= 0 ? c + (255 - c) * amt : c * (1 + amt));
-return '#' + [f(r), f(g), f(b)].map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, '0')).join('');
-}
-// Kachel mit Verlauf, weißem Glanzlicht oben und weichem Schatten. ring = farbiger Rand (zum Beispiel „aktiv“).
-function Glossy({ size, colors, radius, children, ring }: { size: number; colors: [string, string]; radius?: number; children?: any; ring?: string | null }) {
-const r = radius ?? size / 2;
-const gid = useRef('gl' + Math.random().toString(36).slice(2, 9)).current;
+// ---------- Kacheln für Shop und Profil ----------
+// Matt statt glänzend: Die Fläche trägt die Farbe nur zart, Symbol und feiner Rand tragen sie kräftig. on = ausgewählt.
+const tint = (color: string, dark: number, light: number) => mix(C.card, color, prefs.dark ? dark : light);
+function Tile({ size, color, icon, round, on, children }: { size: number; color: string; icon?: string; round?: boolean; on?: boolean; children?: any }) {
+const r = round ? size / 2 : size * 0.3;
 return (
-<View style={[x.glossShadow, { width: size, height: size, borderRadius: r, shadowColor: colors[1] }]}>
-<View style={{ width: size, height: size, borderRadius: r, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 3 : 0, borderColor: ring || 'transparent' }}>
-<Svg width={size} height={size} style={{ position: 'absolute', top: ring ? -3 : 0, left: ring ? -3 : 0 }}>
-<Defs><LinearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={colors[0]} /><Stop offset="1" stopColor={colors[1]} /></LinearGradient></Defs>
-<Rect x="0" y="0" width={size} height={size} fill={`url(#${gid})`} />
-<Ellipse cx={size / 2} cy={size * 0.2} rx={size * 0.38} ry={size * 0.17} fill="#fff" opacity={0.3} />
-</Svg>
+<View style={{ width: size, height: size, borderRadius: r, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+<Grad colors={[tint(color, 0.4, 0.1), tint(color, 0.16, 0.26)]} dir="xy" />
 {/* Eigene Ebene über dem Verlauf, sonst landen SVG-Symbole im Browser dahinter */}
-<View style={{ alignItems: 'center', justifyContent: 'center' }}>{children}</View>
-</View>
+<View>{children || <Ionicons name={icon as any} size={size * 0.5} color={legible(color, tint(color, 0.3, 0.2), 3.6)} />}</View>
+<View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: r, borderWidth: on ? 2.5 : Math.max(1.5, size / 26), borderColor: on ? C.accent : tint(color, 0.72, 0.5) }]} />
 </View>
 );
 }
-// Profil-Badge als glänzende Medaille: Grundfarbe aus dem Badge, Symbol in Weiß. Stern und Krone auf dunklem Violett.
-export function BadgeMedal({ id, size = 40, ring }: { id: string; size?: number; ring?: string | null }) {
-const b = norm(id), base = ICON_BADGES[b]?.[1];
-if (!base) return <Glossy size={size} colors={['#4B3A99', '#241A55']} ring={ring}><Badge id={b} size={size * 0.62} /></Glossy>;
-return <Glossy size={size} colors={[shade(base, 0.28), shade(base, -0.25)]} ring={ring}><Ionicons name={ICON_BADGES[b][0] as any} size={size * 0.52} color="#fff" /></Glossy>;
+// Profil-Badge als matte Medaille in der Farbe des Badges. ring = Rand in der Farbe des Untergrunds (am Avatar)
+export function BadgeMedal({ id, size = 40, ring, on }: { id: string; size?: number; ring?: string; on?: boolean }) {
+const b = norm(id), own = ICON_BADGES[b], s = ring ? size - 6 : size;
+const medal = own ? <Tile round size={s} color={own[1]} icon={own[0]} on={on} /> : <Tile round size={s} color="#F2B72C" on={on}><Badge id={b} size={s * 0.56} /></Tile>;
+return ring ? <View style={{ padding: 3, borderRadius: size / 2, backgroundColor: ring }}>{medal}</View> : medal;
 }
-// Bild eines Shop-Artikels, groß und mit Tiefe
+// Bild eines Shop-Artikels (Themes haben ihre eigene Karte, siehe ThemeCard)
 function ShopArt({ it, size, on }: { it: ShopItem; size: number; on: boolean }) {
-const ring = on ? C.mint : null;
-if (it.k === 'freeze') return <Glossy size={size} radius={size * 0.3} colors={['#8FD0FF', '#2F80ED']} ring={ring}><Ionicons name="snow" size={size * 0.52} color="#fff" /></Glossy>;
-if (it.k === 'heart') return <Glossy size={size} radius={size * 0.3} colors={['#FF9A8F', '#E0453A']} ring={ring}><Ionicons name="heart" size={size * 0.5} color="#fff" /></Glossy>;
-if (it.k === 'theme') return <Glossy size={size} radius={size * 0.3} colors={[shade(THEMES[it.id] || '#0F5B43', 0.25), THEMES[it.id] || '#0F5B43']} ring={ring}><Ionicons name={(THEME_ICON[it.id] || 'color-palette') as any} size={size * 0.48} color="#fff" /></Glossy>;
-if (it.k === 'badge') return <BadgeMedal id={it.e} size={size} ring={ring} />;
-// Avatar: farbiger Ring in der Farbe des Tiers mit weichem, farbigem Schatten
-const rc = AV_RING[norm(it.e)] || '#7C93A8';
-return (
-<View style={[x.glossShadow, { borderRadius: size / 2, shadowColor: rc }]}>
-<View style={{ width: size, height: size, borderRadius: size / 2, padding: 3, backgroundColor: on ? C.mint : rc, alignItems: 'center', justifyContent: 'center' }}>
-<View style={{ borderRadius: size / 2, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' }}><Avatar id={it.e} size={size - 10} /></View>
-</View>
-</View>
-);
+if (it.k === 'freeze') return <Tile size={size} color="#3B93F5" icon="snow" on={on} />;
+if (it.k === 'heart') return <Tile size={size} color="#EF5A45" icon="heart" on={on} />;
+if (it.k === 'badge') return <BadgeMedal id={it.e} size={size} on={on} />;
+return <AvatarRing id={it.e} size={size} color={on ? C.accent : undefined} />;
 }
 
 // Kategorie-Reiter im Shop: groß, waagerecht scrollbar, die Markierung gleitet mit einer Feder zum gewählten Reiter
@@ -164,15 +142,17 @@ const tabSpring = { damping: 20, stiffness: 230, mass: 0.6 };
 function ShopTabs({ cat, onChange }: { cat: string; onChange: (k: string) => void }) {
 const [lay, setLay] = useState<Record<string, { x: number; w: number }>>({});
 const left = useSharedValue(0), width = useSharedValue(0);
+const sv = useRef<any>(null);
 const cur = lay[cat];
 useEffect(() => {
 if (!cur) return;
 if (width.value === 0) { left.value = cur.x; width.value = cur.w; return; } // erstes Zeichnen: ohne Sprung
 left.value = withSpring(cur.x, tabSpring); width.value = withSpring(cur.w, tabSpring);
+sv.current?.scrollTo({ x: Math.max(0, cur.x - 60), animated: true }); // auf schmalen Handys ganz ins Bild holen
 }, [cur?.x, cur?.w]);
 const pill = useAnimatedStyle(() => ({ width: width.value, transform: [{ translateX: left.value }] }));
 return (
-<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, marginBottom: 4, flexGrow: 0 }} contentContainerStyle={{ flexGrow: 1 }}>
+<ScrollView ref={sv} horizontal showsHorizontalScrollIndicator={false} style={x.tabScroll} contentContainerStyle={{ flexGrow: 1 }}>
 <View style={x.tabs}>
 {cur ? <Animated.View pointerEvents="none" style={[x.tabPill, pill]} /> : null}
 {SHOP_TABS.map(([k, t]) => (
@@ -189,22 +169,64 @@ style={({ pressed }) => [x.tab, pressed && cat !== k && { opacity: 0.6 }]}>
 }
 
 // ---------- Shop ----------
+// Ein Theme im Shop: seine Landschaft, darauf ein Balken und ein Knopf in seinen Farben. So sieht man vor dem Kauf, was man bekommt.
+// look = wird gerade anprobiert, onPic = Antippen des Bildes, children = der Knopf zum Kaufen oder Nutzen
+function ThemeCard({ it, on, look, onPic, children }: { it: ShopItem; on: boolean; look: boolean; onPic: () => void; children: any }) {
+const t = themeOf(it.id);
+return (
+<View style={[x.th, (on || look) && { borderColor: C.accent }]}>
+<SpringPressable onPress={onPic} haptic={false} accessibilityLabel={it.n + ', Vorschau'} style={x.thPic}>
+<SceneFill id={it.id} />
+<View style={x.thTag}>{on || look ? <View style={x.thTagIn}><Ionicons name={on ? 'checkmark' : 'eye'} size={12} color="#fff" /><Text style={x.thTagT}>{on ? 'Aktiv' : 'Vorschau'}</Text></View> : null}</View>
+<View style={x.thUi}>
+<View style={x.thBar}><View style={x.thFill}><Grad colors={t.bar} /></View></View>
+<View style={x.thGo}><Grad colors={t.cta} dir="xy" /><View><Ionicons name="arrow-forward" size={13} color={t.onLime} /></View></View>
+</View>
+</SpringPressable>
+<View style={x.thTxt}>
+<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+<Ionicons name={t.icon as any} size={15} color={prefs.dark ? t.lime : t.light.accent} />
+<Text style={[x.rn, { flexShrink: 1 }]} numberOfLines={1}>{it.n}</Text>
+</View>
+<Text style={[x.rd, { marginTop: 1 }]} numberOfLines={1}>{it.d}</Text>
+{children}
+</View>
+</View>
+);
+}
+
 // Kaufen bucht der Server (Münzen werden dort geprüft und abgezogen). Schon gekaufte Items nur auswählen.
 const cons = (k: string) => k === 'freeze' || k === 'heart'; // Verbrauchsgüter: werden gekauft, nicht ausgerüstet
 function Shop({ P, upd, act }: any) {
 const [cat, setCat] = useState('all'); // Filter: all, avatar, theme, badge
 const [busy, setBusy] = useState<string | null>(null);
+const [look, setLook] = useState<string | null>(null); // Theme, das gerade nur anprobiert wird
+const sw = useWindowDimensions().width, cols = sw >= 960 ? 6 : sw >= 640 ? 4 : sw >= 480 ? 3 : 2; // Spalten der Themes, bei 12 Themes gehen alle Reihen auf
+const wear = (id: string | null) => { setLook(id); tryTheme(id); };
+useEffect(() => () => tryTheme(null), []); // Shop zu: wieder das eigene Theme
 const val = slotValue;
+const owns = (it: ShopItem) => !cons(it.k) && (P.owned.includes(it.id) || FREE.has(it.id));
 const tap = async (it: ShopItem) => {
-const has = P.owned.includes(it.id) || FREE.has(it.id);
-if (!cons(it.k) && has) { upd({ [it.k]: val(it) }); return; }
+if (owns(it)) { upd({ [it.k]: val(it) }); if (look) wear(null); return; }
 if (it.k === 'heart' && heartsView().hearts >= MAX_HEARTS) { feedback.nope(); return; } // Leben sind schon voll
 if (P.coins < it.c) { feedback.nope(); return; }
 setBusy(it.id);
 const r = await act.shop(it.id);
 setBusy(null);
+if (r && it.k === 'theme') wear(null); // gekauft: ab jetzt ist es das eigene Theme
 if (r && it.k === 'heart') Hearts.fill();
 sound(r ? 'coin' : 'bad');
+};
+// Knopf eines Artikels: Preis, „Nutzen“ oder „Aktiv“. Reichen die Münzen noch nicht, ist der Preis blass.
+const button = (it: ShopItem, on: boolean, style?: any) => {
+const has = owns(it), poor = !has && P.coins < it.c;
+return (
+<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, has && { backgroundColor: on ? C.accent : C.tile2 }, poor && { backgroundColor: C.tile }, style, busy === it.id && { opacity: 0.5 }]}
+accessibilityLabel={it.n + (on ? ', aktiv' : has ? ', nutzen' : ', kaufen für ' + it.c + ' Münzen')}>
+{has ? (on ? <Ionicons name="checkmark" size={16} color={C.onAccent} /> : null) : <View style={[x.coin, poor && { opacity: 0.55 }]}><Ionicons name="cash" size={11} color="#3A2600" /></View>}
+<Text style={[x.buyT, has && { color: on ? C.onAccent : C.ink }, poor && { color: C.mute }]}>{has ? (on ? 'Aktiv' : 'Nutzen') : it.c}</Text>
+</SpringPressable>
+);
 };
 return (
 <View>
@@ -222,46 +244,79 @@ return (
 <View style={x.wSep} />
 <View style={x.wItem}>
 <AvatarRing id={P.avatar} size={40} />
-{P.badge ? <BadgeMedal id={P.badge} size={26} /> : <Text style={x.wL}>Du</Text>}
+{P.badge ? <BadgeMedal id={P.badge} size={28} /> : <Text style={x.wL}>Du</Text>}
 </View>
 </View>
 <ShopTabs cat={cat} onChange={setCat} />
 {/* key={cat}: beim Wechsel der Kategorie blenden die Artikel neu und gestaffelt ein */}
 <View key={cat}>
-{[['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => (
+{[['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => {
+const items = ITEMS.filter((it) => (k === 'freeze' ? cons(it.k) : it.k === k));
+const active = (it: ShopItem) => !cons(it.k) && norm(P[it.k]) === val(it);
+return (
 <View key={k}>
 {cat === 'all' && <Text style={x.shHead}>{t.toUpperCase()}</Text>}
-{ITEMS.filter((it) => (k === 'freeze' ? cons(it.k) : it.k === k)).map((it, idx) => {
-const has = P.owned.includes(it.id) || FREE.has(it.id), on = !cons(it.k) && norm(P[it.k]) === val(it);
-return (
+{k === 'theme' ? (
+<>
+<Text style={x.thHint}>Ein Theme färbt die ganze App. Tippe auf ein Bild, um es anzuprobieren.</Text>
+<View style={x.thGrid}>
+{items.map((it, idx) => (
+<FadeUp key={it.id} i={idx} style={[x.thWrap, { width: `${Math.floor(10000 / cols) / 100}%` }]}>
+{/* Gekaufte Themes wählt das Bild direkt aus, die anderen zeigt es nur in der Vorschau. Münzen kostet erst der Knopf. */}
+<ThemeCard it={it} on={active(it) && !look} look={look === it.id} onPic={() => { if (owns(it)) tap(it); else { feedback.tap(); wear(look === it.id ? null : it.id); } }}>
+{button(it, active(it), x.thBuy)}
+</ThemeCard>
+</FadeUp>
+))}
+</View>
+</>
+) : items.map((it, idx) => (
 <FadeUp key={it.id} i={idx}>
-<View style={[x.row, on && { borderColor: C.mint }]}>
+<View style={[x.row, active(it) && { borderColor: C.accent }]}>
 {/* Antippen des Bildes wirkt wie der Knopf rechts und federt dabei */}
-<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} accessibilityLabel={it.n}><ShopArt it={it} size={64} on={on} /></SpringPressable>
+<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} accessibilityLabel={it.n}><ShopArt it={it} size={60} on={active(it)} /></SpringPressable>
 <View style={{ flex: 1 }}><Text style={x.rn}>{it.n}</Text><Text style={x.rd}>{it.d}</Text></View>
-<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, !cons(it.k) && has && { backgroundColor: on ? C.mint : C.tile2 }, busy === it.id && { opacity: 0.5 }]}>
-{!cons(it.k) && has ? (on ? <Ionicons name="checkmark-circle" size={16} color="#0B1A12" /> : null) : it.c ? <View style={x.coin}><Ionicons name="cash" size={11} color="#3A2600" /></View> : null}
-<Text style={[x.buyT, !cons(it.k) && has && !on && { color: C.ink }, on && { color: '#0B1A12' }]}>{!cons(it.k) && has ? (on ? 'Aktiv' : 'Nutzen') : (it.c ? String(it.c) : 'Gratis')}</Text>
-</SpringPressable>
+{button(it, active(it))}
 </View>
 </FadeUp>
+))}
+</View>
 );
 })}
-</View>
-))}
 </View>
 </View>
 );
 }
 
-
-export function XPBar({ value, max = 100, dark }: { value: number; max?: number; dark?: boolean }) {
-const p = useSharedValue(0);
-useEffect(() => { p.value = withTiming(Math.max(0, Math.min(1, value / max)), { duration: 900, easing: Easing.out(Easing.cubic) }); }, [value, max]);
-const fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
+// Fortschrittsbalken in den Farben des Themes (lib/themes.ts). dark = auf dunklen Karten.
+// big = die Fassung der Level-Karte: mit Lichtpunkt an der Spitze und einem Schimmer, der ab und zu durchläuft.
+// Der farbige Teil ist immer so breit wie der ganze Balken und wird nur verschoben. Das läuft flüssiger, als die Breite zu ändern.
+export function XPBar({ value, max = 100, dark, big }: { value: number; max?: number; dark?: boolean; big?: boolean }) {
+const h = big ? 14 : 12, full = StyleSheet.absoluteFill;
+const still = useReducedMotion();
+const [w, setW] = useState(0);
+const to = w && value > 0 ? Math.max(h / w, Math.min(1, value / max)) : 0; // auch der kleinste Fortschritt bleibt sichtbar
+const p = useSharedValue(0), run = useSharedValue(0);
+useEffect(() => { p.value = withTiming(to, { duration: 900, easing: Easing.out(Easing.cubic) }); }, [to]);
+useEffect(() => {
+if (!big || still) return;
+run.value = withRepeat(withDelay(3200, withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.quad) })), -1);
+return () => cancelAnimation(run);
+}, [big, still]);
+const move = useAnimatedStyle(() => ({ opacity: p.value > 0 ? 1 : 0, transform: [{ translateX: (p.value - 1) * w }] }));
+const shine = useAnimatedStyle(() => ({ transform: [{ translateX: -90 + run.value * (w + 90) }] }));
+const cols: string[] = dark ? C.barHi : C.bar;
 return (
-<View style={{ height: 12, borderRadius: 9, overflow: 'hidden', marginBottom: 6, backgroundColor: dark ? 'rgba(255,255,255,0.18)' : C.line }}>
-<Animated.View style={[{ height: '100%', borderRadius: 9, backgroundColor: dark ? C.lime : C.green }, fill]} />
+<View style={{ height: h, marginBottom: 6 }} onLayout={(e) => setW(e.nativeEvent.layout.width)} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.max(0, Math.min(1, value / max)) * 100)}>
+{big ? <Animated.View pointerEvents="none" style={[full, move]}><View style={x.barHalo}><Halo size={52} color={cols[2]} a={0.75} /></View></Animated.View> : null}
+<View style={[full, { borderRadius: h, overflow: 'hidden', backgroundColor: big ? 'rgba(4,6,10,0.5)' : dark ? 'rgba(255,255,255,0.16)' : C.line }]}>
+<Animated.View style={[full, { borderRadius: h, overflow: 'hidden' }, move]}>
+<Grad colors={cols} from={Math.min(0.97, 1 - to)} />
+{big ? <Animated.View style={[x.barShine, shine]}><Grad colors={[['#FFFFFF', 0], ['#FFFFFF', 0.55], ['#FFFFFF', 0]]} /></Animated.View> : null}
+{big ? <View style={x.barDot} /> : null}
+</Animated.View>
+{big ? <View style={[full, x.barEdge]} /> : null}
+</View>
 </View>
 );
 }
@@ -421,7 +476,6 @@ function More({ P, upd, extra, onSettings }: any) {
 // Ohne Konto prüft das Gerät das Passwort (lib/devLock.ts), mit Konto der Server.
 // bosses = Boss-Fights des Lernpfads, onBoss startet einen davon direkt (auch wenn er noch gesperrt ist)
 function DevTools({ P, upd, act, onReset, bosses = [], onBoss }: any) {
-  const off = prefs.dark ? '#4B5550' : '#B4B8BD';
   const [devOn, setDevOn] = useState(devUnlocked());
   const [infH, setInfH] = useState(Hearts.isInf());
   const [pw, setPw] = useState('');
@@ -474,10 +528,10 @@ function DevTools({ P, upd, act, onReset, bosses = [], onBoss }: any) {
       <Text style={x.p}>Test-Funktionen nur zum Entwickeln. Nichts davon gehört in die fertige App.</Text>
       <Text style={[x.setHead, { marginTop: 4 }]}>FREISCHALTEN</Text>
       {item('lock-open', C.green, 'Alle Lektionen freischalten', 'Alle Schlösser im Lernpfad sind offen.', undefined,
-        <Switch value={!!P.unlockAll} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => upd({ unlockAll: v })} />)}
+        <Toggle on={!!P.unlockAll} onChange={(v) => upd({ unlockAll: v })} />)}
       <Text style={x.setHead}>LEBEN</Text>
       {item('heart', '#EF5A45', 'Unendlich Leben', 'Fehler kosten keine Leben.', undefined,
-        <Switch value={infH} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => { Hearts.setInf(v); setInfH(v); }} />)}
+        <Toggle on={infH} onChange={(v) => { Hearts.setInf(v); setInfH(v); }} />)}
       {item('heart-circle', C.green, 'Leben auffüllen', 'Setzt die Leben sofort wieder auf 5.', () => Hearts.fill())}
       {bosses.length && onBoss ? <Text style={x.setHead}>BOSS-FIGHTS</Text> : null}
       {onBoss ? bosses.map((b: { id: string; label: string }) => item('skull', '#EF5A45', 'Boss ' + b.label, 'Direkt starten, auch wenn er noch gesperrt ist. Fragen aus allen Lektionen dieser Kapitel.', () => onBoss(b.id))) : null}
@@ -505,18 +559,17 @@ function ProfileCard({ P, user }: any) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <View>
           <Avatar id={P.avatar} size={64} />
-          {/* Profil-Badge als glänzende Medaille unten rechts am Avatar */}
-          {P.badge ? <View style={{ position: 'absolute', right: -8, bottom: -6 }}><BadgeMedal id={P.badge} size={32} ring={C.card} /></View> : null}
+          {/* Profil-Badge unten rechts am Avatar */}
+          {P.badge ? <View style={{ position: 'absolute', right: -8, bottom: -6 }}><BadgeMedal id={P.badge} size={34} ring={C.card} /></View> : null}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={x.mHead} numberOfLines={1}>{name}</Text>
           <Text style={[x.rd, { marginTop: 2 }]}>Level {xl} · {cur.n}</Text>
         </View>
       </View>
-      <View style={{ height: 10, borderRadius: 5, backgroundColor: C.line, marginTop: 16, overflow: 'hidden' }}>
-        <View style={{ height: 10, width: (Math.round(pct * 100) + '%') as any, backgroundColor: C.green, borderRadius: 5 }} />
-      </View>
-      <Text style={[x.rd, { marginTop: 6 }]}>{nxt ? P.xp + ' / ' + nxt.at + ' XP bis Level ' + (xl + 1) : P.xp + ' XP, höchstes Level'}</Text>
+      <View style={{ height: 16 }} />
+      <XPBar value={pct * 100} />
+      <Text style={x.rd}>{nxt ? P.xp + ' / ' + nxt.at + ' XP bis Level ' + (xl + 1) : P.xp + ' XP, höchstes Level'}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         {stats.map(([ic, n, l]) => (
           <View key={l} style={{ flex: 1, alignItems: 'center', backgroundColor: C.bg, borderRadius: 16, paddingVertical: 12 }}>
@@ -530,14 +583,19 @@ function ProfileCard({ P, user }: any) {
   );
 }
 
+// Schalter in der Theme-Farbe, ausgeschaltet grau. activeThumbColor gibt es nur im Web: Sonst ist der Knopf dort immer türkis.
+export function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+const off = prefs.dark ? '#4B5550' : '#B4B8BD';
+return <Switch value={on} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={onChange} {...({ activeThumbColor: '#FFFFFF' } as object)} />;
+}
+
 function Settings({ P, cfg, user, onLogout, onDev }: any) {
-const off = prefs.dark ? '#4B5550' : '#B4B8BD'; // Farbe der Schalter im Aus-Zustand (grau)
 const [s, setS] = useState({ sound: prefs.sound, haptics: prefs.haptics, dark: !!prefs.dark });
 const row = (k: 'sound' | 'haptics' | 'dark', icon: any, t: string, d: string) => (
 <View style={x.row}>
 <Ionicons name={icon} size={24} color={C.green} />
 <View style={{ flex: 1 }}><Text style={x.rn}>{t}</Text><Text style={x.rd}>{d}</Text></View>
-<Switch value={s[k]} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={(v) => { if (k === 'dark') setDark(v); else setPref(k, v); setS({ ...s, [k]: v }); if (v && k === 'sound') sound('ok'); }} />
+<Toggle on={s[k]} onChange={(v) => { if (k === 'dark') setDark(v); else setPref(k, v); setS({ ...s, [k]: v }); if (v && k === 'sound') sound('ok'); }} />
 </View>
 );
 return (
@@ -647,7 +705,7 @@ q: { fontSize: 24, fontWeight: '900', color: C.ink, letterSpacing: -0.5, marginB
 opt: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 16, marginTop: 10 }, optT: { fontSize: 17, fontWeight: '600', color: C.ink },
 row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
 rn: { fontSize: 16, fontWeight: '800', color: C.ink }, rd: { fontSize: 13, color: C.mute }, rank: { width: 26, fontWeight: '900', color: C.mute, fontSize: 16 },
-buy: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.pill, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 }, buyT: { color: C.lime, fontWeight: '900', fontSize: 15 },
+buy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: C.tint, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 }, buyT: { color: C.green, fontWeight: '900', fontSize: 15 },
 coin: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFC94A', alignItems: 'center', justifyContent: 'center' },
 // Kontostand oben im Shop
 wallet: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, paddingVertical: 12, paddingHorizontal: 14, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
@@ -660,9 +718,29 @@ wSep: { width: 1, alignSelf: 'stretch', backgroundColor: C.line, marginVertical:
 statChip: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.card, paddingVertical: 5, paddingLeft: 5, paddingRight: 12, borderRadius: 99, borderWidth: 1.5, borderColor: C.line },
 statIc: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
 statT: { fontWeight: '900', color: C.ink, fontSize: 16.5 },
-glossShadow: { shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
+// Themes im Shop: Karten nebeneinander, oben die Landschaft
+thHint: { color: C.mute, fontSize: 13.5, lineHeight: 19, marginTop: 8 },
+thGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, marginTop: 4 },
+thWrap: { padding: 6 },
+th: { backgroundColor: C.card, borderRadius: 22, borderWidth: 2, borderColor: C.line, overflow: 'hidden' },
+thPic: { height: 108, overflow: 'hidden', backgroundColor: C.tile },
+thTag: { position: 'absolute', top: 9, left: 9 },
+thTagIn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 99, paddingVertical: 3, paddingLeft: 7, paddingRight: 9 },
+thTagT: { color: '#fff', fontSize: 11.5, fontWeight: '800' },
+thUi: { position: 'absolute', left: 11, right: 11, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+thBar: { flex: 1, height: 9, borderRadius: 9, backgroundColor: 'rgba(4,6,10,0.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', overflow: 'hidden' },
+thFill: { width: '66%', height: '100%', borderRadius: 9, overflow: 'hidden' },
+thGo: { width: 26, height: 26, borderRadius: 13, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+thTxt: { padding: 12 },
+thBuy: { paddingVertical: 9, marginTop: 10 },
+// Fortschrittsbalken der Level-Karte
+barHalo: { position: 'absolute', right: -19, top: -19 },
+barDot: { position: 'absolute', right: 3, top: 3, width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
+barShine: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 90 },
+barEdge: { borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
 seg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }, segF: { height: '100%', backgroundColor: C.deep },
-tabs: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 5, borderRadius: 19, backgroundColor: C.tile },
+tabScroll: { marginTop: 14, marginBottom: 4, flexGrow: 0, borderRadius: 19, backgroundColor: C.tile }, // Farbe und Rundung hier, damit die Leiste auch beim Scrollen rund bleibt
+tabs: { flexGrow: 1, flexDirection: 'row', gap: 4, padding: 5 },
 tab: { flexGrow: 1, paddingVertical: 13, paddingHorizontal: 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center', minWidth: 64 },
 tabPill: { position: 'absolute', top: 5, bottom: 5, left: 0, borderRadius: 14, backgroundColor: C.accent },
 tabT: { color: C.ink, fontWeight: '800', fontSize: 15.5 },

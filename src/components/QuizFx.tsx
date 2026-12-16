@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, type SharedValue, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Extras';
+import { Grad } from './ThemeArt';
 import { C, prefs } from '../lib/feedback';
 
 // Baukasten für alle Quizfragen im Lernpfad, egal welches Kapitel und welcher Fragetyp:
@@ -184,8 +185,8 @@ export function XpFloat({ text }: { text: string }) {
   }, []);
   const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: y.value }, { scale: s.value }] }));
   return (
-    <Animated.View pointerEvents="none" style={[st.xp, a]}>
-      <Ionicons name="flash" size={14} color="#10201A" /><Text style={st.xpT}>{text}</Text>
+    <Animated.View pointerEvents="none" style={[st.xp, { backgroundColor: C.lime }, a]}>
+      <Ionicons name="flash" size={14} color={C.onLime} /><Text style={[st.xpT, { color: C.onLime }]}>{text}</Text>
     </Animated.View>
   );
 }
@@ -278,7 +279,8 @@ export function QuizProgress({ value }: { value: number }) {
   const light = useAnimatedStyle(() => ({ opacity: glow.value }));
   return (
     <View onLayout={(e) => { w.value = e.nativeEvent.layout.width; }} style={[st.track, { backgroundColor: C.line }]}>
-      <Animated.View style={[st.fill, { backgroundColor: C.green }, fill]}>
+      <Animated.View style={[st.fill, fill]}>
+        <Grad colors={C.bar} from={Math.min(0.9, 1 - value / 100)} />
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }, light]} />
       </Animated.View>
     </View>
@@ -300,8 +302,8 @@ const st = StyleSheet.create({
   sweep: { position: 'absolute', top: -20, bottom: -20, left: 0, width: 110, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center' },
   sweepMid: { flex: 1, width: 62, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center' },
   sweepIn: { flex: 1, width: 22, backgroundColor: 'rgba(255,255,255,0.35)' },
-  xp: { position: 'absolute', right: 10, top: -12, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#D6F25A', borderRadius: 99, paddingVertical: 5, paddingHorizontal: 11, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
-  xpT: { color: '#10201A', fontSize: 14.5, fontWeight: '900' },
+  xp: { position: 'absolute', right: 10, top: -12, zIndex: 10, flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 99, paddingVertical: 5, paddingHorizontal: 11, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
+  xpT: { fontSize: 14.5, fontWeight: '900' },
   wave: { position: 'absolute', top: -2, left: -2, width: 24, height: 24, borderRadius: 12, borderWidth: 2.5, borderColor: '#FF4B3E' },
   minus: { position: 'absolute', top: 8, left: -3, width: 26, alignItems: 'center' },
   minusT: { color: '#FF5A4D', fontSize: 14, fontWeight: '900' },

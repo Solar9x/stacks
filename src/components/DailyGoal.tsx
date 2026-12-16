@@ -5,7 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
-import { C, onStyles, prefs } from '../lib/feedback';
+import { C, onStyles } from '../lib/feedback';
+import { alpha } from '../lib/themes';
 
 // Tagesziel auf der Übersicht: eigene Karte mit Fortschrittsring, freundlichem Satz und kleiner Feier, wenn es geschafft ist.
 // xp = heute gesammelte XP, goal = Tagesziel (einstellbar unter „Mehr“), onPress = Einstellungen öffnen.
@@ -58,10 +59,9 @@ export function DailyGoal({ xp, goal, onPress }: { xp: number; goal: number; onP
     Animated.spring(pop, { toValue: 1, friction: 4, tension: 110, useNativeDriver: ND }).start();
   }, [done]);
 
-  const dark = prefs.dark;
-  const grad: [string, string] = dark ? ['#D6F25A', '#5DDE9A'] : ['#8FD14F', '#1F9D6B'];
+  const grad: [string, string] = C.ring;
   const icon = done ? 'trophy' : xp > 0 ? 'flame' : 'flag';
-  const iconC = done ? (dark ? '#D6F25A' : '#1F9D6B') : xp > 0 ? '#FF8A3D' : C.mute;
+  const iconC = done ? C.accent : xp > 0 ? '#FF8A3D' : C.mute;
   return (
     <Tap onPress={onPress} style={[G.card, done && G.cardDone]} accessibilityLabel={'Tagesziel: ' + Math.min(xp, goal) + ' von ' + goal + ' XP'}>
       <View style={G.ringBox}>
@@ -96,7 +96,7 @@ export function DailyGoal({ xp, goal, onPress }: { xp: number; goal: number; onP
         <Text style={G.big}>{Math.min(xp, goal)}<Text style={G.of}> von {goal} XP</Text></Text>
         <Text style={G.line}>{cheer(xp, goal)}</Text>
         <View style={G.bonus}>
-          <Ionicons name="cash" size={14} color={dark ? C.lime : C.green} />
+          <Ionicons name="cash" size={14} color={C.accent} />
           <Text style={G.bonusT}>{done ? '+5 Münzen Tagesbonus' : 'Bonus: +5 Münzen'}</Text>
         </View>
       </View>
@@ -106,7 +106,7 @@ export function DailyGoal({ xp, goal, onPress }: { xp: number; goal: number; onP
 
 const mkG = () => StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: C.card, borderRadius: 26, borderWidth: 1, borderColor: C.line, paddingVertical: 18, paddingHorizontal: 18, marginTop: 14 },
-  cardDone: { backgroundColor: C.okBg, borderColor: prefs.dark ? 'rgba(214,242,90,0.35)' : 'rgba(31,157,107,0.35)' },
+  cardDone: { backgroundColor: C.tint, borderColor: alpha(C.accent, 0.35) },
   ringBox: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: SIZE + 22, height: SIZE + 22, borderRadius: (SIZE + 22) / 2 },
   ringIc: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },

@@ -27,11 +27,11 @@ function Spark({ data, base, h = 96 }: { data: number[]; base: number; h?: numbe
     <View style={{ height: h }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {w > 0 && (
         <Svg width={w} height={h}>
-          <Defs><LinearGradient id="pf" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#D7F26B" stopOpacity="0.4" /><Stop offset="1" stopColor="#D7F26B" stopOpacity="0" /></LinearGradient></Defs>
+          <Defs><LinearGradient id="pf" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={C.lime} stopOpacity="0.4" /><Stop offset="1" stopColor={C.lime} stopOpacity="0" /></LinearGradient></Defs>
           <Line x1="0" x2={w} y1={by} y2={by} stroke="rgba(255,255,255,0.28)" strokeDasharray="4 5" />
           {n > 1 && <Path d={d + ` L${L.x} ${h} L${P[0].x} ${h} Z`} fill="url(#pf)" />}
-          <Path d={d} stroke="#D7F26B" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          <Circle cx={L.x} cy={L.y} r={5.5} fill="#fff" stroke="#D7F26B" strokeWidth={3} />
+          <Path d={d} stroke={C.lime} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <Circle cx={L.x} cy={L.y} r={5.5} fill="#fff" stroke={C.lime} strokeWidth={3} />
         </Svg>
       )}
     </View>
@@ -152,8 +152,8 @@ export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, onScenarios
         <Text style={p.totalL}>GESAMTWERT</Text>
         <Text style={p.totalN}>{money(pf.total)}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
-          <Ionicons name={up ? 'caret-up' : 'caret-down'} size={18} color={up ? C.lime : '#FF9D8F'} />
-          <Text style={{ color: up ? C.lime : '#FF9D8F', fontWeight: '800' }}> {money(pf.totalPnl, 'EUR', { sign: true })} ({pct(pf.totalPnlPct)}) seit Start</Text>
+          <Ionicons name={up ? 'caret-up' : 'caret-down'} size={18} color={up ? C.up : '#FF9D8F'} />
+          <Text style={{ color: up ? C.up : '#FF9D8F', fontWeight: '800' }}> {money(pf.totalPnl, 'EUR', { sign: true })} ({pct(pf.totalPnlPct)}) seit Start</Text>
         </View>
         {pf.holdings.length > 0 && <Text style={p.day}>Heute {money(pf.dayChange, 'EUR', { sign: true })}</Text>}
         <View style={{ marginTop: 10 }}><Spark data={series} base={start} /></View>
@@ -188,7 +188,7 @@ export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, onScenarios
         </>
       )}
       <View style={p.coach}>
-        <View style={p.coachIc}><Ionicons name="bulb" size={20} color={C.green} /></View>
+        <View style={p.coachIc}><Ionicons name="bulb" size={20} color={C.onLime} /></View>
         <View style={{ flex: 1 }}>
           <Text style={p.coachT}>{tip.text}</Text>
           {tip.lesson && <Text style={p.link} onPress={() => onLearn(tip.lesson!)}>{tip.link}</Text>}
@@ -238,7 +238,7 @@ export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, onScenarios
       </View>
 
       <Tap onPress={onScenarios} style={p.sc}>
-        <View style={p.scIc}><Ionicons name="play-forward" size={26} color={C.deep} /></View>
+        <View style={p.scIc}><Ionicons name="play-forward" size={26} color={C.onLime} /></View>
         <View style={{ flex: 1 }}>
           <Text style={p.scT}>Übungs-Szenarien</Text>
           <Text style={p.scS}>Spule ein ganzes Börsenjahr in Minuten vor. Mit simulierten Kursen, getrennt von deinem Depot.</Text>

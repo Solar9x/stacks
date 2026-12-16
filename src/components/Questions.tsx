@@ -196,7 +196,7 @@ function MatchPairs({ q, onWrong, onSolved, lesson }: Props<Match>) {
       return (
         <RiseIn key={side + p} delay={STEP * (row + 1) + (side === 'r' ? 30 : 0)} style={Q.cellWrap}>
           <Key state={st} radius={16} okColor={[col, col]} disabled={ok} label={label} onPress={() => { if (side === 'r' && sel !== null) return pickR(p); feedback.tap(); if (side === 'l') pickL(p); }}
-            base={isSel ? C.okBg : C.card} border={isSel ? C.green : C.line} edge={isSel ? C.green : C.tile3} face={Q.cellKey}>
+            base={isSel ? C.tint : C.card} border={isSel ? C.green : C.line} edge={isSel ? C.green : C.tile3} face={Q.cellKey}>
             <Text style={[Q.cellT, side === 'l' && { fontWeight: '800' }, (ok || bad) && { color: '#fff' }]}>{label}</Text>
             {ok && <Ionicons name="checkmark-circle" size={18} color="#fff" />}
           </Key>
@@ -239,7 +239,7 @@ const mkQ = () => StyleSheet.create({
   w: { color: C.ink, fontSize: 20, fontWeight: '800', lineHeight: 28 },
   slot: { minWidth: 100, height: 42, paddingHorizontal: 12, borderRadius: 12, borderWidth: 2, borderStyle: 'dashed', borderColor: C.mute, alignItems: 'center', justifyContent: 'center' },
   slotOn: { borderStyle: 'solid', borderColor: C.line, backgroundColor: C.tile },
-  slotSel: { borderStyle: 'solid', borderColor: C.green, backgroundColor: C.okBg },
+  slotSel: { borderStyle: 'solid', borderColor: C.green, backgroundColor: C.tint },
   slotOk: { borderStyle: 'solid', borderColor: C.mint, backgroundColor: C.okBg },
   slotBad: { borderStyle: 'solid', borderColor: C.coral, backgroundColor: C.badBg },
   slotT: { color: C.ink, fontSize: 18, fontWeight: '800' },
@@ -256,7 +256,7 @@ const mkQ = () => StyleSheet.create({
   cellWrap: { marginBottom: 10 },
   cell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 64, backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderBottomWidth: 2, borderBottomColor: C.tile3, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 10 },
   cellKey: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 64, paddingHorizontal: 10, paddingVertical: 10 },
-  cellSel: { borderColor: C.green, borderBottomColor: C.green, backgroundColor: C.okBg },
+  cellSel: { borderColor: C.green, borderBottomColor: C.green, backgroundColor: C.tint },
   cellBad: { borderColor: C.coral, borderBottomColor: C.coral, backgroundColor: C.badBg },
   cellT: { flexShrink: 1, color: C.ink, fontSize: 15, fontWeight: '600', lineHeight: 20, textAlign: 'center' },
 });

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Avatar, Text } from './Extras';
+import { Grad } from './ThemeArt';
 import { C, feedback, onStyles } from '../lib/feedback';
 import { LOCAL_MODE } from '../lib/localMode';
 
@@ -44,7 +45,7 @@ function Mark() {
   return (
     <View style={n.mark}>
       <View style={[n.bar, { width: 14, backgroundColor: C.accent }]} />
-      <View style={[n.bar, { width: 10, marginTop: 3, backgroundColor: C.mint }]} />
+      <View style={[n.bar, { width: 10, marginTop: 3, backgroundColor: C.accent2 }]} />
       <View style={[n.bar, { width: 6, marginTop: 3, opacity: 0.45 }]} />
     </View>
   );
@@ -149,8 +150,8 @@ export function Sidebar({ collapsed, onToggle, active, onSelect, name, avatar, l
   );
 }
 
-// Untere Leiste auf dem Handy: Lernen, Märkte und Zeitreise (mit Konto: Depot) (dunkle Pille, aktiver Reiter in Limette).
-// Die Limetten-Markierung gleitet mit einer Feder zum gewählten Reiter, wie bei iOS.
+// Untere Leiste auf dem Handy: Lernen, Märkte und Zeitreise (mit Konto: Depot) (dunkle Pille, aktiver Reiter in den Farben des Themes).
+// Die Markierung gleitet mit einer Feder zum gewählten Reiter, wie bei iOS.
 const B_PAD = 8, B_GAP = 6;
 export function BottomTabs({ active, onSelect }: { active: 'learn' | 'markets' | 'depot'; onSelect: (id: 'home' | 'markets' | 'depot') => void }) {
   const items = [
@@ -167,10 +168,10 @@ export function BottomTabs({ active, onSelect }: { active: 'learn' | 'markets' |
   return (
     <View style={n.bottomWrap}>
       <View style={n.bottom} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-        {w > 0 && <Reanimated.View pointerEvents="none" style={[n.bPill, pill]} />}
+        {w > 0 && <Reanimated.View pointerEvents="none" style={[n.bPill, pill]}><Grad colors={C.cta} dir="xy" /></Reanimated.View>}
         {items.map(({ k, id, label, Icon }) => {
           const on = active === k;
-          const col = on ? '#10201A' : 'rgba(255,255,255,0.62)';
+          const col = on ? C.onLime : 'rgba(255,255,255,0.68)';
           return (
             <Pressable key={k} onPress={() => { if (!on) feedback.tap(); onSelect(id); }} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}
               style={({ pressed }) => [n.bTab, pressed && !on && { opacity: 0.6 }]}>
@@ -277,7 +278,7 @@ const mkN = () => StyleSheet.create({
   mobile: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg },
   bottomWrap: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10, backgroundColor: C.bg },
   bottom: { flexDirection: 'row', backgroundColor: C.pill, borderRadius: 99, padding: B_PAD, gap: B_GAP },
-  bPill: { position: 'absolute', top: B_PAD, bottom: B_PAD, left: B_PAD, borderRadius: 99, backgroundColor: C.lime },
+  bPill: { position: 'absolute', top: B_PAD, bottom: B_PAD, left: B_PAD, borderRadius: 99, overflow: 'hidden', backgroundColor: C.lime },
   bTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 52, borderRadius: 99 },
   bTxt: { fontSize: 15.5, fontWeight: '800', letterSpacing: -0.2 },
   mobileT: { color: C.ink, fontSize: 16, fontWeight: '700', flex: 1 },

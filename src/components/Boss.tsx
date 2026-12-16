@@ -63,8 +63,8 @@ const KIND: Record<string, string> = { tf: 'Wahr oder falsch', fill: 'Lückentex
 const mood = (hp: number) => (hp > 60 ? { c: '#FF5A4A', t: 'Der Boss ist noch stark.' } : hp > 30 ? { c: '#FF9A3D', t: 'Der Boss wackelt!' } : { c: '#FF3D7F', t: 'Gleich geschafft!' });
 
 // Funken beim Treffer, Konfetti beim Sieg, Strahlen hinter dem Pokal, Striche im Lebensbalken
-const SPARKS = Array.from({ length: 12 }, (_, i) => ({ a: i * 30 + (i % 2 ? 9 : -9), d: [92, 74, 60][i % 3], c: ['#D6F25A', '#FFC94A', '#FFFFFF'][i % 3], w: i % 2 ? 14 : 9 }));
-const CONFETTI = Array.from({ length: 22 }, (_, i) => ({ x: (i * 37 + 7) % 96, s: (i % 7) * 0.05, c: ['#D6F25A', '#FFC94A', '#5DDE9A', '#2F80ED', '#FF8A7A', '#FFFFFF'][i % 6], w: i % 3 ? 8 : 12, h: i % 3 ? 14 : 8, r: i % 2 ? 1 : -1 }));
+const SPARKS = Array.from({ length: 12 }, (_, i) => ({ a: i * 30 + (i % 2 ? 9 : -9), d: [92, 74, 60][i % 3], w: i % 2 ? 14 : 9 }));
+const CONFETTI = Array.from({ length: 22 }, (_, i) => ({ x: (i * 37 + 7) % 96, s: (i % 7) * 0.05, w: i % 3 ? 8 : 12, h: i % 3 ? 14 : 8, r: i % 2 ? 1 : -1 }));
 const RAYS = Array.from({ length: 12 }, (_, i) => i * 15);
 const TICKS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 
@@ -507,17 +507,17 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
                 body={{ opacity: A.bossO, transform: [{ translateX: A.bossX }, { rotate: ip(A.bossX, [-16, 16], ['-9deg', '9deg']) }, { scale: A.bossS }] }}>
                 <View pointerEvents="none" style={B.fx}>
                   {(f.mult >= 2 ? [-32, 32] : [-32]).map((r) => (
-                    <Animated.View key={r} style={[B.slash, { backgroundColor: big ? '#D6F25A' : '#FFFFFF', opacity: ip(A.slash, [0, 0.05, 0.5, 1], [0, 1, 0.9, 0]), transform: [{ rotate: r + 'deg' }, { scaleX: ip(A.slash, [0, 0.35, 1], [0.05, 1, 1.05]) }] }]} />
+                    <Animated.View key={r} style={[B.slash, { backgroundColor: big ? C.lime : '#FFFFFF', opacity: ip(A.slash, [0, 0.05, 0.5, 1], [0, 1, 0.9, 0]), transform: [{ rotate: r + 'deg' }, { scaleX: ip(A.slash, [0, 0.35, 1], [0.05, 1, 1.05]) }] }]} />
                   ))}
                   {SPARKS.map((s, i) => (
-                    <Animated.View key={i} style={{ position: 'absolute', width: s.w, height: 4, borderRadius: 2, backgroundColor: s.c, opacity: ip(A.burst, [0, 0.08, 0.7, 1], [0, 1, 1, 0]), transform: [{ rotate: s.a + 'deg' }, { translateX: ip(A.burst, [0, 1], [12, s.d]) }, { scaleX: ip(A.burst, [0, 1], [1.4, 0.4]) }] }} />
+                    <Animated.View key={i} style={{ position: 'absolute', width: s.w, height: 4, borderRadius: 2, backgroundColor: [C.lime, '#FFC94A', '#FFFFFF'][i % 3], opacity: ip(A.burst, [0, 0.08, 0.7, 1], [0, 1, 1, 0]), transform: [{ rotate: s.a + 'deg' }, { translateX: ip(A.burst, [0, 1], [12, s.d]) }, { scaleX: ip(A.burst, [0, 1], [1.4, 0.4]) }] }} />
                   ))}
                 </View>
               </BossBody>
               {bubble}
               <Animated.View pointerEvents="none" style={[B.dmg, { opacity: ip(A.pop, [0, 0.06, 0.72, 1], [0, 1, 1, 0]), transform: [{ translateY: ip(A.pop, [0, 1], [16, -40]) }, { scale: A.pop.interpolate({ inputRange: [0, 0.16, 0.32, 1], outputRange: [0.3, 1.5, 1, 0.94] }) }, { rotate: '-8deg' }] }]}>
-                <Text style={[B.dmgT, big && { color: '#D6F25A', fontSize: 50 }]}>-{f.dmg}</Text>
-                {f.mult >= 2 ? <View style={[B.dmgTag, big && { backgroundColor: '#D6F25A' }]}><Text style={B.dmgTagT}>{big ? 'Volltreffer x3' : 'Combo x2'}</Text></View> : null}
+                <Text style={[B.dmgT, big && { color: C.lime, fontSize: 50 }]}>-{f.dmg}</Text>
+                {f.mult >= 2 ? <View style={[B.dmgTag, big && { backgroundColor: C.lime }]}><Text style={B.dmgTagT}>{big ? 'Volltreffer x3' : 'Combo x2'}</Text></View> : null}
               </Animated.View>
               <Animated.View pointerEvents="none" style={[B.splash, { opacity: ip(A.splash, [0, 0.4, 1.5, 2], [0, 1, 1, 0]), transform: [{ scale: A.splash.interpolate({ inputRange: [0, 1, 2], outputRange: [0.3, 1, 1.5] }) }] }]}>
                 <Text style={B.splashT}>Los geht's!</Text>
@@ -542,9 +542,9 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
               </Animated.View>
               <Text style={[B.comboL, lost && { color: '#FF8A7A' }]} numberOfLines={1}>{lost ? 'Combo weg' : f.combo >= 2 ? f.combo + ' in Folge' : 'Combo'}</Text>
               <View style={[B.segs, { flex: 1, marginTop: 0 }]}>
-                {[1, 2, 3, 4, 5].map((i) => <View key={i} style={[B.seg, i <= Math.min(f.combo, 5) && { backgroundColor: i >= 5 ? '#D6F25A' : i >= 3 ? '#FFC94A' : '#FF9A3D' }]} />)}
+                {[1, 2, 3, 4, 5].map((i) => <View key={i} style={[B.seg, i <= Math.min(f.combo, 5) && { backgroundColor: i >= 5 ? C.lime : i >= 3 ? '#FFC94A' : '#FF9A3D' }]} />)}
               </View>
-              <Animated.View style={[B.mult, cm >= 2 && { backgroundColor: cm >= 3 ? '#D6F25A' : '#FFC94A' }, { transform: [{ scale: A.pulse }] }]}>
+              <Animated.View style={[B.mult, cm >= 2 && { backgroundColor: cm >= 3 ? C.lime : '#FFC94A' }, { transform: [{ scale: A.pulse }] }]}>
                 <Text style={[B.multT, cm >= 2 && { color: '#1A1205' }]}>x{cm}</Text>
               </Animated.View>
             </View>
@@ -563,7 +563,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
           <View style={B.qCardF}>
             <Text style={B.qL}>Frage {f.asked}{KIND[kind] ? ' · ' + KIND[kind] : ''}</Text>
             {/* Fachbegriffe wie in den Lektionen antippbar, außer denen, nach denen gefragt wird (sonst stünde die Lösung in der Erklärung) */}
-            <TermText text={q.q} block={blockTerms(q)} style={B.qTF} linkStyle={{ color: '#D6F25A' }} />
+            <TermText text={q.q} block={blockTerms(q)} style={B.qTF} linkStyle={{ color: C.lime }} />
           </View>
           {kind === 'mc' ? (
             <View>
@@ -615,7 +615,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
             <Animated.View
               key={i}
               style={{
-                position: 'absolute', top: 0, left: (c.x + '%') as any, width: c.w, height: c.h, borderRadius: 2, backgroundColor: c.c,
+                position: 'absolute', top: 0, left: (c.x + '%') as any, width: c.w, height: c.h, borderRadius: 2, backgroundColor: [C.lime, '#FFC94A', C.accent2, '#2F80ED', '#FF8A7A', '#FFFFFF'][i % 6],
                 opacity: ip(A.conf, [0, c.s + 0.001, c.s + 0.03, 0.9, 1], [0, 0, 1, 1, 0]),
                 transform: [{ translateY: ip(A.conf, [c.s, c.s + 0.65], [-30, 560]) }, { translateX: ip(A.conf, [0, 0.5, 1], [0, c.r * 16, 0]) }, { rotate: ip(A.conf, [0, 1], ['0deg', c.r * 540 + 'deg']) }],
               }}
@@ -694,7 +694,7 @@ const mkB = () => StyleSheet.create({
   dmgTag: { backgroundColor: '#FFC94A', borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, marginTop: -2 },
   dmgTagT: { color: '#1A1205', fontSize: 12, fontWeight: '900' },
   splash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  splashT: { color: '#D6F25A', fontSize: 44, fontWeight: '900', letterSpacing: -1.5, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 14, textShadowOffset: { width: 0, height: 4 } },
+  splashT: { color: C.lime, fontSize: 44, fontWeight: '900', letterSpacing: -1.5, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 14, textShadowOffset: { width: 0, height: 4 } },
   comboRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, paddingVertical: 6, paddingHorizontal: 8, marginTop: 4 },
   comboIc: { width: 32, height: 32, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   comboL: { color: '#fff', fontSize: 14, fontWeight: '800' },
@@ -761,7 +761,7 @@ const mkB = () => StyleSheet.create({
   stat: { flex: 1, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, paddingVertical: 12, alignItems: 'center' },
   statN: { color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.8, marginTop: 2 },
   statL: { color: C.mute, fontSize: 12.5, fontWeight: '800' },
-  gain: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.okBg, borderRadius: 99, paddingVertical: 9, paddingHorizontal: 16, marginTop: 14 },
+  gain: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.tint, borderRadius: 99, paddingVertical: 9, paddingHorizontal: 16, marginTop: 14 },
   gainT: { color: C.ink, fontWeight: '800', fontSize: 15 },
   confetti: { position: 'absolute', top: 0, left: 0, right: 0, height: 600 },
 });

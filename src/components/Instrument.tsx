@@ -282,7 +282,7 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
       <Section t="Dazu lernen" />
       {lessonsFor(type).map((l) => (
         <Tap key={l.id} onPress={() => onLearn(l.id)} style={i.learn}>
-          <View style={i.learnIc}><Ionicons name={l.icon as any} size={20} color={C.green} /></View>
+          <View style={i.learnIc}><Ionicons name={l.icon as any} size={20} color={C.onLime} /></View>
           <View style={{ flex: 1 }}><Text style={i.learnT}>{l.title}</Text><Text style={i.sub}>{l.min} Min · Lektion</Text></View>
           <Ionicons name="chevron-forward" size={18} color={C.mute} />
         </Tap>

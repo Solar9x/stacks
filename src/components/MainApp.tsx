@@ -4,10 +4,11 @@ import { router, usePathname } from 'expo-router';
 import { BackHandler, Animated, Dimensions, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Avatar, AvatarRing, Badge, BadgeMedal, Flame, XPBar, Hub, THEMES, Text } from './Extras';
+import { Avatar, AvatarRing, Badge, BadgeMedal, Flame, XPBar, Hub, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
+import { chapterColor, legible, mix } from '../lib/themes';
 import { FadeUp, SpringPressable as Tap } from './Spring';
 import { ChestModal, TreasureChest } from './Chest';
 import { Ranks } from './Ranks';
@@ -40,9 +41,10 @@ import { UNLOCK_LESSON } from '../lib/realMarket';
 import { LOCAL_MODE } from '../lib/localMode';
 import { ChapterBanner, ChapterTabs, NextBanner, PathMap } from './PathMap';
 import { GEO, bossScope as scopeOfBoss, buildChapters, buildNodes, chapterStats, currentChapter, unlocked, pathOrder } from '../lib/chapters';
-import type { PNode } from '../lib/chapters';
+import type { Chapter, PNode } from '../lib/chapters';
 import Depot from './Depot';
-import { LevelSheet, LevelUp } from './Levels';
+import { LevelCard, LevelSheet, LevelUp } from './Levels';
+import { TopGlow } from './ThemeArt';
 import { LEVELS, levelOf } from '../lib/levels';
 import { useDepot } from '../lib/depotStore';
 import { usePortfolio } from '../lib/portfolio';
@@ -121,27 +123,28 @@ return (
 <Svg width={w} height={h}>
 <Defs>
 <LinearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-<Stop offset="0" stopColor="#D7F26B" stopOpacity="0.45" />
-<Stop offset="1" stopColor="#D7F26B" stopOpacity="0" />
+<Stop offset="0" stopColor={C.lime} stopOpacity="0.45" />
+<Stop offset="1" stopColor={C.lime} stopOpacity="0" />
 </LinearGradient>
 </Defs>
 <Line x1="0" x2={w} y1={base} y2={base} stroke="rgba(255,255,255,0.25)" strokeDasharray="4 5" />
 {P.length > 1 && <Path d={d + ` L${L.x} ${h} L${P[0].x} ${h} Z`} fill="url(#fill)" />}
-<Path d={d} stroke="#D7F26B" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-<Circle cx={L.x} cy={L.y} r={7} fill="#fff" stroke="#D7F26B" strokeWidth={3} />
+<Path d={d} stroke={C.lime} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+<Circle cx={L.x} cy={L.y} r={7} fill="#fff" stroke={C.lime} strokeWidth={3} />
 </Svg>
 );
 }
 
 function Confetti({ k }: { k: number }) {
-const P = useRef(Array.from({ length: 40 }, (_, i) => ({ v: new Animated.Value(0), x: Math.random() * W, dx: (Math.random() - 0.5) * 140, d: 1400 + Math.random() * 1300, c: [C.lime, C.sun, C.coral, C.mint, '#fff'][i % 5], r: (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 400), w: 7 + Math.random() * 8 }))).current;
+const P = useRef(Array.from({ length: 40 }, (_, i) => ({ v: new Animated.Value(0), x: Math.random() * W, dx: (Math.random() - 0.5) * 140, d: 1400 + Math.random() * 1300, r: (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 400), w: 7 + Math.random() * 8 }))).current;
 useEffect(() => { if (k) P.forEach((p) => { p.v.setValue(0); Animated.timing(p.v, { toValue: 1, duration: p.d, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(); }); }, [k]);
 if (!k) return null;
+const cols = [C.lime, C.sun, C.coral, C.accent2, '#fff'];
 return (
 // overflow hidden: sonst machen Schnipsel am Rand die Seite im Browser breiter als den Bildschirm
 <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
 {P.map((p, i) => (
-<Animated.View key={i} style={{ position: 'absolute', top: 0, left: p.x, width: p.w, height: p.w * 1.6, borderRadius: 2, backgroundColor: p.c, opacity: p.v.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }), transform: [{ translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [-30, H] }) }, { translateX: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, p.dx] }) }, { rotate: p.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', p.r + 'deg'] }) }] }} />
+<Animated.View key={i} style={{ position: 'absolute', top: 0, left: p.x, width: p.w, height: p.w * 1.6, borderRadius: 2, backgroundColor: cols[i % 5], opacity: p.v.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 1, 0] }), transform: [{ translateY: p.v.interpolate({ inputRange: [0, 1], outputRange: [-30, H] }) }, { translateX: p.v.interpolate({ inputRange: [0, 1], outputRange: [0, p.dx] }) }, { rotate: p.v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', p.r + 'deg'] }) }] }} />
 ))}
 </View>
 );
@@ -172,7 +175,9 @@ return (
 );
 }
 
+// Farben der Lernkarten: jede Karte einer Lektion hat ihre eigene. Mit einem Theme aus dem Shop kommen sie aus dessen Palette.
 const PAL = [['#2F80ED', '#1F5FBF'], ['#EF5A45', '#C23F2E'], ['#E8A100', '#B87F00'], ['#1F9D6B', '#137552'], ['#8B5CF6', '#6D3FD6']];
+const cardColor = (i: number) => { const k = i % PAL.length; return chapterColor(C.theme, k, PAL.length, { color: PAL[k][0], edge: PAL[k][1] }); };
 
 // Bunte Kopf-Fläche der Lernkarten: Symbol springt rein und schwebt leicht
 function Hero({ icon, color }: any) {
@@ -375,7 +380,7 @@ const L = LESSONS[k], sv = (P.prog || {})[L.id];
 if (!savedValid(sv, L.cards.length, L.quiz.length)) return null;
 return { text: resumeText(sv, L.cards.length, L.quiz.length), prog: (sv.s === 'lesson' ? sv.step : L.cards.length + sv.qi) / (L.cards.length + L.quiz.length) };
 };
-const chapters = buildChapters(LESSONS.map((x) => x.id));
+const chapters: Chapter[] = buildChapters(LESSONS.map((x) => x.id)).map((c, i, all) => ({ ...c, ...chapterColor(C.theme, i, all.length, c) })); // Farben passend zum Theme
 const pathCtx = { lessons: LESSONS, isOpen, isDone, nextK, saved: savedInfo, claimed: (P.chests || []) as string[], bossLabel: (id: string) => scopeOfBoss(chapters, id)?.label ?? null };
 const actCh = chapters.find((c) => c.id === chap) || currentChapter(chapters, LESSONS, nextK);
 const actIdx = chapters.indexOf(actCh);
@@ -513,23 +518,13 @@ scrollRef.current?.scrollTo({ y, animated: true });
 const goal = P.dailyGoal || 30, dayXp = P.dayId === today() ? P.dayXp || 0 : 0;
 body = [
 <Appear key="top" i={0} style={s.top}>
+<TopGlow color={C.glow} a={C.glowA} inset={20} />
 {wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>Divito</Text></View>}
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
 <Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><AvatarRing id={P.avatar} size={40} />{P.badge ? <BadgeMedal id={P.badge} size={34} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
 <Appear key="lv" i={2} style={{ marginTop: 20 }}>
-<Tap onPress={() => setLvOpen(true)} style={[s.hero, { backgroundColor: THEMES[P.theme] || THEMES.wald, marginTop: 0, marginBottom: 0 }]}>
-<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-<View><Text style={s.heroL}>LEVEL {lvl}</Text><Text style={s.heroT}>{LEVELS[lvl - 1].n}</Text></View>
-<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="heart" size={22} color="#FF8A7A" /><Text style={s.heroH}>{hearts}</Text></View>
-</View>
-<View style={{ height: 14 }} />
-<Bar p={LEVELS[lvl] ? Math.max(0, Math.min(100, ((xp - LEVELS[lvl - 1].at) / (LEVELS[lvl].at - LEVELS[lvl - 1].at)) * 100)) : 100} dark />
-<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-<Text style={s.heroL}>{LEVELS[lvl] ? xp + ' / ' + LEVELS[lvl].at + ' XP' : xp + ' XP · Höchstes Level'}</Text>
-<View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Text style={s.heroL}>MEILENSTEINE</Text><Ionicons name="chevron-forward" size={14} color={C.lime} /></View>
-</View>
-</Tap>
+<LevelCard lvl={lvl} xp={xp} hearts={hearts} onPress={() => setLvOpen(true)} />
 {/* Tagesziel als eigene Karte (im selben Listen-Eintrag, damit die Kapitel-Tabs Index 7 behalten). Antippen öffnet „Mehr“, dort lässt sich das Ziel ändern. */}
 <DailyGoal xp={dayXp} goal={goal} onPress={() => setHubReq({ n: Date.now(), screen: 'more' })} />
 </Appear>,
@@ -560,7 +555,7 @@ body = [
 <ChapterTabs key="tabs" chapters={chapters} stats={chStats} activeId={actCh.id} onSelect={pickChapter} />,
 <Appear key={'path-' + actCh.id} i={4}>
 <ChapterBanner ch={actCh} n={actIdx + 1} stat={chStats[actIdx]} />
-<PathMap nodes={pathNodes} onPress={onNode} color={actCh.color} edge={actCh.edge} />
+<PathMap nodes={pathNodes} onPress={onNode} ch={actCh} />
 </Appear>,
 <Hub key="hub" P={P} upd={upd} act={act} cfg={cfg} user={store.user} onLogout={onLogout} settingsExtra={<ReminderRow streak={P.streak} />} onReset={resetPath}
 bosses={chapters.flatMap((c) => c.miles.filter((m) => m.kind === 'boss').map((m) => ({ id: m.id, label: scopeOfBoss(chapters, m.id)?.label || m.id })))}
@@ -568,39 +563,40 @@ onBoss={(id: string) => { const s = scopeOfBoss(chapters, id); setBossScope(s ? 
 <Text key="note" style={s.note}>Geld kann man lernen.</Text>,
 ];
 } else if (scr === 'lesson') {
-const l = cur.cards[step], pal = PAL[step % PAL.length], last = step >= cur.cards.length - 1;
+const l = cur.cards[step], pal = cardColor(step), last = step >= cur.cards.length - 1;
+const palT = legible(pal.color, mix(C.bg, pal.color, 0.12)); // dieselbe Farbe als Schrift auf dem Merke-Kasten
 body = (
 <View key={step}>
 <View style={s.topRow}><BackBtn onPress={() => setScr('home')} /><View style={{ flex: 1 }}><Bar p={((step + 1) / steps) * 100} /></View></View>
-<Hero icon={l.e} color={pal[0]} edge={pal[1]} />
+<Hero icon={l.e} color={pal.color} />
 <Appear i={1}>
 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 18 }}>
-<View style={[s.chip, { backgroundColor: pal[0], borderColor: pal[1] }]}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12, letterSpacing: 1.2 }}>KARTE {step + 1} VON {cur.cards.length}</Text></View>
+<View style={[s.chip, { backgroundColor: pal.color, borderColor: pal.edge }]}><Text style={{ color: pal.ink, fontWeight: '800', fontSize: 12, letterSpacing: 1.2 }}>KARTE {step + 1} VON {cur.cards.length}</Text></View>
 {/* Farbige Punkte: geschaffte Karten in ihrer Farbe, die aktuelle breiter */}
 <View style={{ flexDirection: 'row', gap: 5 }}>
-{cur.cards.map((_, i) => <View key={i} style={{ width: i === step ? 20 : 8, height: 8, borderRadius: 4, backgroundColor: i <= step ? PAL[i % PAL.length][0] : C.line }} />)}
+{cur.cards.map((_, i) => <View key={i} style={{ width: i === step ? 20 : 8, height: 8, borderRadius: 4, backgroundColor: i <= step ? legible(cardColor(i).color, C.bg, 3) : C.line }} />)}
 </View>
 </View>
 <Text style={[s.h2, { marginTop: 10 }]}>{l.t}</Text>
 </Appear>
 {/* Erklärtext mit farbigem Akzentstreifen links, statt einer grauen Textwand */}
 <Appear i={2} style={{ flexDirection: 'row', backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, marginTop: 14, overflow: 'hidden' }}>
-<View style={{ width: 6, backgroundColor: pal[0] }} />
+<View style={{ width: 6, backgroundColor: pal.color }} />
 <View style={{ flex: 1, padding: 16 }}>
 <GText style={[s.p, { marginTop: 0, opacity: 1, fontSize: 16.5, lineHeight: 25 }]}>{l.x}</GText>
 </View>
 </Appear>
 {/* Merke-Kasten: kräftiger Rahmen in der Kartenfarbe und ein Symbol-Kreis */}
-<Appear i={3} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pal[0] + '1F', borderRadius: 20, borderWidth: 2, borderColor: pal[0], padding: 14, marginTop: 12 }}>
-<View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: pal[0], alignItems: 'center', justifyContent: 'center' }}><Ionicons name="bulb" size={21} color="#fff" /></View>
+<Appear i={3} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pal.color + '1F', borderRadius: 20, borderWidth: 2, borderColor: pal.color, padding: 14, marginTop: 12 }}>
+<View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: pal.color, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="bulb" size={21} color={pal.ink} /></View>
 <View style={{ flex: 1 }}>
-<Text style={{ color: pal[0], fontWeight: '900', fontSize: 11.5, letterSpacing: 1.2 }}>MERKE</Text>
+<Text style={{ color: palT, fontWeight: '900', fontSize: 11.5, letterSpacing: 1.2 }}>MERKE</Text>
 <GText style={{ color: C.ink, fontWeight: '800', fontSize: 15.5, lineHeight: 21, marginTop: 1 }}>{l.fact}</GText>
 </View>
 </Appear>
 <Appear i={4}>
-<Tap onPress={() => (!last ? setStep(step + 1) : (setPick(null), setOk(false), setBad(false), setQi(0), setScr('quiz')))} style={[s.btn, { backgroundColor: pal[0], borderBottomColor: pal[1] }]}>
-<Text style={s.btnT}>{last ? 'Zum Quiz' : 'Weiter'}</Text>
+<Tap onPress={() => (!last ? setStep(step + 1) : (setPick(null), setOk(false), setBad(false), setQi(0), setScr('quiz')))} style={[s.btn, { backgroundColor: pal.color }]}>
+<Text style={[s.btnT, { color: pal.ink }]}>{last ? 'Zum Quiz' : 'Weiter'}</Text>
 </Tap>
 </Appear>
 </View>
@@ -620,7 +616,7 @@ body = (
 </View>
 {/* Nur der Teil unter dem Fortschritt wechselt mit der Frage, der Balken oben läuft durch */}
 <View key={qi}>
-<RiseIn style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: '#06281C', shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
+<RiseIn style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: C.dark, shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
 <Text style={{ color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.4 }}>{Q_LABEL[kind]}</Text>
 <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', lineHeight: 30, letterSpacing: -0.4, marginTop: 6 }}>{qq.q}</Text>
 </RiseIn>
@@ -669,7 +665,7 @@ body = (
 <TreasureChest
 key={'chest-' + cur.id + '-' + chestKey}
 rewards={[
-...(gain > 0 ? [{ icon: 'flash', color: C.lime, ink: '#10201A', value: gain, label: 'XP' }] : []),
+...(gain > 0 ? [{ icon: 'flash', color: C.lime, ink: C.onLime, value: gain, label: 'XP' }] : []),
 ...(gainCoins > 0 ? [{ icon: 'cash', color: '#FFC94A', ink: '#3A2600', value: gainCoins, label: 'Münzen' }] : []),
 ]}
 onOpened={() => setChestOpened(true)}
@@ -718,7 +714,7 @@ return (
 <View style={{ flex: 1 }}>
 {!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'Divito'} onOpen={() => setDrawer(true)} />}
 <ScreenFade k={fadeKey}>
-<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: !wide && scr === 'home' ? 112 : 56, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{body}</ScrollView>
+<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: !wide && scr === 'home' ? 112 : 56, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{Array.isArray(body) ? body : <><TopGlow color={C.glow} a={C.glowA} />{body}</>}</ScrollView>
 </ScreenFade>
 {!wide && scr === 'home' && <BottomTabs active={tab === 'depot' ? 'depot' : tab === 'markets' ? 'markets' : 'learn'} onSelect={go} />}
 {!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}
@@ -765,10 +761,6 @@ chip: { backgroundColor: C.card, paddingVertical: 7, paddingHorizontal: 13, bord
 chipT: { fontWeight: '800', color: C.ink, fontSize: 14 },
 hi: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
 sub: { fontSize: 14.5, color: C.mute, fontWeight: '600', marginTop: 2, lineHeight: 20 },
-hero: { backgroundColor: C.deep, borderRadius: 16, padding: 18, marginTop: 18, marginBottom: 6, borderWidth: 1, borderColor: C.line },
-heroL: { color: C.lime, fontSize: 11, fontWeight: '700', letterSpacing: 1.1 },
-heroT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.4, marginTop: 2 },
-heroH: { color: '#fff', fontSize: 20, fontWeight: '800' },
 secT: { fontSize: 20, fontWeight: '900', color: C.ink, letterSpacing: -0.4 },
 card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12, ...lift },
 cardT: { fontSize: 17, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },

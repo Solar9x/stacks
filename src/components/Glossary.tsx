@@ -48,7 +48,7 @@ function TermBody({ t, onClose, onRel }: { t: Term; onClose: () => void; onRel: 
   return (
     <>
       <View style={G.head}>
-        <View style={G.ic}><Ionicons name={(CAT_ICON[t.cat] || 'book') as any} size={26} color="#fff" /></View>
+        <View style={G.ic}><Ionicons name={(CAT_ICON[t.cat] || 'book') as any} size={26} color={C.onAccent} /></View>
         <View style={{ flex: 1 }}>
           <Text style={G.k}>{t.cat.toUpperCase()}</Text>
           <Text style={G.h}>{t.n}</Text>
@@ -200,7 +200,7 @@ const mkG = () => StyleSheet.create({
   inline: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)', zIndex: 50 },
   sheet: { maxHeight: '88%', backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  ic: { width: 52, height: 52, borderRadius: 17, backgroundColor: C.green, alignItems: 'center', justifyContent: 'center' },
+  ic: { width: 52, height: 52, borderRadius: 17, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   k: { color: C.green, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   h: { color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.6 },
   full: { color: C.mute, fontSize: 13.5, fontWeight: '600', marginTop: 1 },
@@ -208,7 +208,7 @@ const mkG = () => StyleSheet.create({
   short: { backgroundColor: C.deep, borderRadius: 22, padding: 16, marginTop: 16 },
   shortT: { color: '#fff', fontSize: 18, fontWeight: '800', lineHeight: 25 },
   long: { color: C.ink, fontSize: 16.5, lineHeight: 24, marginTop: 16, opacity: 0.85 },
-  ex: { flexDirection: 'row', gap: 10, backgroundColor: C.okBg, borderRadius: 18, padding: 14, marginTop: 16 },
+  ex: { flexDirection: 'row', gap: 10, backgroundColor: C.tint, borderRadius: 18, padding: 14, marginTop: 16 },
   exL: { color: C.green, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 },
   exT: { color: C.ink, fontSize: 15.5, fontWeight: '700', lineHeight: 21, marginTop: 2 },
   sec: { color: C.ink, fontSize: 18, fontWeight: '900', letterSpacing: -0.3, marginTop: 20 },

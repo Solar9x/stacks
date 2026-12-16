@@ -1,10 +1,10 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useState } from 'react';
-import { Linking, Platform, StyleSheet, Switch, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Text } from './Extras';
+import { Text, Toggle } from './Extras';
 import { SpringPressable as Tap } from './Spring';
-import { C, onStyles, prefs } from '../lib/feedback';
+import { C, onStyles } from '../lib/feedback';
 import { askPermission, getReminder, saveReminder, sendTest, syncReminders, timeLabel } from '../lib/reminders';
 import type { Reminder } from '../lib/reminders';
 
@@ -15,7 +15,6 @@ const QUICK: [number, number][] = [[16, 0], [18, 0], [19, 30], [21, 0]];
 export function ReminderRow({ streak }: { streak: number }) {
   const [r, setR] = useState<Reminder | null>(null);
   const [blocked, setBlocked] = useState(false); // Handy erlaubt keine Benachrichtigungen
-  const off = prefs.dark ? '#4B5550' : '#B4B8BD'; // Farbe der Schalter im Aus-Zustand (wie in den Einstellungen)
 
   useEffect(() => { getReminder().then(setR); }, []);
   if (!r || Platform.OS === 'web') return null; // im Browser gibt es diese Benachrichtigungen nicht
@@ -46,7 +45,7 @@ export function ReminderRow({ streak }: { streak: number }) {
           <Text style={R.rn}>Streak-Erinnerung</Text>
           <Text style={R.rd}>Eine Nachricht, bevor deine Serie reißt</Text>
         </View>
-        <Switch value={r.on} trackColor={{ false: off, true: C.green }} ios_backgroundColor={off} onValueChange={toggle} />
+        <Toggle on={r.on} onChange={toggle} />
       </View>
 
       {blocked ? (

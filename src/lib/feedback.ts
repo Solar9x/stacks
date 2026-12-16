@@ -4,45 +4,59 @@ import { Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { getMoved } from './oldKeys';
 import { SFX_VERSION, SR, VARIANTS, hasSound, renderSound, toWav } from './sfx';
+import { DEFAULT_THEME, themeColors, themeOf } from './themes';
 
-// ---- Farben (hell und dunkel) ----
-const LIGHT: any = {
-  bg: '#F4F6F5', stage: '#E7ECE9', card: '#FFFFFF', ink: '#121816', mute: '#5E6B66', line: '#E1E6E3',
-  tile: '#EEF2F0', tile2: '#E4EAE7', tile3: '#D5DDD9', okBg: '#E5F6EE', badBg: '#FDECEA',
-  pill: '#121816', green: '#0E5A42', deep: '#14382E', dark: '#0C2A22', lime: '#D6F25A',
-  coral: '#E15A48', mint: '#178A5C', sun: '#C4922A', dk: '#101612', accent: '#14382E', onAccent: '#FFFFFF',
-};
-const DARK: any = {
-  bg: '#090C0B', stage: '#050706', card: '#121816', ink: '#F4F6F5', mute: '#8E9B95', line: '#24302B',
-  tile: '#1C2622', tile2: '#24302B', tile3: '#141C19', okBg: '#13261E', badBg: '#2A1715',
-  pill: '#0C100F', green: '#9BE38A', deep: '#17211D', dark: '#0C1210', lime: '#D6F25A',
-  coral: '#FF7A6E', mint: '#5DDE9A', sun: '#E4C15A', dk: '#101612', accent: '#D6F25A', onAccent: '#101612',
-};
-export const C: any = { ...DARK };
+// ---- Farben ----
+// C enthält immer die Farben, die gerade gelten: hell oder dunkel, im gewählten Theme aus dem Shop (alle Farbwerte stehen in lib/themes.ts)
+export const C: any = themeColors(DEFAULT_THEME, true);
 const styleFns: Array<() => void> = [];
 export const themeBus = new Set<() => void>();
 export const onStyles = (f: () => void) => { styleFns.push(f); f(); };
-export function setDark(v: boolean) {
-prefs.dark = v;
-Object.assign(C, v ? DARK : LIGHT);
+// Farben neu berechnen, alle Styles neu bauen, die App neu zeichnen
+const repaint = () => {
+Object.assign(C, themeColors(tried || prefs.theme, prefs.dark));
 styleFns.forEach((f) => f());
 themeBus.forEach((f) => f());
-AsyncStorage.setItem(PKEY, JSON.stringify(prefs)).catch(() => {});
+};
+const savePrefs = () => { AsyncStorage.setItem(PKEY, JSON.stringify(prefs)).catch(() => {}); };
+export function setDark(v: boolean) {
+prefs.dark = v;
+repaint();
+savePrefs();
+}
+// Das Theme steht im Profil (P.theme), AppScreen gibt es hierher weiter. In den Einstellungen liegt nur eine Kopie,
+// damit die App beim nächsten Start von der ersten Sekunde an die richtigen Farben hat.
+let themeSet = false;
+let tried: string | null = null; // Theme, das im Shop gerade nur anprobiert wird (wird nie gespeichert)
+export function setTheme(id?: string | null) {
+const t = themeOf(id).id, same = prefs.theme === t && !tried;
+themeSet = true;
+tried = null;
+if (same) return;
+prefs.theme = t;
+repaint();
+savePrefs();
+}
+// Anprobe: zeigt die ganze App kurz in einem anderen Theme. null = zurück zum eigenen
+export function tryTheme(id: string | null) {
+if (tried === id) return;
+tried = id;
+repaint();
 }
 
 // ---- Einstellungen (an/aus), werden gespeichert ----
-export const prefs: any = { sound: true, haptics: true, dark: true };
+export const prefs: any = { sound: true, haptics: true, dark: true, theme: DEFAULT_THEME };
 const PKEY = 'divito:prefs:v2';
 getMoved(PKEY, 'stacks:prefs:v2').then((j) => {
   if (!j) return;
+  const now = prefs.theme;
   Object.assign(prefs, JSON.parse(j));
-  Object.assign(C, prefs.dark ? DARK : LIGHT);
-  styleFns.forEach((f) => f());
-  themeBus.forEach((f) => f());
+  if (themeSet) prefs.theme = now; // das Profil war schneller da, es hat recht
+  repaint();
 }).catch(() => {});
 export const setPref = (k: 'sound' | 'haptics', v: boolean) => {
 prefs[k] = v;
-AsyncStorage.setItem(PKEY, JSON.stringify(prefs)).catch(() => {});
+savePrefs();
 };
 
 // ---- Sounds: erzeugt in lib/sfx.ts, nur bei wichtigen Momenten (nicht bei jedem Tippen) ----

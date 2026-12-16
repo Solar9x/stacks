@@ -22,14 +22,14 @@ function Spark({ data, base, w, h, id }: any) {
     <Svg width={w} height={h}>
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#D7F26B" stopOpacity="0.4" />
-          <Stop offset="1" stopColor="#D7F26B" stopOpacity="0" />
+          <Stop offset="0" stopColor={C.lime} stopOpacity="0.4" />
+          <Stop offset="1" stopColor={C.lime} stopOpacity="0" />
         </LinearGradient>
       </Defs>
       <Line x1="0" x2={w} y1={by} y2={by} stroke="rgba(255,255,255,0.28)" strokeDasharray="4 5" />
       {n > 1 && <Path d={d + ` L${L.x} ${h} L${P[0].x} ${h} Z`} fill={`url(#${id})`} />}
-      <Path d={d} stroke="#D7F26B" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <Circle cx={L.x} cy={L.y} r={6} fill="#fff" stroke="#D7F26B" strokeWidth={3} />
+      <Path d={d} stroke={C.lime} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Circle cx={L.x} cy={L.y} r={6} fill="#fff" stroke={C.lime} strokeWidth={3} />
     </Svg>
   );
 }
@@ -37,7 +37,7 @@ function Spark({ data, base, w, h, id }: any) {
 const Btn = ({ t, go, alt, off, icon }: any) => (
   <Tap onPress={go} disabled={off} style={[D.btn, alt && D.btnAlt, off && { opacity: 0.4 }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-      {icon ? <Ionicons name={icon} size={20} color={alt ? C.green : '#fff'} /> : null}
+      {icon ? <Ionicons name={icon} size={20} color={alt ? C.green : C.onAccent} /> : null}
       <Text style={[D.btnT, { color: alt ? C.green : C.onAccent }]}>{t}</Text>
     </View>
   </Tap>
@@ -124,7 +124,7 @@ function PositionSheet({ d, id, onClose, put }: any) {
             <View style={[D.total, { marginTop: 14 }]}>
               <Text style={D.totalL}>KURS HEUTE</Text>
               <Text style={[D.totalN, { fontSize: 34 }]}>{M.fmt(px)}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}><Ionicons name={wk >= 0 ? 'caret-up' : 'caret-down'} size={16} color={wk >= 0 ? C.lime : '#FF9D8F'} /><Text style={{ color: wk >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {M.pc(Math.abs(wk), false)} zur Vorwoche</Text></View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}><Ionicons name={wk >= 0 ? 'caret-up' : 'caret-down'} size={16} color={wk >= 0 ? C.up : '#FF9D8F'} /><Text style={{ color: wk >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {M.pc(Math.abs(wk), false)} zur Vorwoche</Text></View>
               <Spark data={d.ph[id]} base={d.ph[id][0]} w={W - 40 - 36} h={90} id={'p' + id} />
             </View>
 
@@ -209,7 +209,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
       <View style={D.total}>
         <Text style={D.totalL}>GESAMTWERT</Text>
         <Text style={D.totalN}>{M.fmt(tot)}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><Ionicons name={diff >= 0 ? 'caret-up' : 'caret-down'} size={18} color={diff >= 0 ? C.lime : '#FF9D8F'} /><Text style={{ color: diff >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {diff >= 0 ? '+' : ''}{M.fmt(diff)} ({M.pc(pct)}) seit Start</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><Ionicons name={diff >= 0 ? 'caret-up' : 'caret-down'} size={18} color={diff >= 0 ? C.up : '#FF9D8F'} /><Text style={{ color: diff >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {diff >= 0 ? '+' : ''}{M.fmt(diff)} ({M.pc(pct)}) seit Start</Text></View>
         <Spark data={d.vh} base={d.start} w={W - 76} h={100} id="tot" />
         <View style={D.two}>
           <View style={D.tile}><Text style={D.tileL}>VERFÜGBAR</Text><Text style={D.tileN}>{M.fmt(d.cash)}</Text></View>
@@ -227,7 +227,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
       {!over ? (
         <>
           <View style={D.time}>
-            <View style={D.timeIc}><Ionicons name="play-forward" size={20} color={C.green} /></View>
+            <View style={D.timeIc}><Ionicons name="play-forward" size={20} color={C.onLime} /></View>
             <View style={{ flex: 1 }}>
               <Text style={D.timeT}>Zeit vorspulen</Text>
               <Text style={D.timeS}>Die Zeit läuft nur, wenn du sie vorspulst. Jede Woche ändern sich die Kurse. So siehst du, wie sich dein Geld entwickelt.</Text>
@@ -298,7 +298,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
       {d.tx.length > 5 && <Text style={D.more} onPress={() => setAllTx(!allTx)}>{allTx ? 'Weniger anzeigen' : 'Alle ' + d.tx.length + ' anzeigen'}</Text>}
 
       <Tap onPress={restart} style={D.newCard}>
-<View style={D.newIc}><Ionicons name="refresh" size={28} color={C.deep} /></View>
+<View style={D.newIc}><Ionicons name="refresh" size={28} color={C.onLime} /></View>
 <View style={{ flex: 1 }}>
 <Text style={D.newT}>Neues Szenario wählen</Text>
 <Text style={D.newS}>Starte eine neue Zeitreise mit einem anderen Szenario.</Text>
@@ -320,7 +320,7 @@ const mkD = () => StyleSheet.create({
   intro: { backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 14, gap: 10 },
   introRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   introT: { flex: 1, color: C.ink, fontSize: 15, lineHeight: 21, fontWeight: '600' },
-  introLink: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.okBg, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, marginTop: 2 },
+  introLink: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.tint, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, marginTop: 2 },
   introLinkT: { flex: 1, color: C.green, fontSize: 14, fontWeight: '800' },
   total: { backgroundColor: C.deep, borderRadius: 26, padding: 18, marginTop: 16 },
   totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },

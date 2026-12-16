@@ -118,7 +118,7 @@ const mkSt = () => StyleSheet.create({
   p: { fontSize: 16.5, lineHeight: 24, color: C.ink, opacity: 0.75, textAlign: 'center', marginTop: 10, marginBottom: 16 },
   input: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 16, fontSize: 20, color: C.ink, fontFamily: 'Nunito_800ExtraBold', textAlign: 'center' },
   goal: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 2, borderColor: C.line, padding: 14, marginTop: 10 },
-  goalOn: { borderColor: C.accent, backgroundColor: C.okBg },
+  goalOn: { borderColor: C.accent, backgroundColor: C.tint },
   goalIc: { width: 46, height: 46, borderRadius: 15, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   goalT: { color: C.ink, fontSize: 18, fontWeight: '900' },
   goalS: { color: C.mute, fontSize: 14, fontWeight: '600', marginTop: 1 },

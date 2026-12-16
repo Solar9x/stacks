@@ -5,23 +5,30 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
-import { C, onStyles, prefs } from '../lib/feedback';
+import { Grad } from './ThemeArt';
+import { C, onStyles } from '../lib/feedback';
+import { alpha, legible } from '../lib/themes';
 import { GEO, centers, curve } from '../lib/chapters';
 import type { Chapter, ChapterStat, PNode } from '../lib/chapters';
 
 // ---------- Kapitel-Tabs (oben, bleiben beim Scrollen kleben) ----------
 export function ChapterTabs({ chapters, stats, activeId, onSelect }: { chapters: Chapter[]; stats: ChapterStat[]; activeId: string; onSelect: (id: string) => void }) {
+  const sv = useRef<any>(null), ready = useRef(false);
+  const at = Math.max(0, chapters.findIndex((c) => c.id === activeId));
+  // Das aktive Kapitel in die Mitte holen: beim Öffnen sofort, beim Wechseln weich (140 = Breite eines Tabs mit Abstand)
+  const show = (animated: boolean) => sv.current?.scrollTo({ x: Math.max(0, at * 140 - 109), animated });
+  useEffect(() => { if (ready.current) show(true); }, [at]);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={PM.tabScroll} contentContainerStyle={PM.tabs}>
+    <ScrollView ref={sv} horizontal showsHorizontalScrollIndicator={false} style={PM.tabScroll} contentContainerStyle={PM.tabs} onContentSizeChange={() => { if (!ready.current) { ready.current = true; show(false); } }}>
       {chapters.map((c, i) => {
-        const on = c.id === activeId, st = stats[i], fin = st.total > 0 && st.done === st.total;
+        const on = c.id === activeId, st = stats[i], fin = st.total > 0 && st.done === st.total, ink = c.ink || '#FFFFFF';
         return (
           <Tap key={c.id} onPress={() => onSelect(c.id)} style={[PM.tab, on && { backgroundColor: c.color, borderColor: c.edge }, !st.open && !on && { opacity: 0.55 }]}>
             <View style={PM.tabTop}>
-              <Ionicons name={(fin ? 'checkmark-circle' : !st.open ? 'lock-closed' : c.icon) as any} size={16} color={on ? '#fff' : fin ? C.mint : C.mute} />
-              <Text style={[PM.tabT, on && { color: '#fff' }]} numberOfLines={1}>Kapitel {i + 1}</Text>
+              <Ionicons name={(fin ? 'checkmark-circle' : !st.open ? 'lock-closed' : c.icon) as any} size={16} color={on ? ink : fin ? C.mint : C.mute} />
+              <Text style={[PM.tabT, on && { color: ink }]} numberOfLines={1}>Kapitel {i + 1}</Text>
             </View>
-            <Text style={[PM.tabS, on && { color: 'rgba(255,255,255,0.85)' }]} numberOfLines={1}>{st.done} von {st.total}</Text>
+            <Text style={[PM.tabS, on && { color: alpha(ink, 0.88) }]} numberOfLines={1}>{st.done} von {st.total}</Text>
           </Tap>
         );
       })}
@@ -33,6 +40,7 @@ export function ChapterTabs({ chapters, stats, activeId, onSelect }: { chapters:
 export function NextBanner({ icon, label, title, sub, onPress }: { icon: string; label: string; title: string; sub: string; onPress: () => void }) {
   return (
     <Tap onPress={onPress} style={PM.next}>
+      <Grad colors={C.cta} dir="xy" radius={20} />
       <View style={PM.nextIc}><Ionicons name={icon as any} size={28} color={C.lime} /></View>
       <View style={{ flex: 1 }}>
         <Text style={PM.nextL}>{label}</Text>
@@ -47,34 +55,36 @@ export function NextBanner({ icon, label, title, sub, onPress }: { icon: string;
 // ---------- Banner über dem Pfad ----------
 export function ChapterBanner({ ch, n, stat }: { ch: Chapter; n: number; stat: ChapterStat }) {
   const pct = stat.total ? (stat.done / stat.total) * 100 : 0;
+  const ink = ch.ink || '#FFFFFF', soft = { backgroundColor: alpha(ink, 0.18) };
   return (
-    <View style={[PM.banner, { backgroundColor: ch.color, borderBottomColor: ch.edge }]}>
+    <View style={[PM.banner, { backgroundColor: ch.color }]}>
+      <Grad colors={[ch.color, ch.color, ch.edge]} dir="xy" radius={22} />
       <View style={PM.bnRow}>
-        <View style={PM.bnIc}><Ionicons name={ch.icon as any} size={26} color="#fff" /></View>
+        <View style={[PM.bnIc, soft]}><Ionicons name={ch.icon as any} size={26} color={ink} /></View>
         <View style={{ flex: 1 }}>
-          <Text style={PM.bnK}>KAPITEL {n}</Text>
-          <Text style={PM.bnT}>{ch.n}</Text>
+          <Text style={[PM.bnK, { color: alpha(ink, 0.88) }]}>KAPITEL {n}</Text>
+          <Text style={[PM.bnT, { color: ink }]}>{ch.n}</Text>
         </View>
-        <View style={PM.bnCount}><Text style={PM.bnCountT}>{stat.done}/{stat.total}</Text></View>
+        <View style={[PM.bnCount, soft]}><Text style={[PM.bnCountT, { color: ink }]}>{stat.done}/{stat.total}</Text></View>
       </View>
-      <Text style={PM.bnSub}>{ch.sub}</Text>
-      <View style={PM.bnTrack}><View style={[PM.bnFill, { width: (pct + '%') as any }]} /></View>
+      <Text style={[PM.bnSub, { color: alpha(ink, 0.94) }]}>{ch.sub}</Text>
+      <View style={[PM.bnTrack, { backgroundColor: alpha(ink, 0.25) }]}><View style={[PM.bnFill, { width: (pct + '%') as any, backgroundColor: ink }]} /></View>
     </View>
   );
 }
 
 // ---------- Aussehen der Knoten ----------
 type Face = { bg: string; bc: string; edge: string; icon: string; ic: string; op: number; chip: number };
-// Farbe des gerade gezeigten Kapitels (wird von PathMap gesetzt)
-const PCOL = { c: '', e: '' };
+// Farben des gerade gezeigten Kapitels (wird von PathMap gesetzt): c = Fläche, e = Kante, ink = Symbol darauf,
+// line = dieselbe Farbe, aber so hell oder dunkel, dass man Linien und Symbole auch auf der Seite gut sieht
+const PCOL = { c: '', e: '', ink: '', line: '' };
 function face(nd: PNode): Face {
-  const col = PCOL.c || C.green, ed = PCOL.e || C.dark;
-  const check = prefs.dark ? '#10201A' : '#fff'; // Häkchen: hell auf dunklem Grün, dunkel auf neon-grün
+  const col = PCOL.c, ed = PCOL.e, ink = PCOL.ink, line = PCOL.line;
   const dim: Face = { bg: C.tile, bc: C.tile3, edge: C.tile3, icon: 'lock-closed', ic: C.mute, op: 0.8, chip: 0.6 };
   switch (nd.state) {
-    case 'done': return { bg: col, bc: col, edge: ed, icon: 'checkmark', ic: '#fff', op: 1, chip: 1 };
-    case 'current': return { bg: col, bc: col, edge: ed, icon: nd.icon, ic: '#fff', op: 1, chip: 1 };
-    case 'open': return { bg: C.card, bc: col, edge: col, icon: nd.icon, ic: col, op: 1, chip: 1 };
+    case 'done': return { bg: col, bc: col, edge: ed, icon: 'checkmark', ic: ink, op: 1, chip: 1 };
+    case 'current': return { bg: col, bc: col, edge: ed, icon: nd.icon, ic: ink, op: 1, chip: 1 };
+    case 'open': return { bg: C.card, bc: line, edge: line, icon: nd.icon, ic: line, op: 1, chip: 1 };
     case 'soon': return { ...dim, icon: 'hourglass' };
     case 'ready': return nd.kind === 'boss'
       ? { bg: '#EF5A45', bc: '#EF5A45', edge: '#B8402F', icon: 'skull', ic: '#fff', op: 1, chip: 1 }
@@ -96,7 +106,7 @@ function Pulse({ size }: { size: number }) {
     <Animated.View
       pointerEvents="none"
       style={{
-        position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 4, borderColor: PCOL.c || C.mint,
+        position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 4, borderColor: PCOL.line,
         opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
         transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
       }}
@@ -111,7 +121,7 @@ function Ring({ prog }: { prog: number }) {
   return (
     <Svg width={GEO.BOX} height={GEO.BOX} style={{ position: 'absolute' }} pointerEvents="none">
       <Circle cx={c} cy={c} r={RR} stroke={C.line} strokeWidth={6} fill="none" />
-      {p > 0 ? <Circle cx={c} cy={c} r={RR} stroke={C.mint} strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={CIRC * p + ' ' + CIRC} transform={'rotate(-90 ' + c + ' ' + c + ')'} /> : null}
+      {p > 0 ? <Circle cx={c} cy={c} r={RR} stroke={C.accent2} strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={CIRC * p + ' ' + CIRC} transform={'rotate(-90 ' + c + ' ' + c + ')'} /> : null}
     </Svg>
   );
 }
@@ -140,9 +150,9 @@ function NodeView({ nd, onPress }: { nd: PNode; onPress: (n: PNode) => void }) {
 }
 
 // ---------- Der Pfad: Knoten im Zickzack, verbunden durch Kurven ----------
-// Grün = schon erreicht, gepunktet = noch gesperrt
-export function PathMap({ nodes, onPress, color, edge }: { nodes: PNode[]; onPress: (n: PNode) => void; color?: string; edge?: string }) {
-  PCOL.c = color || ''; PCOL.e = edge || '';
+// In der Kapitelfarbe = schon erreicht, gepunktet = noch gesperrt
+export function PathMap({ nodes, onPress, ch }: { nodes: PNode[]; onPress: (n: PNode) => void; ch: Chapter }) {
+  PCOL.c = ch.color; PCOL.e = ch.edge; PCOL.ink = ch.ink || '#FFFFFF'; PCOL.line = legible(ch.color, C.card, 3.2);
   const [w, setW] = useState(Math.max(260, Dimensions.get('window').width - 40));
   const pts = centers(nodes.length, w);
   return (
@@ -156,7 +166,7 @@ export function PathMap({ nodes, onPress, color, edge }: { nodes: PNode[]; onPre
         {pts.slice(0, -1).map((a, i) => {
           const nx = nodes[i + 1].state, reached = nx !== 'locked' && nx !== 'soon';
           return (
-            <Path key={i} d={curve(a, pts[i + 1])} fill="none" stroke={reached ? PCOL.c || C.mint : C.mute} strokeOpacity={reached ? 1 : 0.55}
+            <Path key={i} d={curve(a, pts[i + 1])} fill="none" stroke={reached ? PCOL.line : C.mute} strokeOpacity={reached ? 1 : 0.55}
               strokeWidth={reached ? 10 : 5} strokeLinecap="round" strokeDasharray={reached ? undefined : '1 12'} />
           );
         })}
@@ -179,23 +189,23 @@ const mkPM = () => StyleSheet.create({
   tabT: { color: C.ink, fontSize: 13, fontWeight: '700' },
   tabS: { color: C.mute, fontSize: 12, fontWeight: '700', marginTop: 2 },
   // "Weiter lernen"-Banner
-  next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 18, padding: 14, marginTop: 12, shadowColor: '#8EA83A', shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  nextIc: { width: 54, height: 54, borderRadius: 18, backgroundColor: '#10201A', alignItems: 'center', justifyContent: 'center' },
-  nextL: { color: '#10201A', opacity: 0.7, fontSize: 12, fontWeight: '800', letterSpacing: 1.3 },
-  nextT: { color: '#10201A', fontSize: 19, fontWeight: '900', letterSpacing: -0.4, lineHeight: 23 },
-  nextS: { color: '#10201A', opacity: 0.75, fontSize: 13.5, fontWeight: '700', marginTop: 1 },
-  nextGo: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#10201A', alignItems: 'center', justifyContent: 'center' },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 20, padding: 14, marginTop: 12, shadowColor: C.cta[1], shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  nextIc: { width: 54, height: 54, borderRadius: 18, backgroundColor: C.onLime, alignItems: 'center', justifyContent: 'center' },
+  nextL: { color: C.onLime, opacity: 0.78, fontSize: 12, fontWeight: '800', letterSpacing: 1.3 },
+  nextT: { color: C.onLime, fontSize: 19, fontWeight: '900', letterSpacing: -0.4, lineHeight: 23 },
+  nextS: { color: C.onLime, opacity: 0.8, fontSize: 13.5, fontWeight: '700', marginTop: 1 },
+  nextGo: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.onLime, alignItems: 'center', justifyContent: 'center' },
   // Banner
   banner: { borderRadius: 22, padding: 18, marginTop: 4 },
   bnRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  bnIc: { width: 50, height: 50, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
-  bnK: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
-  bnT: { color: '#fff', fontSize: 24, fontWeight: '900', letterSpacing: -0.6 },
-  bnCount: { backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 99, paddingVertical: 5, paddingHorizontal: 11 },
-  bnCountT: { color: '#fff', fontSize: 14, fontWeight: '900' },
-  bnSub: { color: 'rgba(255,255,255,0.92)', fontSize: 14.5, fontWeight: '600', lineHeight: 20, marginTop: 12 },
-  bnTrack: { height: 10, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden', marginTop: 12 },
-  bnFill: { height: '100%', borderRadius: 6, backgroundColor: '#fff' },
+  bnIc: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  bnK: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
+  bnT: { fontSize: 24, fontWeight: '900', letterSpacing: -0.6 },
+  bnCount: { borderRadius: 99, paddingVertical: 5, paddingHorizontal: 11 },
+  bnCountT: { fontSize: 14, fontWeight: '900' },
+  bnSub: { fontSize: 14.5, fontWeight: '600', lineHeight: 20, marginTop: 12 },
+  bnTrack: { height: 10, borderRadius: 6, overflow: 'hidden', marginTop: 12 },
+  bnFill: { height: '100%', borderRadius: 6 },
   // Knoten
   item: { alignItems: 'center' },
   box: { width: GEO.BOX, height: GEO.BOX, alignItems: 'center', justifyContent: 'center' },
@@ -204,7 +214,7 @@ const mkPM = () => StyleSheet.create({
   tagT: { color: C.onAccent, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   badge: { position: 'absolute', right: 16, top: 18, width: 22, height: 22, borderRadius: 11, backgroundColor: C.mint, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   chip: { maxWidth: GEO.CHIP, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' },
-  chipCur: { backgroundColor: C.okBg, borderColor: C.green },
+  chipCur: { backgroundColor: C.tint, borderColor: C.green },
   chipT: { color: C.ink, fontSize: 14, fontWeight: '800', textAlign: 'center', lineHeight: 18 },
   chipS: { color: C.mute, fontSize: 12, fontWeight: '700', marginTop: 1, textAlign: 'center' },
 });

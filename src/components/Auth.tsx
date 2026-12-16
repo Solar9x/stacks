@@ -182,7 +182,7 @@ const mkA = () => StyleSheet.create({
   input: { flex: 1, fontSize: 16, color: C.ink, paddingVertical: 13, fontFamily: 'Nunito_600SemiBold' },
   code: { fontSize: 22, letterSpacing: 6, fontWeight: '800' },
   hint: { color: C.mute, fontSize: 12.5, fontWeight: '600', marginTop: 5 },
-  priv: { flexDirection: 'row', gap: 10, backgroundColor: C.okBg, borderRadius: 18, padding: 14, marginTop: 22 },
+  priv: { flexDirection: 'row', gap: 10, backgroundColor: C.tint, borderRadius: 18, padding: 14, marginTop: 22 },
   privT: { flex: 1, color: C.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
   fine: { color: C.mute, fontSize: 12.5, lineHeight: 18, marginTop: 12, textAlign: 'center' },
   google: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 14 },

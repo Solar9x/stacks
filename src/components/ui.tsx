@@ -107,7 +107,7 @@ export function Segmented<T extends string>({ items, value, onChange, small }: {
 export const Btn = ({ t, go, alt, off, icon, busy, danger }: { t: string; go: () => void; alt?: boolean; off?: boolean; icon?: any; busy?: boolean; danger?: boolean }) => (
   <Tap onPress={go} disabled={off || busy} style={[u.btn, alt && u.btnAlt, danger && u.btnDanger, (off || busy) && { opacity: 0.45 }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-      {busy ? <ActivityIndicator color={alt ? C.green : '#fff'} /> : icon ? <Ionicons name={icon} size={20} color={alt ? C.green : '#fff'} /> : null}
+      {busy ? <ActivityIndicator color={danger ? '#fff' : alt ? C.green : C.onAccent} /> : icon ? <Ionicons name={icon} size={20} color={danger ? '#fff' : alt ? C.green : C.onAccent} /> : null}
       <Text style={[u.btnT, { color: danger ? '#fff' : alt ? C.green : C.onAccent }]}>{t}</Text>
     </View>
   </Tap>

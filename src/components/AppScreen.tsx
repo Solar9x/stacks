@@ -1,6 +1,6 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { Nunito_600SemiBold, Nunito_800ExtraBold, Nunito_900Black, useFonts } from '@expo-google-fonts/nunito';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StatusBar, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Auth from './Auth';
@@ -10,7 +10,8 @@ import Onboarding from './Onboarding';
 import { Btn } from './ui';
 import { LOCAL_MODE } from '../lib/localMode';
 import { api, API_URL, getConfig, setUnauthorizedHandler, type ServerConfig } from '../lib/api';
-import { C, prefs, themeBus } from '../lib/feedback';
+import { C, prefs, setTheme, themeBus } from '../lib/feedback';
+import { themeOf } from '../lib/themes';
 import { getToken, setToken } from '../lib/session';
 import { completeGoogleReturn, signOutGoogle } from '../lib/supabase';
 import { useProfile } from '../lib/store';
@@ -47,6 +48,15 @@ const f = () => tick((n) => n + 1);
 themeBus.add(f);
 return () => { themeBus.delete(f); };
 }, []);
+// Das gewählte Theme steht im Profil und färbt die ganze App (lib/themes.ts). Vor dem ersten Bild gesetzt, damit nichts umspringt.
+const theme = store.profile ? themeOf(store.profile.theme).id : null; // ohne Theme im Profil: das Original
+useLayoutEffect(() => { if (theme) setTheme(theme); }, [theme]);
+// Browser: auch der Rand um die App und die Leiste des Handys bekommen die Farbe der Seite
+useEffect(() => {
+  if (Platform.OS !== 'web') return;
+  document.body.style.backgroundColor = C.bg;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', C.bg);
+});
 const loadCfg = useCallback(() => {
   setCfgErr(null);
   getConfig().then(setCfg).catch((e) => setCfgErr(e.message));
