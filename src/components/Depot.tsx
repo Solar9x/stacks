@@ -1,11 +1,12 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useState } from 'react';
-import { Alert, Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Logo, Text } from './Extras';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { SpringPressable as Tap } from './Spring';
+import { confirm } from '../lib/confirm';
 import * as M from '../lib/market';
 
 const W = Dimensions.get('window').width;
@@ -81,7 +82,7 @@ function Picker({ onPick, onMarkets }: any) {
           </View>
         </Tap>
       ))}
-      <Text style={D.note}>Simulierte Kurse mit Spielgeld. Keine Anlageberatung.</Text>
+      <Text style={D.note}>Ausgedachte Kurse und Spielgeld. Keine Anlageberatung.</Text>
     </>
   );
 }
@@ -130,11 +131,11 @@ function PositionSheet({ d, id, onClose, put }: any) {
 
             <View style={D.grid}>
               <Stat l="ANTEILE" v={sh.toFixed(3).replace('.', ',')} h="So viele Stücke besitzt du" />
-              <Stat l="EINSTAND" v={M.fmt(cost)} h="Einstand = dein Einkaufspreis" />
+              <Stat l="GEKAUFT FÜR" v={M.fmt(cost)} h="So viel hast du dafür bezahlt" />
               <Stat l="AKTUELLER WERT" v={M.fmt(v)} h="So viel ist es heute wert" />
-              <Stat l="RENDITE IN €" v={(g.eur > 0 ? '+' : '') + M.fmt(g.eur)} c={sh > 0 ? gc : undefined} h="Gewinn oder Verlust in Euro" />
-              <Stat l="RENDITE IN %" v={M.pc(g.pct)} c={sh > 0 ? gc : undefined} h="Gewinn oder Verlust in Prozent" />
-              <Stat l="DIVIDENDE P. A." v={s.div > 0 ? M.pc(s.div, false) : 'keine'} h="Geld pro Jahr von der Firma" />
+              <Stat l="PLUS ODER MINUS" v={(g.eur > 0 ? '+' : '') + M.fmt(g.eur)} c={sh > 0 ? gc : undefined} h="Erst beim Verkaufen endgültig" />
+              <Stat l="RENDITE" v={M.pc(g.pct)} c={sh > 0 ? gc : undefined} h="Dasselbe in Prozent" />
+              <Stat l="DIVIDENDE IM JAHR" v={s.div > 0 ? M.pc(s.div, false) : 'keine'} h="Dein Teil vom Gewinn der Firma" />
             </View>
 
             <Text style={D.sec}>Betrag</Text>
@@ -185,7 +186,8 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
   const over = d.w >= M.WEEKS;
   const today = d.log.filter((l: any) => l.w === d.w);
   const held = M.STOCKS.filter((s) => d.pos[s.id]).length;
-  const bought = new Set(d.tx.filter((t: any) => t.t === 'buy').map((t: any) => t.id)).size;
+  // Firmen, die du im Jahr hattest: selbst gekauft oder vom Szenario mitgegeben
+  const bought = new Set([...Object.keys(sc.preset || {}), ...d.tx.filter((t: any) => t.t === 'buy').map((t: any) => t.id)]).size;
   const al = M.alloc(d);
 
   const next = (untilNews: boolean) => {
@@ -194,12 +196,21 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
     if (r.divs > d.divs) sound('coin');
     else if (r.log.length > d.log.length) feedback.ok();
   };
-  const restart = () => Alert.alert('Neues Szenario wählen?', 'Deine jetzige Zeitreise wird gelöscht.', [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Neu starten', style: 'destructive', onPress: () => put(null) }]);
+  const restart = async () => { if (await confirm('Neues Szenario wählen?', 'Deine jetzige Zeitreise wird gelöscht.', 'Neu starten', true)) put(null); };
+  // Eine Nachricht einordnen: Wen betrifft sie, und hilft Streuung dagegen?
+  const about = (l: any) => {
+    const e = d.ev.find((x: any) => x.w === l.w && x.text === l.text);
+    if (!e) return '';
+    if (e.sectors === 'ALL') return l.up ? 'Das hilft fast allen Firmen auf einmal.' : 'Das trifft alle Firmen auf einmal. Dagegen hilft auch Streuung kaum.';
+    const hit = M.STOCKS.filter((s) => e.sectors.includes(s.sector));
+    const mine = hit.some((s) => d.pos[s.id]);
+    return (l.up ? 'Das hilft vor allem ' : 'Das trifft vor allem ') + hit.map((s) => s.n).join(' und ') + (!mine ? '. Davon hast du keine Aktien.' : l.up ? '. Die hast du im Depot.' : '. Wer gestreut hat, spürt es weniger.');
+  };
 
   const tip = held === 0 ? 'Noch nichts investiert. Tippe unten auf eine Firma, um zu kaufen.'
-    : held === 1 ? 'Nur eine Position: Hat diese Firma Pech, trifft es dein ganzes investiertes Geld. Probier Streuung!'
-    : d.pos.etf ? 'Der Welt-ETF streut dein Geld schon automatisch auf viele Firmen.'
-    : 'Gut verteilt: Mehrere Firmen verteilen das Risiko.';
+    : d.pos.etf ? 'Der Welt-ETF verteilt dein Geld schon automatisch auf viele Firmen.'
+    : held === 1 ? 'Nur eine Firma: Hat sie Pech, trifft es dein ganzes angelegtes Geld. Probier Streuung!'
+    : 'Gut verteilt: Hat eine Firma Pech, trifft es nur einen Teil deines Geldes.';
 
   return (
     <>
@@ -220,7 +231,10 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
       {today.map((l: any, k: number) => (
         <View key={k} style={[D.news, { backgroundColor: l.up ? C.okBg : C.badBg }]}>
           <Ionicons name={l.icon} size={24} color={l.up ? C.mint : C.coral} />
-          <Text style={D.newsT}>Nachricht: {l.text}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={D.newsT}>Nachricht: {l.text}</Text>
+            {about(l) ? <Text style={D.newsS}>{about(l)}</Text> : null}
+          </View>
         </View>
       ))}
 
@@ -240,9 +254,9 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
         <View style={[D.total, { marginTop: 16 }]}>
           <Text style={D.totalL}>JAHRESBILANZ</Text>
           <Text style={D.totalN}>{diff >= 0 ? '+' : ''}{M.fmt(diff)}</Text>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>Rendite {M.pc(pct)} · Dividenden {M.fmt(d.divs)} · Verkaufsgewinn {M.fmt(d.real)}</Text>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Das sind {M.pc(pct)} · Dividenden {M.fmt(d.divs)} · aus Verkäufen {M.fmt(d.real)}</Text>
           <Text style={{ color: '#fff', marginTop: 8, lineHeight: 21 }}>
-            {bought >= 3 || d.pos.etf ? 'Stark! Du hast dein Geld auf mehrere Firmen verteilt. Das ist Streuung.' : bought === 2 ? 'Gut! Zwei Firmen verteilen das Risiko. Mit mehr wird es noch ruhiger.' : 'Fast alles auf eine Karte gesetzt. Probier es mit mehreren Firmen oder dem Welt-ETF.'}
+            {bought === 0 ? 'Du hast nichts gekauft, dein Geld lag nur da. Probier beim nächsten Mal einen kleinen Betrag aus, es ist ja Spielgeld.' : bought >= 3 || d.pos.etf ? 'Stark! Du hast dein Geld auf mehrere Firmen verteilt. Das ist Streuung.' : bought === 2 ? 'Gut! Hat eine der zwei Firmen Pech, trifft es nur einen Teil. Mit mehr Firmen schwankt dein Geld meist noch weniger.' : 'Fast alles auf eine Karte gesetzt. Probier es mit mehreren Firmen oder dem Welt-ETF.'}
           </Text>
           <Btn t="Neues Szenario wählen" go={() => put(null)} />
           <Btn t="Weiter lernen" alt go={onLearn} />
@@ -305,7 +319,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
 </View>
 <Ionicons name="chevron-forward" size={22} color={C.lime} />
 </Tap>
-      <Text style={D.note}>Simulierte Kurse mit Spielgeld. Keine Anlageberatung.</Text>
+      <Text style={D.note}>Ausgedachte Kurse und Spielgeld. Keine Anlageberatung.</Text>
 
       {open && <PositionSheet d={d} id={open} onClose={() => setOpen(null)} put={put} />}
     </>
@@ -330,7 +344,8 @@ const mkD = () => StyleSheet.create({
   tileL: { color: C.lime, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   tileN: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 2 },
   news: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, padding: 14, marginTop: 14 },
-  newsT: { flex: 1, color: C.ink, fontWeight: '800', fontSize: 15, lineHeight: 20 },
+  newsT: { color: C.ink, fontWeight: '800', fontSize: 15, lineHeight: 20 },
+  newsS: { color: C.ink, fontWeight: '600', fontSize: 14, lineHeight: 19, marginTop: 2, opacity: 0.8 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12 },
   cardT: { fontSize: 17, fontWeight: '800', color: C.ink, letterSpacing: -0.3 },
   ic: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

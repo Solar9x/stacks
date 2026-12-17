@@ -35,9 +35,9 @@ export const DRILLS: DrillMeta[] = [
   {
     id: 'panik', icon: 'pulse', title: 'Ruhig bleiben im Absturz',
     teaser: 'Dein Depot fällt plötzlich stark. Entscheide, was du tust, und sieh, wie es weitergeht.',
-    goal: 'Dein Welt-Fonds ist in einer Krise von 1.000 € auf 750 € gefallen. Was tust du?',
+    goal: 'Dein Welt-ETF ist in einer Krise von 1.000 € auf 750 € gefallen. Was tust du?',
     steps: ['Lies, was passiert ist.', 'Wähle eine Entscheidung.', 'Schau dir an, wie es weitergeht.'],
-    explain: 'Ein Minus im Depot ist erst ein Verlust, wenn du verkaufst. Wer in Panik verkauft, macht ihn sicher. Dieses Beispiel ist ausgedacht: Märkte können sich erholen, manchmal dauert das aber lange.',
+    explain: 'Ein Minus im Depot wird erst endgültig, wenn du verkaufst. Wer alles verkauft, ist bei einer Erholung nicht mehr dabei. Dieses Beispiel ist ausgedacht: In echt kann es lange dauern, bis sich ein Markt erholt.',
   },
   {
     id: 'limit', icon: 'pricetag', title: 'Setze ein Limit',
@@ -56,7 +56,7 @@ export const DRILLS: DrillMeta[] = [
   {
     id: 'rebalance', icon: 'swap-horizontal', title: 'Bring dein Depot ins Gleichgewicht',
     teaser: 'Dein Plan war 70 zu 30. Schichte so um, dass er wieder stimmt.',
-    goal: 'Dein Plan: 70 % im Aktien-Fonds, 30 % auf dem Tagesgeldkonto. Nach einem guten Jahr ist die Mischung verrutscht. Stell 70 zu 30 wieder her.',
+    goal: 'Dein Plan: 70 % im ETF, 30 % auf dem Tagesgeldkonto. Nach einem guten Jahr ist die Mischung verrutscht. Stell 70 zu 30 wieder her.',
     steps: ['Schau, wie viel gerade wo liegt.', 'Schiebe Geld mit den Pfeilen hin und her.', 'Tippe auf „Fertig“.'],
     explain: 'Rebalancing bringt die Mischung zurück zu deinem Plan. Dabei verkaufst du etwas von dem, was gestiegen ist. In echt kostet jeder Verkauf Gebühren, darum schichtet man nur ab und zu um.',
   },
@@ -129,12 +129,12 @@ export const PANIC = {
   options: [
     { id: 'sell', t: 'Alles verkaufen, bevor es noch weiter fällt', sub: 'Dann ist wenigstens Ruhe.' },
     { id: 'hold', t: 'Halten und ruhig bleiben', sub: 'Nichts tun und abwarten.' },
-    { id: 'plan', t: 'Halten und den Sparplan weiterlaufen lassen', sub: 'Jeden Monat weiter 25 € investieren.' },
+    { id: 'plan', t: 'Halten und den Sparplan weiterlaufen lassen', sub: 'Jeden Monat weiter 25 € anlegen.' },
   ],
 };
 export function checkPanic(id: string): Check {
   if (id === 'hold' || id === 'plan') return { ok: true };
-  return no('Wer jetzt verkauft, macht aus dem Minus auf dem Papier einen echten Verlust. Was hast du in der Lektion gelernt?');
+  return no('Wer jetzt verkauft, macht das Minus endgültig. Was hast du in der Lektion gelernt?');
 }
 // Endwert bei "Sparplan weiter": jede Rate kauft zum Wert des Monats und wächst mit dem Fonds bis zum Ende.
 export function panicOutcome(id: string) {
@@ -186,5 +186,5 @@ export function checkRebalance(fund: number, cash: number): Check {
   const share = fund / (fund + cash);
   if (Math.abs(share - REBALANCE.target) < 0.001) return { ok: true };
   const pct = Math.round(share * 100);
-  return share > REBALANCE.target ? no('Im Fonds liegen noch ' + pct + ' %. Schieb noch etwas aufs Tagesgeld.') : no('Jetzt liegen nur ' + pct + ' % im Fonds. Das ist zu wenig, schieb etwas zurück.');
+  return share > REBALANCE.target ? no('Im ETF liegen noch ' + pct + ' %. Schieb noch etwas aufs Tagesgeld.') : no('Jetzt liegen nur ' + pct + ' % im ETF. Das ist zu wenig, schieb etwas zurück.');
 }

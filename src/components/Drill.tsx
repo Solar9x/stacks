@@ -619,7 +619,7 @@ function RebalanceDrill({ solved, api }: BodyProps) {
         <Text style={D.k}>DEINE MISCHUNG</Text>
         <View style={D.mixRow}>
           <View style={[D.mixBox, { borderColor: '#2F80ED' }]}>
-            <Text style={D.mixL}>Aktien-Fonds</Text>
+            <Text style={D.mixL}>ETF</Text>
             <Count v={fund} style={D.mixV} />
             <Text style={[D.mixP, { color: '#2F80ED' }]}>{Math.round(share * 100)} %</Text>
           </View>
@@ -641,9 +641,9 @@ function RebalanceDrill({ solved, api }: BodyProps) {
         <>
           <View style={D.moveRow}>
             <View style={{ flex: 1 }}><Dim off={fund >= total} to={0.35}>
-              <Tap onPress={() => move(R.step)} disabled={fund >= total} style={D.moveBtn} accessibilityLabel="50 Euro in den Fonds">
+              <Tap onPress={() => move(R.step)} disabled={fund >= total} style={D.moveBtn} accessibilityLabel="50 Euro in den ETF">
                 <Ionicons name="arrow-back" size={18} color={C.ink} />
-                <Text style={D.moveT}>{eur(R.step)} in den Fonds</Text>
+                <Text style={D.moveT}>{eur(R.step)} in den ETF</Text>
               </Tap>
             </Dim></View>
             <View style={{ flex: 1 }}><Dim off={fund <= 0} to={0.35}>
@@ -658,7 +658,7 @@ function RebalanceDrill({ solved, api }: BodyProps) {
       ) : (
         <FadeUp style={D.news}>
           <Ionicons name="checkmark-circle" size={20} color={C.mint} />
-          <Text style={D.newsT}>Du hast {eur(R.fund - fund)} vom Fonds aufs Tagesgeld geschoben. Jetzt passt die Mischung wieder zu deinem Plan.</Text>
+          <Text style={D.newsT}>Du hast {eur(R.fund - fund)} vom ETF aufs Tagesgeld geschoben. Jetzt passt die Mischung wieder zu deinem Plan.</Text>
         </FadeUp>
       )}
     </View>

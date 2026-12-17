@@ -92,6 +92,7 @@ export function useProfile(enabled: boolean) {
     // Server responses from other areas (trading, watchlist) also carry achievement events.
     apply,
     reload: load,
+    check: () => run('GET', '/api/me'), // nur nachsehen, ob ein Abzeichen fertig ist, zum Beispiel nach einem Kauf unter „Märkte“
   };
 
   return { profile, user, tradeStats, error, events, notice, clearNotice: () => setNotice(null), update, act };

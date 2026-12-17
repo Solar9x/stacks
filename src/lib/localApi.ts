@@ -2,7 +2,7 @@
 // Dieselben Regeln wie server/src/learning/service.ts, aber der Stand liegt auf dem Gerät (AsyncStorage).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LESSONS } from '../components/Lessons';
-import { ACH, isDone as achDone, type TradeStats } from './achievements';
+import { ACH_HERE, isDone as achDone, type TradeStats } from './achievements';
 import { ApiError } from './apiError';
 import { BOSS_HEARTS, loseReward, winReward } from './boss';
 import { CHAPTERS, unlocked } from './chapters';
@@ -10,7 +10,9 @@ import { DRILL_XP, isDrillId } from './drills';
 import { GLOSSARY } from './glossary';
 import { LEVELS, levelOf } from './levels';
 import type { Depot } from './market';
+import { marketStats } from './marketLearn';
 import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, rollover, type Profile } from './profile';
+import { loadDepot, loadLearn } from './realMarket';
 import { FREE, ITEMS, slotValue } from './shop';
 import { missionById, missionReward } from './timetravel';
 
@@ -33,7 +35,8 @@ const persist = () => { AsyncStorage.setItem(KEY, JSON.stringify(mem)).catch(() 
 
 const err = (status: number, code: string, msg: string) => new ApiError(status, code, msg);
 const today = () => dayNumber(Date.now(), new Date().getTimezoneOffset());
-const noTrades: TradeStats = { buys: 0, sells: 0, holdings: 0, limitFilled: 0, watchlist: 0, profitableSells: 0, hasEtf: false };
+// Käufe und Aufgaben unter „Märkte“ zählen für die Abzeichen
+const trades = async (): Promise<TradeStats> => { const [d, l] = await Promise.all([loadDepot(), loadLearn()]); return marketStats(d, l.done); };
 const newEv = (): Events => ({ levelUp: null, achievements: [], goalReached: false, xp: 0, coins: 0 });
 function note(d: DB, source: string, ref: string | null) {
   d.rewards.push({ ts: Date.now(), day: today(), source, ref });
@@ -75,11 +78,11 @@ function levelUps(p: Profile, ev: Events): Profile {
   return { ...p, lvlPaid: xl, coins: p.coins + coins, owned: [...new Set([...p.owned, ...items])] };
 }
 
-function achievements(d: DB, p: Profile, ev: Events): Profile {
+function achievements(d: DB, p: Profile, ev: Events, t: TradeStats): Profile {
   let n = p;
-  const base = { d: d.sim, lessonTotal: LESSONS.length, t: noTrades };
+  const base = { d: d.sim, lessonTotal: LESSONS.length, t };
   for (let round = 0; round < 4; round++) {
-    const fr = ACH.filter((a) => !n.ach.includes(a.id) && achDone(a, { ...base, P: n, xp: n.xp }));
+    const fr = ACH_HERE.filter((a) => !n.ach.includes(a.id) && achDone(a, { ...base, P: n, xp: n.xp }));
     if (!fr.length) break;
     const coins = fr.reduce((t, a) => t + a.coins, 0);
     n = { ...n, ach: [...n.ach, ...fr.map((a) => a.id)], coins: n.coins + coins };
@@ -91,15 +94,15 @@ function achievements(d: DB, p: Profile, ev: Events): Profile {
 }
 
 async function action(f: (d: DB, p: Profile, ev: Events) => Profile) {
-  const d = await db();
+  const [d, t] = await Promise.all([db(), trades()]); // ab hier ohne Warten, damit sich zwei Aktionen nie überschreiben
   const ev = newEv();
   let p = rollover(d.profile, today());
   p = f(d, p, ev);
   p = levelUps(p, ev);
-  p = achievements(d, p, ev);
+  p = achievements(d, p, ev, t);
   d.profile = p;
   persist();
-  return { profile: p, events: ev, tradeStats: noTrades };
+  return { profile: p, events: ev, tradeStats: t };
 }
 
 const lessonIndex = (id: string) => LESSONS.findIndex((l) => l.id === id);

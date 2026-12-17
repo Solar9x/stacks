@@ -11,6 +11,7 @@ import { LESSONS } from './Lessons';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { Hearts, useHearts } from '../lib/hearts';
 import { alpha } from '../lib/themes';
+import { marketFor } from '../lib/starters';
 import { MAX_STARS, MISSIONS, eur, gradeColor, rightChoices, whatIf, type Decision, type Mission, type Picks } from '../lib/timetravel';
 
 // Zeitreise: Missionen, in denen man in einer Minute erlebt, was an der Börse sonst Monate oder Jahre dauert.
@@ -137,7 +138,7 @@ function GrowBar({ p, color, delay }: { p: number; color: string; delay: number 
 
 // ---------- Eine Mission im Vollbild ----------
 type Phase = 'brief' | 'play' | 'end';
-function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best: number; nr: number; act: any; onClose: () => void; onLesson: (id: string) => void }) {
+function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Mission; best: number; nr: number; act: any; onClose: () => void; onLesson: (id: string) => void; onReal?: (key: string | null) => void }) {
   const [phase, setPhase] = useState<Phase>('brief');
   const [picks, setPicks] = useState<Picks>({});
   const [i, setI] = useState(0);
@@ -154,6 +155,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
   const flash = useRef(new Animated.Value(0)).current; // weißer Blitz beim Zeitsprung
   const run = m.run(picks);
   const last = m.steps;
+  const real = onReal ? marketFor(m.lesson) : null; // passender echter Kurs, falls es einen gibt
 
   // Zeitsprung: Blitz, dann geht es los. Eine Entscheidung ganz am Anfang kommt sofort.
   const launch = () => {
@@ -374,6 +376,8 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson }: { m: Mission; best
           {stars < 3 ? <Tap onPress={launch} disabled={!alive} style={[T.go, !alive && { opacity: 0.45 }]}><Ionicons name="refresh" size={20} color={C.onLime} /><Text style={T.goT}>Nochmal reisen und anders entscheiden</Text></Tap>
             : <Tap onPress={launch} disabled={!alive} style={[T.go, T.goAlt, !alive && { opacity: 0.45 }]}><Ionicons name="refresh" size={20} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Andere Wege ausprobieren</Text></Tap>}
           <Tap onPress={() => onLesson(m.lesson)} style={[T.go, T.goAlt]}><Ionicons name="book" size={18} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Lektion „{lessonTitle(m.lesson)}“</Text></Tap>
+          {/* Brücke in die echte Welt: hier ausgedacht und vorgespult, dort echt und in normalem Tempo */}
+          {real ? <Tap onPress={() => onReal!(real.key)} style={[T.go, T.goAlt]}><Ionicons name="pulse" size={18} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>{real.label}</Text></Tap> : null}
           <Tap onPress={onClose} style={[T.go, T.goGhost]}><Text style={[T.goT, { color: 'rgba(255,255,255,0.8)' }]}>Fertig</Text></Tap>
         </ScrollView>
         {stars === 3 ? <Confetti /> : null}
@@ -437,9 +441,10 @@ function DecChoice({ t, sub, icon, state, disabled, onPress }: { t: string; sub:
 }
 
 // ---------- Startseite der Zeitreise ----------
-export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet, req }: {
+export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet, req, onReqDone, onReal }: {
   P: any; act: any; canPlay: (lesson: string) => boolean; onLesson: (id: string) => void; onFree: () => void;
-  onSheet?: (open: boolean) => void; req?: { n: number; id: string } | null;
+  onSheet?: (open: boolean) => void; req?: { n: number; id: string } | null; onReqDone?: () => void;
+  onReal?: (key: string | null) => void; // zum echten Kurs, fehlt solange die Märkte gesperrt sind
 }) {
   const [open, setOpen] = useState<Mission | null>(null);
   const best = (id: string) => (P.missions || {})[id] || 0;
@@ -451,9 +456,10 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet,
   useEffect(() => { onSheet?.(!!open); }, [open]);
   useEffect(() => () => onSheet?.(false), []);
   // Von außen öffnen (zum Beispiel nach einer Lektion: „Neue Mission freigeschaltet“)
-  useEffect(() => { const m = req && MISSIONS.find((x) => x.id === req.id); if (m && canPlay(m.lesson)) setOpen(m); }, [req?.n]);
+  useEffect(() => { const m = req && MISSIONS.find((x) => x.id === req.id); if (m && canPlay(m.lesson)) setOpen(m); if (req) onReqDone?.(); }, [req?.n]); // danach vergessen, sonst springt sie bei jedem Besuch wieder auf
 
   const goLesson = (id: string) => { setOpen(null); setTimeout(() => onLesson(id), 420); };
+  const goReal = onReal ? (key: string | null) => { setOpen(null); setTimeout(() => onReal(key), 420); } : undefined;
 
   return (
     <View>
@@ -473,7 +479,7 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet,
 
       <View style={T.why}>
         {[
-          ['trending-up', 'Unter Märkte siehst du echte Kurse von heute. Was mit der Zeit passiert, siehst du dort nicht.'],
+          ['trending-up', 'Unter Märkte siehst du echte Kurse. Dort läuft die Zeit ganz normal. Bis viel passiert, dauert es oft Monate.'],
           ['hourglass', 'In der Zeitreise spulst du vor: ein Crash, ein Hype, 30 Jahre Zinseszins, alles in einer Minute.'],
           ['git-branch', 'An einer spannenden Stelle entscheidest du. Am Ende siehst du, was die anderen Wege gebracht hätten.'],
         ].map(([ic, t]) => (
@@ -533,7 +539,7 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet,
       <Text style={T.foot}>Alle Kurse in der Zeitreise sind ausgedacht. Es gibt kein echtes Geld und keine Anlageberatung.</Text>
 
       <Modal visible={!!open} animationType="slide" onRequestClose={() => setOpen(null)}>
-        {open ? <MissionPlay key={open.id} m={open} nr={MISSIONS.indexOf(open) + 1} best={best(open.id)} act={act} onClose={() => setOpen(null)} onLesson={goLesson} /> : null}
+        {open ? <MissionPlay key={open.id} m={open} nr={MISSIONS.indexOf(open) + 1} best={best(open.id)} act={act} onClose={() => setOpen(null)} onLesson={goLesson} onReal={goReal} /> : null}
       </Modal>
     </View>
   );

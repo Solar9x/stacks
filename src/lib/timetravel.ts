@@ -79,7 +79,7 @@ const START: Mission = {
   unit: 'Woche', steps: 52, label: W52,
   pitch: 'Erlebe ein ganzes Jahr an der Börse in einer Minute.',
   story: ['Du hast 1.000 € Spielgeld.', 'Die Zeitmaschine spult ein ganzes Jahr vor, Woche für Woche.', 'Du siehst live, wie dein Geld schwankt.'],
-  goal: 'Kurse gehen rauf und runter. Wichtig ist, was am Ende rauskommt.',
+  goal: 'Kurse gehen rauf und runter. Wer sein Geld verteilt, den trifft eine einzelne Firma nicht so hart.',
   setup: '1.000 € Spielgeld',
   decisions: [{
     id: 'buy', at: 0, title: 'Worin steckst du dein Geld?', text: 'Such die Wahl, bei der dich ein schlechtes Jahr einer einzelnen Firma am wenigsten trifft.', icon: 'cart',
@@ -107,7 +107,7 @@ const START: Mission = {
     if (b === 'drink') return 'Schön ruhig. Dafür ging es auch nur wenig nach oben. Ruhig heißt nicht automatisch besser.';
     return 'Klug verteilt: Als die Gaming-Aktie fiel, hat die Getränke-Firma dich abgefedert.';
   },
-  takeaway: 'Ein Kurs läuft nie in einer geraden Linie. Wer zwischendurch nervös wird, verpasst oft das Ende der Geschichte.',
+  takeaway: 'Ein Kurs läuft nie in einer geraden Linie. Verteilst du dein Geld auf mehrere Firmen, wird die Fahrt ruhiger.',
   compare: 'buy',
 };
 
@@ -171,7 +171,7 @@ const SCHNEEBALL: Mission = {
       ],
     },
     {
-      id: 'gains', at: 10, title: 'Du bist jetzt 25.', text: 'Dein Geld hat Erträge gebracht. Was machst du damit?', icon: 'cash',
+      id: 'gains', at: 10, title: 'Du bist jetzt 25.', text: 'Ab jetzt bringt dein Geld jedes Jahr Erträge. Was machst du damit?', icon: 'cash',
       why: 'Bleiben die Erträge drin, bringen sie selbst wieder Erträge. Genau das ist der Zinseszins.',
       choices: [
         { id: 'keep', t: 'Drin lassen', sub: 'Die Erträge arbeiten weiter', icon: 'repeat' },
@@ -215,22 +215,22 @@ const CRASH: Mission = {
   unit: 'Woche', steps: 52, label: W52,
   pitch: 'Alles fällt. Behältst du die Nerven?',
   story: ['Deine 1.000 € stecken in einem Welt-ETF.', 'Plötzlich kommt eine Krise. Die Kurse rauschen nach unten.', 'Was machst du, wenn alles rot ist?'],
-  goal: 'Ein Verlust ist erst echt, wenn du verkaufst.',
-  setup: '1.000 € im Welt-ETF · 200 € Rücklage auf dem Konto',
+  goal: 'Ein Minus wird erst endgültig, wenn du verkaufst.',
+  setup: '1.000 € im Welt-ETF · 200 € übrig auf dem Konto',
   decisions: [{
     id: 'move', at: 14, title: 'Dein ETF ist 30 % im Minus!', text: 'Die Nachrichten sind voller Angst. Freunde verkaufen.', icon: 'alert-circle',
-    why: 'Ein Minus auf dem Papier wird erst durch den Verkauf zum echten Verlust. Wer einen Plan hat, verkauft nicht aus Panik.',
+    why: 'Das Minus wird erst durch den Verkauf endgültig. Wer vorher einen Plan macht, verkauft nicht aus Panik.',
     choices: [
       { id: 'sell', t: 'Alles verkaufen', sub: 'Raus, bevor es noch schlimmer wird', icon: 'exit' },
       { id: 'hold', t: 'Ruhig bleiben', sub: 'Ich bleibe bei meinem Plan', icon: 'shield-checkmark' },
-      { id: 'add', t: '200 € Rücklage nachkaufen', sub: 'Geld, das ich lange nicht brauche', icon: 'add-circle' },
+      { id: 'add', t: 'Für 200 € nachkaufen', sub: 'Geld, das ich lange nicht brauche', icon: 'add-circle' },
     ],
   }],
   run: (p) => {
     const m = pick(p, 'move', 'hold');
     const sh = 1000 / crash[0], extra = 200 / crash[14];
     const v = crash.map((c, i) => {
-      if (i < 14) return r2(200 + sh * c); // 200 € Rücklage zählt mit
+      if (i < 14) return r2(200 + sh * c); // die 200 € auf dem Konto zählen mit
       if (m === 'sell') return r2(200 + sh * crash[14]);
       if (m === 'add') return r2((sh + extra) * c);
       return r2(200 + sh * c);
@@ -249,7 +249,7 @@ const CRASH: Mission = {
     if (m === 'add') return 'Mutig und mit Plan: Du hast günstig nachgekauft, und zwar nur mit Geld, das du lange nicht brauchst.';
     return 'Starke Nerven! Du bist bei deinem Plan geblieben und hast die Erholung mitgenommen.';
   },
-  takeaway: 'Wer in Panik verkauft, macht einen Verlust auf dem Papier zu einem echten Verlust. Darum vorher planen und nur Geld anlegen, das man lange nicht braucht.',
+  takeaway: 'Wer in Panik verkauft, macht sein Minus endgültig. Darum vorher planen und nur Geld anlegen, das du lange nicht brauchst.',
   compare: 'move',
   ghost: (p) => (pick(p, 'move', 'hold') === 'hold' ? null : { pick: { move: 'hold' }, label: 'Markt' }),
   note: 'In dieser Zeitreise hat sich der Markt erholt. Das passiert oft, aber nicht immer und nicht immer so schnell.',
@@ -304,12 +304,12 @@ const market20 = path([[0, 1], [20, Math.pow(1.06, 20)]], 20, 0.05, 61);
 const GEBUEHREN: Mission = {
   id: 'gebuehren', n: 'Der Gebühren-Fresser', icon: 'receipt', c: ['#7C3AED', '#3A1C71'], lesson: 'gebuehren',
   unit: 'Jahr', steps: 20, label: (i) => 'Jahr ' + i,
-  pitch: 'Zwei Fonds, gleiche Rendite, 20 Jahre. Wer gewinnt?',
-  story: ['Du legst 2.000 € für 20 Jahre an.', 'Zwei Fonds machen im Beispiel genau dieselben Kurssprünge.', 'Der einzige Unterschied: die Kosten pro Jahr.'],
+  pitch: 'Zwei Fonds, gleiche Firmen, 20 Jahre. Wo bleibt mehr übrig?',
+  story: ['Du legst 2.000 € für 20 Jahre an.', 'Zwei Fonds stehen zur Wahl. Ein Fonds ist ein Paket aus vielen Firmen, auch ein ETF ist einer.', 'Beide kaufen dieselben Firmen. Nur die Kosten sind verschieden.'],
   goal: 'Kleine Kosten wirken jedes Jahr und wachsen mit.',
   setup: '2.000 € · 20 Jahre · Beispiel: rund 6 % pro Jahr',
   decisions: [{
-    id: 'fund', at: 0, title: 'Welchen Fonds nimmst du?', text: 'Beide investieren in dieselben Firmen.', icon: 'documents',
+    id: 'fund', at: 0, title: 'Welchen Fonds nimmst du?', text: 'In beiden stecken dieselben Firmen.', icon: 'documents',
     why: 'Wenn beide dasselbe kaufen, zählen die Kosten. Weniger Kosten heißt: Jedes Jahr bleibt mehr von deinem Geld übrig.',
     choices: [
       { id: 'pricey', t: 'Fonds A: 2 % Kosten pro Jahr', sub: 'Mit schicker Werbung', icon: 'sparkles' },
@@ -374,7 +374,7 @@ const HYPE: Mission = {
   verdict: (p) => {
     const j = pick(p, 'jump', 'plan');
     if (j === 'all') return 'Du bist ganz oben eingestiegen. Als der Hype vorbei war, fiel HypeCam weit unter deinen Kaufpreis.';
-    if (j === 'some') return 'Lehrgeld mit kleinem Einsatz: Die 100 € haben gelitten, der Rest war sicher im Plan.';
+    if (j === 'some') return 'Lehrgeld mit kleinem Einsatz: Von den 100 € ist viel weg, der Rest lief ruhig im ETF weiter.';
     return 'Cool geblieben! Der Hype ist an dir vorbeigezogen, und dein Plan lief einfach weiter.';
   },
   takeaway: 'Hypes leben von Aufregung. Wer erst einsteigt, wenn alle davon reden, kauft oft ganz oben. Ein Plan schützt vor teuren Bauchentscheidungen.',

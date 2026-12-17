@@ -14,8 +14,15 @@ export const POOL = 20; // so viele Fragen werden gemischt bereitgelegt
 export const multiplier = (combo: number) => Math.min(3, 1 + Math.floor((Math.max(combo, 1) - 1) / 2));
 export const damage = (combo: number) => BASE_DMG * multiplier(combo);
 
-// Zeit pro Frage in Millisekunden (Lückentext braucht länger)
-export const timeFor = (q: Question) => ((q as any).type === 'fill' ? 35000 : 20000);
+// Zeit pro Frage in Millisekunden. Lange Fragen brauchen mehr Lesezeit: 10 Sekunden zum Nachdenken,
+// dazu 1 Sekunde je 12 Zeichen (so liest man mit 12 Jahren in Ruhe). Mindestens 20, höchstens 45 Sekunden.
+// Beim Lückentext kommt das Antippen der Wörter dazu, darum mindestens 35.
+export function timeFor(q: Question): number {
+  const t = (q as any).type || 'mc';
+  const read = t === 'fill' ? (q as Fill).text + (q as Fill).bank.join(' ') : t === 'mc' ? (q as MC).o.join(' ') : '';
+  const sec = Math.round(10 + (q.q.length + read.length) / 12);
+  return Math.min(45, Math.max(t === 'fill' ? 35 : 20, sec)) * 1000;
+}
 
 // Belohnung: Wer gewinnt, bekommt mehr, je mehr Herzen übrig sind. Wer verliert, bekommt für jeden Treffer etwas.
 export const winReward = (hearts: number, best: number) => ({ xp: 25 + hearts * 5, coins: 20 + hearts * 5 + Math.min(best, 6) * 3 });

@@ -130,7 +130,7 @@ export function Notice({ icon = 'information-circle', tone = 'info', title, chil
 
 export const Disclaimer = ({ extra }: { extra?: string }) => (
   <Text style={u.disc}>
-    Simuliertes Depot mit virtuellem Geld. Es werden keine echten Orders ausgeführt und kein echtes Geld bewegt. Keine Anlageberatung. Echtes Investieren ist mit Risiken verbunden, bis hin zum Verlust des eingesetzten Geldes.{extra ? ' ' + extra : ''}
+    Übungsdepot mit Spielgeld: Hier wird nichts in echt gekauft oder verkauft, und es geht kein echtes Geld um. Das ist keine Anlageberatung. Wer echtes Geld anlegt, kann es teilweise oder ganz verlieren.{extra ? ' ' + extra : ''}
   </Text>
 );
 

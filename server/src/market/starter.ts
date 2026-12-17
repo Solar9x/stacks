@@ -1,6 +1,6 @@
 // Die feste Liste für die App ohne Konto (Lokal-Modus). Nur diese Werte gibt der Server ohne Anmeldung heraus.
 // Alle liegen an US-Börsen oder sind Krypto, weil der jetzige Datentarif nur diese mit Charts liefert.
-// Dieselbe Liste steht in der App unter src/lib/realMarket.ts.
+// Dieselbe Liste steht in der App unter src/lib/starters.ts.
 export const STARTER_KEYS = [
   'AAPL:NASDAQ',
   'SONY:NYSE',

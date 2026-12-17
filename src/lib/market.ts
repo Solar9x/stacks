@@ -31,8 +31,8 @@ export const STOCKS: Stock[] = [
 ];
 
 export const SC: Scenario[] = [
-  { id: 'ruhig', name: 'Ruhiger Start', icon: 'leaf', risk: 'Sicher', riskC: '#1F9D6B', blurb: 'Ruhiger Markt, kleine Ausschläge. Gut zum Üben.', capital: 1000, volX: 0.7, shockX: 0.8, mu1: 0.002, mu2: 0.002 },
-  { id: 'mutig', name: 'Mutiger Zocker', icon: 'flash', risk: 'Riskant', riskC: '#EF5A45', blurb: 'Wenig Geld, wilde Kurse: große Chancen und große Verluste.', capital: 500, volX: 1.7, shockX: 1.5, mu1: 0.003, mu2: 0.003 },
+  { id: 'ruhig', name: 'Ruhiger Start', icon: 'leaf', risk: 'Ruhig', riskC: '#1F9D6B', blurb: 'Ruhiger Markt, kleine Ausschläge. Gut zum Üben.', capital: 1000, volX: 0.7, shockX: 0.8, mu1: 0.002, mu2: 0.002 },
+  { id: 'mutig', name: 'Wilde Kurse', icon: 'flash', risk: 'Riskant', riskC: '#EF5A45', blurb: 'Hier springen die Kurse stark: große Chancen und große Verluste.', capital: 500, volX: 1.7, shockX: 1.5, mu1: 0.003, mu2: 0.003 },
   {
     id: 'krise', name: 'Börsen-Krise', icon: 'rainy', risk: 'Stürmisch', riskC: '#E8A100', blurb: 'Der Markt startet mit Panik. Schaffst du es, ruhig zu bleiben?',
     capital: 2000, volX: 1.2, shockX: 1, mu1: -0.008, mu2: 0.006,
@@ -169,7 +169,7 @@ export function advance(d: Depot, untilNews: boolean): Depot {
 export function buy(d: Depot, id: string, eur: number): Res {
   eur = r2(eur);
   if (!(eur >= 1)) return { ok: false, err: 'Mindestens 1 € kaufen.' };
-  if (eur > d.cash + 1e-9) return { ok: false, err: 'Zu wenig Kapital: Nur ' + fmt(d.cash) + ' sind frei.' };
+  if (eur > d.cash + 1e-9) return { ok: false, err: 'Zu wenig Geld: Nur ' + fmt(d.cash) + ' sind frei.' };
   const px = d.px[id], sh = eur / px, old = d.pos[id] || { sh: 0, cost: 0 };
   return {
     ok: true,

@@ -54,7 +54,7 @@ const RULES: [string, string][] = [
   ['flash', 'Jede richtige Antwort trifft den Boss.'],
   ['flame', 'Mehrere richtige hintereinander sind eine Combo: erst doppelter, dann dreifacher Schaden.'],
   ['heart', 'Pro Frage hast du einen Versuch. Ein Fehler kostet ein Leben und du siehst die Lösung. Sind deine Leben leer, gewinnt der Boss.'],
-  ['time', 'Pro Frage hast du 20 Sekunden, beim Lückentext 35.'],
+  ['time', 'Jede Frage hat ein Zeitlimit. Je länger die Frage, desto mehr Zeit hast du.'],
   ['book', 'Unterstrichene Begriffe kannst du antippen. Solange du liest, bleibt die Zeit stehen.'],
 ];
 const KIND: Record<string, string> = { tf: 'Wahr oder falsch', fill: 'Lückentext', match: 'Zuordnen' };

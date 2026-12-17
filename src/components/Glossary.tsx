@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Text } from './Extras';
+import { Text, glue } from './Extras';
 import { SpringPressable as Tap } from './Spring';
 import { C, feedback, onStyles } from '../lib/feedback';
 import { CATS, GLOSSARY, byId, linkify, searchTerms } from '../lib/glossary';
 import type { Term } from '../lib/glossary';
 
 // Symbol pro Kategorie (Ionicons)
-const CAT_ICON: Record<string, string> = { Grundlagen: 'school', 'Aktien und Fonds': 'pie-chart', Risiko: 'shield-checkmark', Zahlen: 'calculator', Charts: 'stats-chart', Sparen: 'wallet', Anleihen: 'document-text', Verhalten: 'eye' };
+const CAT_ICON: Record<string, string> = { Grundlagen: 'school', 'Aktien und Fonds': 'pie-chart', Risiko: 'shield-checkmark', Zahlen: 'calculator', Charts: 'stats-chart', Sparen: 'wallet', Anleihen: 'document-text', Krypto: 'logo-bitcoin', Verhalten: 'eye' };
 
 // ---------- Erklär-Fenster von überall öffnen ----------
 // openTerm('etf') öffnet das Fenster. Dafür muss einmal <TermSheetHost /> in MainApp stehen.
@@ -24,7 +24,7 @@ export const openTerm = (id: string) => {
 export function GText({ children, style, skip, ...rest }: any) {
   const parts = (Array.isArray(children) ? children : [children]).filter((p: any) => p !== null && p !== undefined && p !== false);
   if (!parts.every((p: any) => typeof p === 'string' || typeof p === 'number')) return <Text style={style} {...rest}>{children}</Text>;
-  const segs = linkify(parts.join(''), skip);
+  const segs = linkify(glue(parts.join('')), skip);
   return (
     <Text style={style} {...rest}>
       {segs.map((s, i) => (s.id ? <Text key={i} onPress={() => openTerm(s.id as string)} style={G.link}>{s.t}</Text> : s.t))}
@@ -35,7 +35,7 @@ export function GText({ children, style, skip, ...rest }: any) {
 // Wie GText, aber bestimmte Begriffe bleiben normaler Text (block). Für den Boss-Fight:
 // Begriffe, nach denen gefragt wird oder die in den Antworten stehen, würden sonst die Lösung verraten.
 export function TermText({ text, block, style, linkStyle }: { text: string; block?: Set<string>; style?: any; linkStyle?: any }) {
-  const segs = linkify(text);
+  const segs = linkify(glue(text));
   return (
     <Text style={style}>
       {segs.map((s, i) => (s.id && !block?.has(s.id) ? <Text key={i} onPress={() => openTerm(s.id as string)} style={[G.link, linkStyle]}>{s.t}</Text> : s.t))}

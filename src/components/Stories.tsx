@@ -142,7 +142,16 @@ function Count({ to, dec = 0, pre = '', post = '' }: { to: number; dec?: number;
     }, 33);
     return () => clearInterval(id);
   }, [to]);
-  return <Text style={S.big} numberOfLines={1} adjustsFontSizeToFit>{pre}{fmt(n, dec)}{post}</Text>;
+  // Passt nicht alles in eine Zeile, steht die Einheit darunter: „über 1.000“, dann „Firmen“.
+  // Die Größe hängt an der fertigen Zahl, denn Browser verkleinern zu breite Schrift nicht von allein.
+  const below = (pre + fmt(to, dec) + post).length > 10;
+  const len = (pre + fmt(to, dec) + (below ? '' : post)).length;
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Text style={[S.big, { fontSize: Math.min(54, Math.floor(500 / len)) }]} numberOfLines={1} adjustsFontSizeToFit>{pre}{fmt(n, dec)}{below ? '' : post}</Text>
+      {below ? <Text style={S.unit}>{post.trim()}</Text> : null}
+    </View>
+  );
 }
 
 function Slide({ s }: { s: StorySlide }) {
@@ -440,6 +449,7 @@ const mkS = () => StyleSheet.create({
   stampT: { color: '#fff', fontSize: 24, fontWeight: '900', letterSpacing: 0.3 },
   calcFrom: { backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, marginTop: 14 },
   calcFromT: { color: '#fff', fontSize: 17.5, fontWeight: '800', textAlign: 'center' },
+  unit: { color: '#fff', fontSize: 24, fontWeight: '900', marginTop: -4 },
   big: { color: '#fff', fontSize: 54, fontWeight: '900', letterSpacing: -2, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.25)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 4 } },
   tipRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 18, padding: 12, marginTop: 10 },
   tipIc: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },

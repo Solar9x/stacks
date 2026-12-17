@@ -1,30 +1,45 @@
 'use no memo';
 // Echte Kurse ohne Konto: 15 bekannte Werte, eine einfache Aktienseite und ein Spielgeld-Depot auf dem Gerät.
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Image, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import { Text } from './Extras';
+import { GText } from './Glossary';
 import { FadeUp, SpringPressable as Tap } from './Spring';
-import { Btn, Change, Disclaimer, Segmented } from './ui';
+import { Btn, Change, Disclaimer, Notice, Segmented } from './ui';
 import { PriceChart } from './PriceChart';
+import { DayCard, HowTo, MoodCard, TaskCard } from './MarketLearn';
 import { C, feedback, onStyles } from '../lib/feedback';
-import { date, money, stamp } from '../lib/format';
+import { confirm } from '../lib/confirm';
+import { CHAPTERS } from '../lib/chapters';
+import { date, money, pct, stamp } from '../lib/format';
 import { LESSONS } from './Lessons';
 import * as R from '../lib/realMarket';
+import * as L from '../lib/marketLearn';
 
+type LessonState = 'done' | 'open' | 'locked';
 type Props = {
   unlocked: boolean;
   onLesson: (id: string) => void;
   onPath: () => void;
+  onTravel: () => void; // zur Zeitreise
+  lessonState: (id: string) => LessonState;
+  toast: (msg: string) => void;
+  onProgress: () => void; // nach einem Kauf oder einer geschafften Aufgabe: Abzeichen prüfen
+  req?: { n: number; key: string | null } | null; // von außen geöffnet, zum Beispiel nach einer Lektion
+  onReqDone?: () => void;
+  scroll: { y: () => number; to: (y: number) => void }; // die Seite scrollt in MainApp
 };
 
 const lessonTitle = (id: string) => LESSONS.find((l) => l.id === id)?.title ?? 'Lektion';
+const chapterNo = (id: string) => CHAPTERS.findIndex((c) => c.lessons.includes(id)) + 1;
 const AMOUNTS = [50, 100, 250, 500];
-const confirm = (title: string, msg: string, ok: () => void) => {
-  if (Platform.OS === 'web') { if (typeof window !== 'undefined' && window.confirm(title + '\n\n' + msg)) ok(); return; }
-  Alert.alert(title, msg, [{ text: 'Abbrechen', style: 'cancel' }, { text: 'Ja', onPress: ok }]);
-};
+const KINDS: [R.Starter['kind'], string, string][] = [
+  ['stock', 'Aktien', 'Jede ist ein Stück von einer einzelnen Firma.'],
+  ['etf', 'ETFs', 'Jeder ist ein Paket aus vielen Firmen.'],
+  ['crypto', 'Krypto', 'Hier steht keine Firma dahinter.'],
+];
 
 // Logos kommen geprüft vom Server, meist als SVG. Im Browser zeigt <Image> SVG direkt,
 // auf dem Handy nicht: dort wird die Datei geladen und mit react-native-svg gezeichnet.
@@ -67,61 +82,112 @@ function Logo({ x, path, size = 44 }: { x: R.Starter; path?: string | null; size
   return <View style={box}><Ionicons name={x.icon as any} size={Math.round(size / 2)} color={C.ink} /></View>;
 }
 
-export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
+export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState, toast, onProgress, req, onReqDone, scroll }: Props) {
   const [q, setQ] = useState<R.Loaded<R.Quotes> | null>(null);
   const [dep, setDep] = useState<R.RealDepot | null>(null);
+  const [lrn, setLrn] = useState<L.LearnState | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
+  const listY = useRef(0); // Stelle in der Liste, zu der man von einer Firma zurückkommt
 
   const reload = useCallback(() => { R.loadQuotes().then(setQ); }, []);
   useEffect(() => {
     if (!unlocked) return;
     reload();
-    R.loadDepot().then(setDep);
+    Promise.all([R.loadDepot(), R.loadLearn()]).then(([d, l]) => { setDep(d); track(l, {}, d); });
   }, [unlocked, reload]);
 
+  // Merkt sich, was man schon angeschaut und geschafft hat. Neue Aufgaben werden kurz gefeiert.
+  const track = (old: L.LearnState, patch: Partial<L.LearnState>, d: R.RealDepot) => {
+    const next = { ...old, ...patch };
+    next.done = L.tasksDone(next, d);
+    const fresh = next.done.length > old.done.length;
+    setLrn(next);
+    R.saveLearn(next).then(() => { if (fresh) onProgress(); });
+    const left = L.TASKS.length - next.done.length;
+    if (fresh && old.intro) toast('Aufgabe geschafft! ' + (left ? 'Noch ' + left + '.' : 'Das waren alle.'));
+  };
+  const show = (k: string) => {
+    if (!lrn || !dep) return;
+    listY.current = open ? listY.current : scroll.y();
+    setOpen(k);
+    scroll.to(0);
+    if (!lrn.seen.includes(k)) track(lrn, { seen: [...lrn.seen, k] }, dep);
+  };
+  const back = () => { setOpen(null); setTimeout(() => scroll.to(listY.current), 30); };
+
+  // Nach einer Lektion oder Mission direkt beim passenden Wert landen
+  const ready = !!q && !!dep && !!lrn;
+  useEffect(() => {
+    if (!req || !ready) return;
+    if (req.key) show(req.key);
+    onReqDone?.();
+  }, [req?.n, ready]);
+  // Android: Die Zurück-Taste führt von einer Firma zur Liste
+  useEffect(() => {
+    if (!open) return;
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
+    return () => h.remove();
+  }, [open]);
+
   if (!unlocked) return <Locked onLesson={() => onLesson(R.UNLOCK_LESSON)} onPath={onPath} />;
-  if (!q || !dep) return <View style={{ paddingTop: 60 }}><ActivityIndicator color={C.lime} /></View>;
+  if (!q || !dep || !lrn) return <View style={{ paddingTop: 60 }}><ActivityIndicator color={C.lime} /></View>;
 
   const rate = q.data?.usdToEur ?? null;
   const pxOf = (k: string) => R.priceEur(q.data?.quotes[k], rate);
   const canTrade = q.source === 'live' || (!!q.data && Date.now() - q.data.savedAt < R.TRADE_MAX_AGE_MS);
-  const put = (d: R.RealDepot) => { setDep(d); R.saveDepot(d); };
+  const put = (d: R.RealDepot) => { setDep(d); R.saveDepot(d).then(onProgress); track(lrn, {}, d); };
 
   if (open) {
-    return <FadeUp key={open}><Detail k={open} quotes={q} dep={dep} canTrade={canTrade} onBack={() => setOpen(null)} onLesson={onLesson} onDepot={put} /></FadeUp>;
+    return (
+      <FadeUp key={open}>
+        <Detail k={open} quotes={q} dep={dep} canTrade={canTrade} pxOf={pxOf} lesson={lessonState(R.starter(open)!.lesson)}
+          onBack={back} onLesson={onLesson} onDepot={put} onYear={() => { if (!lrn.year) track(lrn, { year: true }, dep); }} />
+      </FadeUp>
+    );
   }
 
   const v = R.depotValue(dep, pxOf);
+  const mood = q.data ? L.marketMood(q.data.quotes) : null;
+  const tip = L.depotTip(dep, pxOf);
   return (
     <View>
-      <Text style={s.h1}>Echte Märkte</Text>
-      <Text style={s.sub}>Echte Kurse, aber nur Spielgeld. Du kannst nichts verlieren.</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Text style={[s.h1, { flex: 1 }]}>Echte Märkte</Text>
+        {lrn.intro ? <Tap onPress={() => setHelp((x) => !x)} style={s.help} accessibilityLabel="So liest du diese Seite"><Ionicons name="help" size={20} color={C.ink} /></Tap> : null}
+      </View>
+      <Text style={s.sub}>Echte Kurse, aber nur Spielgeld.</Text>
+      {!lrn.intro || help ? <FadeUp><HowTo onClose={() => { setHelp(false); if (!lrn.intro) track(lrn, { intro: true }, dep); }} /></FadeUp> : null}
 
       <FadeUp i={0} style={s.total}>
         <Text style={s.totalL}>DEIN SPIELGELD-DEPOT</Text>
         <Text style={s.totalN}>{money(v.total)}</Text>
         <View style={s.two}>
           <View style={s.tile}><Text style={s.tileL}>FREI</Text><Text style={s.tileN}>{money(dep.cash)}</Text></View>
-          <View style={s.tile}><Text style={s.tileL}>GEWINN/VERLUST</Text><Text style={[s.tileN, { color: v.gain >= 0.005 ? C.mint : v.gain <= -0.005 ? C.coral : '#fff' }]}>{money(v.gain, 'EUR', { sign: true })}</Text></View>
+          <View style={s.tile}><Text style={s.tileL}>{v.gain <= -0.005 ? 'MINUS' : 'PLUS'}</Text><Text style={[s.tileN, { color: v.gain >= 0.005 ? C.mint : v.gain <= -0.005 ? C.coral : '#fff' }]}>{money(v.gain, 'EUR', { sign: true })}</Text></View>
         </View>
+        {tip ? <View style={s.tip}><Ionicons name="bulb" size={17} color={C.lime} style={{ marginTop: 1 }} /><Text style={s.tipT}>{tip}</Text></View> : null}
       </FadeUp>
 
+      {lrn.intro && !lrn.hidden ? <FadeUp i={1}><TaskCard done={lrn.done} onHide={() => track(lrn, { hidden: true }, dep)} /></FadeUp> : null}
+      {mood ? <FadeUp i={2}><MoodCard mood={mood} hint={q.source === 'live' ? L.openHint(q.data!.quotes) : null} /></FadeUp> : null}
       <Status q={q} onRetry={reload} />
 
-      {STARTERS_BY_KIND.map(([kind, label]) => (
+      {KINDS.map(([kind, label, sub]) => (
         <View key={kind}>
           <Text style={s.sec}>{label}</Text>
+          <Text style={s.secS}>{sub}</Text>
           {R.STARTERS.filter((x) => x.kind === kind).map((x) => {
             const r = q.data?.quotes[x.key];
             const px = pxOf(x.key);
             const own = dep.pos[x.key];
             return (
               <FadeUp key={x.key} i={1 + R.STARTERS.indexOf(x)}>
-              <Tap onPress={() => setOpen(x.key)} style={s.row} accessibilityLabel={x.name}>
+              <Tap onPress={() => show(x.key)} style={s.row} accessibilityLabel={x.name}>
                 <Logo x={x} path={q.data?.logos?.[x.key]} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.name}>{x.name}</Text>
-                  <Text style={s.meta} numberOfLines={1}>{own ? 'Im Depot: ' + money(px === null ? own.cost : own.sh * px) : x.key.split(':')[0]}</Text>
+                  <Text style={[s.meta, own && { color: C.green, fontWeight: '800' }]} numberOfLines={1}>{own ? 'Im Depot: ' + money(px === null ? own.cost : own.sh * px) : x.tag}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={s.px}>{px === null ? '–' : money(px)}</Text>
@@ -133,13 +199,19 @@ export function RealMarkets({ unlocked, onLesson, onPath }: Props) {
           })}
         </View>
       ))}
-      <View style={{ height: 8 }} />
+
+      <Tap onPress={onTravel} style={[s.row, { marginTop: 14 }]} accessibilityLabel="Zur Zeitreise">
+        <View style={s.ico}><Ionicons name="hourglass" size={22} color={C.green} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.name}>Hier passiert dir zu wenig?</Text>
+          <Text style={s.meta}>In der Zeitreise erlebst du Monate in einer Minute.</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={C.mute} />
+      </Tap>
       <Disclaimer extra="Kurse können verzögert sein. Die Umrechnung in Euro ist vereinfacht." />
     </View>
   );
 }
-
-const STARTERS_BY_KIND: [R.Starter['kind'], string][] = [['stock', 'Aktien'], ['etf', 'ETFs'], ['crypto', 'Krypto']];
 
 function Locked({ onLesson, onPath }: { onLesson: () => void; onPath: () => void }) {
   return (
@@ -165,38 +237,61 @@ function Status({ q, onRetry }: { q: R.Loaded<R.Quotes>; onRetry: () => void }) 
     <View style={s.status}>
       <View style={[s.dot, { backgroundColor: col }]} />
       <Text style={[s.statusT, { flex: 1 }]}>{text}</Text>
-      {!live && <Tap onPress={onRetry} accessibilityLabel="Nochmal laden"><Ionicons name="refresh" size={20} color={C.ink} /></Tap>}
+      <Tap onPress={onRetry} accessibilityLabel="Kurse neu laden"><Ionicons name="refresh" size={20} color={C.ink} /></Tap>
     </View>
   );
 }
 
-function Detail({ k, quotes, dep, canTrade, onBack, onLesson, onDepot }: {
-  k: string; quotes: R.Loaded<R.Quotes>; dep: R.RealDepot; canTrade: boolean;
-  onBack: () => void; onLesson: (id: string) => void; onDepot: (d: R.RealDepot) => void;
+function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDepot, onYear }: {
+  k: string; quotes: R.Loaded<R.Quotes>; dep: R.RealDepot; canTrade: boolean; pxOf: (key: string) => number | null; lesson: LessonState;
+  onBack: () => void; onLesson: (id: string) => void; onDepot: (d: R.RealDepot) => void; onYear: () => void;
 }) {
   const x = R.starter(k)!;
   const r = quotes.data?.quotes[k];
-  const px = R.priceEur(r, quotes.data?.usdToEur ?? null);
-  const [range, setRange] = useState<R.Range>('1M');
+  const px = pxOf(k);
+  const [range, setRange] = useState<L.Range>('1M');
+  const [candles, setCandles] = useState(false); // Linie oder Kerzen
   const [h, setH] = useState<R.Loaded<R.Hist> | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { setH(null); R.loadHistory(k, range).then(setH); }, [k, range]);
-  // Der Verlauf endet genau beim Kurs oben
-  const candles = useMemo(() => (h?.data ? R.anchorToQuote(h.data, r) : null), [h, r]);
+  const [tries, setTries] = useState(0);
+  const [msg, setMsg] = useState<{ title: string; text: string; bad?: boolean } | null>(null);
+  useEffect(() => {
+    let on = true;
+    setH(null);
+    R.loadHistory(k).then((y) => { if (on) setH(y); });
+    return () => { on = false; };
+  }, [k, tries]);
+  // Der Datenanbieter erlaubt nur wenige Abrufe pro Minute: einmal von selbst nochmal versuchen
+  useEffect(() => {
+    if (!h || h.data || tries > 0) return;
+    const id = setTimeout(() => setTries(1), 20_000);
+    return () => clearTimeout(id);
+  }, [h, tries]);
+
+  const weekly = range !== '1M'; // bei langen Zeiträumen steht eine Kerze für eine Woche
+  const year = useMemo(() => (h?.data ? R.anchorToQuote(h.data, r) : null), [h, r]); // der Verlauf endet genau beim Kurs oben
+  const part = useMemo(() => (year ? L.cut(year, range) : null), [year, range]);
+  const shown = useMemo(() => (part && candles && weekly ? L.toWeeks(part) : part), [part, candles, weekly]);
+  const note = L.explainDay(x, r, year ? L.typicalMove(year) : null, quotes.data?.quotes[R.WORLD]);
 
   const own = dep.pos[k];
   const worth = own && px !== null ? own.sh * px : null;
+  const gain = own && worth !== null ? worth - own.cost : 0;
   const tradeOk = canTrade && px !== null;
-  const doBuy = (eur: number) => confirm(x.name + ' kaufen?', 'Für ' + money(eur) + ' Spielgeld zum Kurs von ' + money(px) + '.', () => {
+  const isOpen = r?.ok ? r.quote.isMarketOpen : null;
+  const fail = (err: string) => { setMsg({ title: 'Das hat nicht geklappt', text: err, bad: true }); feedback.bad(); };
+  const doBuy = async (eur: number) => {
+    if (!(await confirm(x.name + ' kaufen?', 'Für ' + money(eur) + ' Spielgeld bekommst du etwa ' + L.pieces(x, eur / px!) + '.', 'Kaufen'))) return;
     const res = R.buy(dep, k, eur, px!);
-    if (!res.ok) { setMsg(res.err); feedback.bad(); return; }
-    onDepot(res.d); setMsg('Gekauft: ' + x.name + ' für ' + money(eur) + '.'); feedback.ok();
-  });
-  const doSell = () => confirm(x.name + ' verkaufen?', 'Alles für etwa ' + money(worth) + ' Spielgeld.', () => {
+    if (!res.ok) return fail(res.err);
+    onDepot(res.d); setMsg(L.buyNote(x, eur, eur / px!, isOpen)); feedback.ok();
+  };
+  const doSell = async () => {
+    const cost = own.cost;
+    if (!(await confirm(x.name + ' verkaufen?', 'Du bekommst etwa ' + money(worth) + ' Spielgeld zurück. Bezahlt hattest du ' + money(cost) + '.' + (gain <= -0.005 ? ' Dann ist das Minus endgültig.' : ''), 'Verkaufen'))) return;
     const res = R.sell(dep, k, 'all', px!);
-    if (!res.ok) { setMsg(res.err); feedback.bad(); return; }
-    onDepot(res.d); setMsg('Verkauft: ' + x.name + '.'); feedback.ok();
-  });
+    if (!res.ok) return fail(res.err);
+    onDepot(res.d); setMsg(L.sellNote(x, cost, worth!)); feedback.ok();
+  };
 
   return (
     <View>
@@ -205,49 +300,65 @@ function Detail({ k, quotes, dep, canTrade, onBack, onLesson, onDepot }: {
         <Logo x={x} path={quotes.data?.logos?.[k]} size={52} />
         <View style={{ flex: 1 }}>
           <Text style={s.h1}>{x.name}</Text>
-          <Text style={s.meta}>{x.key.split(':')[0]} · {x.kind === 'etf' ? 'ETF' : x.kind === 'crypto' ? 'Krypto' : 'Aktie'}</Text>
+          <Text style={s.meta}>{x.kind === 'stock' ? 'Aktie · ' + x.tag : x.tag}</Text>
         </View>
       </View>
+      <GText style={[s.body, { marginTop: 10 }]}>{x.about}</GText>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 12 }}>
         <Text style={s.big}>{px === null ? '–' : money(px)}</Text>
         <View style={{ paddingBottom: 6 }}><Change v={r && r.ok ? r.quote.changePercent : null} /></View>
       </View>
-      {r && r.ok ? <Text style={s.meta}>{money(r.quote.price, r.quote.currency)} an der Börse · Stand {stamp(r.quote.asOf)}</Text> : null}
+      {r && r.ok ? <Text style={s.meta}>{money(r.quote.price, r.quote.currency)} an der Börse · Stand {stamp(r.quote.asOf)}{r.quote.basis === 'close' ? ', neu einmal am Tag' : ''}</Text> : null}
 
-      <View style={{ marginTop: 14 }}>
-        <Segmented small items={[['1M', '1 Monat'], ['6M', '6 Monate'], ['1Y', '1 Jahr']]} value={range} onChange={setRange} />
+      {!h ? <View style={s.wait}><ActivityIndicator color={C.lime} /></View> : note ? <DayCard note={note} /> : null}
+
+      <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1 }}><Segmented small items={[['1M', '1 Monat'], ['6M', '6 Monate'], ['1Y', '1 Jahr']]} value={range} onChange={(v) => { setRange(v); if (v === '1Y') onYear(); }} /></View>
+        <Tap onPress={() => setCandles((v) => !v)} style={[s.kind, candles && s.kindOn]} accessibilityLabel={candles ? 'Kerzen ausschalten' : 'Kerzen einschalten'}>
+          <Ionicons name="stats-chart" size={14} color={candles ? C.onAccent : C.mute} />
+          <Text style={[s.kindT, candles && { color: C.onAccent }]}>Kerzen</Text>
+        </Tap>
       </View>
       <View style={s.chart}>
-        {!h ? <ActivityIndicator color={C.lime} /> : h.data ? (
+        {!h ? <ActivityIndicator color={C.lime} /> : h.data && shown ? (
           <>
-            <PriceChart candles={candles ?? h.data.candles} currency={h.data.currency} height={200} fmtTime={(t) => date(t)} sticky />
-            <Text style={[s.meta, { marginTop: 6 }]}>
-              {h.data.currency === 'USD' ? 'Verlauf in US-Dollar, so wie an der Börse' : 'Verlauf in ' + h.data.currency}
-              {h.source === 'saved' ? ' · gespeichert am ' + date(h.data.savedAt) : ''}
-            </Text>
+            <PriceChart candles={shown} currency={h.data.currency} height={200} mode={candles ? 'candles' : 'line'} fmtTime={(t) => date(t)} sticky />
+            <Text style={s.cap}>{candles ? L.candleText(shown, weekly) : L.rangeText(shown, range, h.data.currency)}</Text>
+            {h.source === 'saved' ? <Text style={s.meta}>Gerade keine Verbindung. Verlauf vom {date(h.data.savedAt)}.</Text> : null}
+            <View style={s.look}>
+              <Ionicons name="eye" size={18} color={C.green} style={{ marginTop: 1 }} />
+              <Text style={s.lookT}><Text style={{ fontWeight: '900', color: C.ink }}>Schau genau hin: </Text>{x.look}</Text>
+            </View>
           </>
-        ) : <Text style={[s.meta, { textAlign: 'center' }]}>Den Verlauf gibt es gerade nicht.</Text>}
+        ) : (
+          <View style={{ alignItems: 'center', padding: 12 }}>
+            <Text style={[s.meta, { textAlign: 'center', lineHeight: 19 }]}>Den Verlauf gibt es gerade nicht. Oft klappt es nach einer Minute wieder.</Text>
+            <Btn t="Nochmal versuchen" alt icon="refresh" go={() => setTries((n) => n + 1)} />
+          </View>
+        )}
       </View>
 
-      <Text style={s.sec}>Darum geht's</Text>
-      <Text style={s.body}>{x.about}</Text>
-
-      <Tap onPress={() => onLesson(x.lesson)} style={s.lesson} accessibilityLabel={'Lektion ' + lessonTitle(x.lesson)}>
-        <Ionicons name="school" size={22} color={C.onAccent} />
-        <View style={{ flex: 1 }}>
-          <Text style={s.lessonL}>PASST ZUR LEKTION</Text>
-          <Text style={s.lessonT}>{lessonTitle(x.lesson)}</Text>
-          <Text style={s.lessonX}>{x.link}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={C.onAccent} />
-      </Tap>
+      <LessonCard x={x} state={lesson} onPress={() => onLesson(x.lesson)} />
 
       <Text style={s.sec}>Mit Spielgeld üben</Text>
-      {own ? <Text style={s.body}>Im Depot: {money(worth ?? own.cost)} · gekauft für {money(own.cost)}</Text> : <Text style={s.body}>Frei: {money(dep.cash)}</Text>}
+      {own ? (
+        <View style={[s.total, { marginTop: 0, marginBottom: 12, padding: 14 }]}>
+          <View style={[s.two, { marginTop: 0 }]}>
+            <View style={s.tile}><Text style={s.tileL}>BEZAHLT</Text><Text style={s.tileN}>{money(own.cost)}</Text></View>
+            <View style={s.tile}><Text style={s.tileL}>JETZT WERT</Text><Text style={s.tileN}>{money(worth ?? own.cost)}</Text></View>
+          </View>
+          <Text style={s.gain}>
+            {Math.abs(gain) < 0.005 ? 'Noch kein Plus und kein Minus.' : (
+              <><Text style={{ fontWeight: '900', color: gain > 0 ? C.mint : C.coral }}>{gain > 0 ? 'Plus' : 'Minus'} {money(Math.abs(gain))} ({pct(gain / own.cost)})</Text>{' Endgültig wird es erst, wenn du verkaufst.'}</>
+            )}
+          </Text>
+        </View>
+      ) : null}
       {!tradeOk ? (
-        <Text style={[s.body, { color: C.coral }]}>Handeln geht nur mit einem aktuellen Kurs. Versuch es gleich nochmal.</Text>
+        <Text style={[s.body, { color: C.coral }]}>Kaufen und verkaufen geht nur mit einem aktuellen Kurs. Versuch es gleich nochmal.</Text>
       ) : (
         <>
+          <Text style={s.body}>Für wie viel willst du {own ? 'nachkaufen' : 'kaufen'}? Du hast noch {money(dep.cash)} frei.</Text>
           <View style={s.chips}>
             {AMOUNTS.map((a) => (
               // Transparenz auf der Hülle: Tap setzt beim Antippen seine eigene Transparenz
@@ -261,17 +372,36 @@ function Detail({ k, quotes, dep, canTrade, onBack, onLesson, onDepot }: {
           {own ? <Btn t="Alles verkaufen" alt go={doSell} /> : null}
         </>
       )}
-      {msg ? <Text style={[s.body, { marginTop: 8 }]}>{msg}</Text> : null}
+      {msg ? <FadeUp key={msg.title + dep.tx.length}><Notice icon={msg.bad ? 'alert-circle' : 'checkmark-circle'} tone={msg.bad ? 'bad' : 'ok'} title={msg.title}>{msg.text}</Notice></FadeUp> : null}
       <View style={{ height: 8 }} />
       <Disclaimer extra="Keine Empfehlung zum Kauf oder Verkauf." />
     </View>
   );
 }
 
+// Die passende Lektion. Ist sie noch nicht dran, steht nur da, wann sie kommt. Man wird nicht weggeschickt.
+function LessonCard({ x, state, onPress }: { x: R.Starter; state: LessonState; onPress: () => void }) {
+  const off = state === 'locked', fg = off ? C.ink : C.onAccent;
+  const body = (
+    <>
+      <Ionicons name={off ? 'lock-closed' : 'school'} size={22} color={off ? C.mute : fg} />
+      <View style={{ flex: 1 }}>
+        <Text style={[s.lessonL, { color: off ? C.mute : fg }]}>{off ? 'DIE LEKTION DAZU KOMMT IN KAPITEL ' + chapterNo(x.lesson) : state === 'done' ? 'LEKTION GESCHAFFT' : 'PASST ZUR LEKTION'}</Text>
+        <Text style={[s.lessonT, { color: fg }]}>{lessonTitle(x.lesson)}</Text>
+        <Text style={[s.lessonX, { color: fg }]}>{x.link}</Text>
+      </View>
+      {off ? null : <Ionicons name={state === 'done' ? 'refresh' : 'chevron-forward'} size={20} color={fg} />}
+    </>
+  );
+  if (off) return <View style={[s.lesson, s.lessonOff]}>{body}</View>;
+  return <Tap onPress={onPress} style={s.lesson} accessibilityLabel={'Lektion ' + lessonTitle(x.lesson)}>{body}</Tap>;
+}
+
 const mk = () => StyleSheet.create({
   h1: { fontSize: 26, fontWeight: '900', color: C.ink, letterSpacing: -0.6 },
   sub: { fontSize: 14.5, color: C.mute, marginTop: 4, lineHeight: 20 },
   sec: { fontSize: 19, fontWeight: '900', color: C.ink, marginTop: 22, marginBottom: 8, letterSpacing: -0.3 },
+  secS: { fontSize: 13.5, color: C.mute, marginTop: -6, marginBottom: 10 },
   body: { fontSize: 15, color: C.ink, lineHeight: 21 },
   meta: { fontSize: 13, color: C.mute, marginTop: 2 },
   total: { backgroundColor: C.deep, borderRadius: 24, padding: 18, marginTop: 16 },
@@ -281,6 +411,10 @@ const mk = () => StyleSheet.create({
   tile: { flex: 1, backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: 16, padding: 12 },
   tileL: { color: C.lime, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   tileN: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 2 },
+  tip: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12 },
+  tipT: { flex: 1, color: 'rgba(255,255,255,0.88)', fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
+  gain: { color: 'rgba(255,255,255,0.88)', fontSize: 13.5, lineHeight: 19, fontWeight: '600', marginTop: 10 },
+  help: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, backgroundColor: C.card, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: C.line },
   statusT: { fontSize: 13, color: C.mute },
   dot: { width: 8, height: 8, borderRadius: 4 },
@@ -291,12 +425,20 @@ const mk = () => StyleSheet.create({
   px: { fontSize: 16, fontWeight: '800', color: C.ink },
   big: { fontSize: 34, fontWeight: '900', color: C.ink, letterSpacing: -1 },
   chart: { marginTop: 10, minHeight: 200, justifyContent: 'center', backgroundColor: C.card, borderRadius: 18, padding: 10, borderWidth: 1, borderColor: C.line },
+  wait: { minHeight: 132, marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  kind: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.tile, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11 },
+  kindOn: { backgroundColor: C.accent },
+  kindT: { color: C.mute, fontSize: 13, fontWeight: '700' },
+  cap: { color: C.ink, fontSize: 14, lineHeight: 20, fontWeight: '600', marginTop: 10, opacity: 0.85 },
+  look: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderTopWidth: 1, borderTopColor: C.line, marginTop: 10, paddingTop: 10 },
+  lookT: { flex: 1, color: C.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   lesson: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.accent, borderRadius: 18, padding: 14, marginTop: 16 },
   lessonL: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: C.onAccent, opacity: 0.75 },
   lessonT: { fontSize: 16, fontWeight: '900', color: C.onAccent, marginTop: 1 },
   lessonX: { fontSize: 13.5, color: C.onAccent, marginTop: 3, lineHeight: 18 },
+  lessonOff: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  chip: { backgroundColor: C.tile, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 18, borderWidth: 1, borderColor: C.line },
+  chip: { backgroundColor: C.tile, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 10, minWidth: 68, alignItems: 'center', borderWidth: 1, borderColor: C.line }, // vier passen auch auf schmale Handys in eine Zeile
   chipT: { fontSize: 16, fontWeight: '800', color: C.ink },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingVertical: 6 },
   backT: { fontSize: 15, fontWeight: '700', color: C.ink },

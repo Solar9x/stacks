@@ -4,36 +4,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import type { Candle, QuoteResult } from './api';
+import { STARTERS } from './starters';
+import { emptyLearn, type LearnState } from './marketLearn';
 
-export type Starter = {
-  key: string;
-  name: string;
-  kind: 'stock' | 'etf' | 'crypto';
-  icon: string; // Ionicons
-  about: string; // Was die Firma oder der Fonds macht, ein bis zwei Sätze
-  lesson: string; // passende Lektion (id aus Lessons.ts)
-  link: string; // warum die Lektion passt
-};
-
-// Dieselben Schlüssel stehen auf dem Server in server/src/market/starter.ts.
-export const STARTERS: Starter[] = [
-  { key: 'AAPL:NASDAQ', name: 'Apple', kind: 'stock', icon: 'phone-portrait', lesson: 'rueckkauf', about: 'Apple baut iPhones, Macs und verdient an Diensten wie dem App Store.', link: 'Apple kauft regelmäßig eigene Aktien zurück. Wie das wirkt, lernst du hier.' },
-  { key: 'SONY:NYSE', name: 'Sony', kind: 'stock', icon: 'game-controller', lesson: 'aktie', about: 'Sony aus Japan macht die PlayStation, Kameras, Musik und Filme.', link: 'Mit einer Aktie gehört dir ein winziges Stück der Firma, so wie bei Nintendo in der Lektion.' },
-  { key: 'NKE:NYSE', name: 'Nike', kind: 'stock', icon: 'football', lesson: 'risiko', about: 'Nike verkauft Sportschuhe und Sportkleidung auf der ganzen Welt.', link: 'Hat eine einzelne Firma Pech, spürst du das voll. Das ist Firmen-Risiko.' },
-  { key: 'SPOT:NYSE', name: 'Spotify', kind: 'stock', icon: 'musical-notes', lesson: 'wege', about: 'Spotify ist ein Musik- und Podcast-Dienst aus Schweden.', link: 'Spotify zahlt keine Dividende und steckt das Geld ins Wachstum.' },
-  { key: 'KO:NYSE', name: 'Coca-Cola', kind: 'stock', icon: 'wine', lesson: 'wege', about: 'Coca-Cola verkauft Getränke in fast jedem Land der Welt.', link: 'Coca-Cola zahlt seit Jahrzehnten eine Dividende. Das ist der andere Weg zum Erfolg.' },
-  { key: 'MCD:NYSE', name: "McDonald's", kind: 'stock', icon: 'fast-food', lesson: 'wechselkurs', about: "McDonald's betreibt Schnellrestaurants, die meisten davon über Franchise-Partner.", link: 'Die Aktie kostet Dollar. Was sie in Euro wert ist, hängt auch vom Wechselkurs ab.' },
-  { key: 'DIS:NYSE', name: 'Disney', kind: 'stock', icon: 'film', lesson: 'schlagzeile', about: 'Disney macht Filme und Serien, betreibt Freizeitparks und den Dienst Disney+.', link: 'Ein Kinostart macht Schlagzeilen. Ob er den Kurs lange bewegt, ist eine andere Frage.' },
-  { key: 'NFLX:NASDAQ', name: 'Netflix', kind: 'stock', icon: 'tv', lesson: 'kennzahlen', about: 'Netflix ist ein Streaming-Dienst für Filme und Serien.', link: 'Umsatz und Gewinn stehen im Quartalsbericht. Hier lernst du, sie zu lesen.' },
-  { key: 'NVDA:NASDAQ', name: 'NVIDIA', kind: 'stock', icon: 'hardware-chip', lesson: 'chart', about: 'NVIDIA baut Grafikchips für Spiele und Rechenzentren.', link: 'Der Kurs schwankt stark. Am Chart siehst du, wie viel.' },
-  { key: 'TSLA:NASDAQ', name: 'Tesla', kind: 'stock', icon: 'car-sport', lesson: 'fomo', about: 'Tesla baut Elektroautos und Batteriespeicher.', link: 'Über Tesla wird viel geredet. Die Angst, etwas zu verpassen, kann teuer werden.' },
-  { key: 'GOOGL:NASDAQ', name: 'Alphabet (A)', kind: 'stock', icon: 'search', lesson: 'aktienarten', about: 'Alphabet ist die Firma hinter Google, YouTube und Android.', link: 'Alphabet hat mehrere Aktien-Gattungen. Die A-Aktie hat ein Stimmrecht.' },
-  { key: 'SAP:NYSE', name: 'SAP', kind: 'stock', icon: 'business', lesson: 'waehrungsrisiko', about: 'SAP aus Deutschland macht Software für Firmen. Hier wird sie in New York in Dollar gehandelt.', link: 'Eine deutsche Firma, aber in Dollar gehandelt. Das bringt Währungsrisiko.' },
-  { key: 'VOO:NYSE ARCA', name: 'S&P 500 ETF', kind: 'etf', icon: 'layers', lesson: 'index', about: 'Ein ETF von Vanguard, der dem S&P 500 folgt: 500 große US-Firmen in einem Kauf.', link: 'Der S&P 500 ist ein Index. Was ein Index misst, lernst du hier.' },
-  { key: 'URTH:NYSE ARCA', name: 'MSCI World ETF', kind: 'etf', icon: 'globe', lesson: 'etf', about: 'Ein ETF von iShares, der dem MSCI World folgt: große Firmen aus vielen Industrieländern.', link: 'Ein ETF streut dein Geld auf viele Firmen auf einmal.' },
-  { key: 'BTC:CRYPTO', name: 'Bitcoin', kind: 'crypto', icon: 'logo-bitcoin', lesson: 'kryptorisiko', about: 'Bitcoin ist eine Kryptowährung. Es gibt keine Firma, keinen Gewinn und keine Dividende dahinter.', link: 'Krypto schwankt sehr stark. Was das für dich heißt, lernst du hier.' },
-];
-export const starter = (key: string) => STARTERS.find((s) => s.key === key);
+export * from './starters'; // die 15 Werte mit ihren Texten
 
 // Echte Kurse sind frei, sobald diese Lektion geschafft ist.
 export const UNLOCK_LESSON = 'chart';
@@ -67,7 +41,7 @@ const QKEY = 'divito:kurse:v1';
 async function readSaved<T>(key: string): Promise<T | null> {
   try { const j = await AsyncStorage.getItem(key); return j ? (JSON.parse(j) as T) : null; } catch { return null; }
 }
-const save = (key: string, v: unknown) => { AsyncStorage.setItem(key, JSON.stringify(v)).catch(() => {}); };
+const save = (key: string, v: unknown) => AsyncStorage.setItem(key, JSON.stringify(v)).catch(() => {});
 
 export async function loadQuotes(): Promise<Loaded<Quotes>> {
   const old = await readSaved<Quotes>(QKEY);
@@ -89,18 +63,21 @@ export async function loadQuotes(): Promise<Loaded<Quotes>> {
   }
 }
 
-export type Range = '1M' | '6M' | '1Y';
+// Immer das ganze Jahr in Tageskerzen. Kürzere Zeiträume schneidet die App selbst heraus (cut in lib/marketLearn.ts):
+// Der Datenanbieter erlaubt nur wenige Abrufe pro Minute, und so klappt das Umschalten sofort und auch ohne Verbindung.
 export type Hist = { candles: Candle[]; currency: string; savedAt: number };
-export async function loadHistory(key: string, range: Range): Promise<Loaded<Hist>> {
-  const sk = 'divito:chart:v1:' + key + ':' + range;
+const HIST_FRESH_MS = 15 * 60_000; // so lange gilt ein geladener Verlauf als frisch (der letzte Punkt kommt ohnehin vom Kurs)
+export async function loadHistory(key: string): Promise<Loaded<Hist>> {
+  const sk = 'divito:chart:v1:' + key + ':1Y';
+  const old = await readSaved<Hist>(sk);
+  if (old?.candles?.length && Date.now() - old.savedAt < HIST_FRESH_MS) return { data: old, source: 'live' };
   try {
-    const j = await getJson('/api/public/history/' + encodeURIComponent(key) + '?range=' + range);
+    const j = await getJson('/api/public/history/' + encodeURIComponent(key) + '?range=1Y');
     if (!Array.isArray(j?.candles) || !j.candles.length) throw new Error('leer');
     const data: Hist = { candles: j.candles, currency: j.currency || 'USD', savedAt: Date.now() };
     save(sk, data);
     return { data, source: 'live' };
   } catch {
-    const old = await readSaved<Hist>(sk);
     return { data: old, source: old ? 'saved' : 'none' };
   }
 }
@@ -157,6 +134,15 @@ export async function loadDepot(): Promise<RealDepot> {
   return d && typeof d.cash === 'number' && d.pos && Array.isArray(d.tx) ? d : emptyDepot();
 }
 export const saveDepot = (d: RealDepot) => save(DKEY, d);
+
+// Was sich die App zum Lernen merkt: Erklärung gelesen, welche Werte geöffnet, welche Aufgaben geschafft
+const LKEY = 'divito:marktlernen:v1';
+export async function loadLearn(): Promise<LearnState> {
+  const l = await readSaved<Partial<LearnState>>(LKEY);
+  const e = emptyLearn();
+  return l && typeof l === 'object' ? { intro: !!l.intro, year: !!l.year, hidden: !!l.hidden, seen: Array.isArray(l.seen) ? l.seen : e.seen, done: Array.isArray(l.done) ? l.done : e.done } : e;
+}
+export const saveLearn = (l: LearnState) => save(LKEY, l);
 
 const round = (x: number, n: number) => Math.round(x * 10 ** n) / 10 ** n;
 export type TradeRes = { ok: true; d: RealDepot } | { ok: false; err: string };

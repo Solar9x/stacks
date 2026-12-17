@@ -19,7 +19,7 @@ import { QuestionBody, Q_LABEL, qType } from './Questions';
 import { AnswerBar, QuizHeart, QuizProgress, RiseIn, type Hit } from './QuizFx';
 import { ReminderRow } from './Reminder';
 import { syncReminders } from '../lib/reminders';
-import { ACH } from '../lib/achievements';
+import { ACH, ACH_HERE } from '../lib/achievements';
 import { GLOSSARY } from '../lib/glossary';
 import BossFight from './Boss';
 import { learned } from '../lib/boss';
@@ -39,6 +39,7 @@ import { DrillOffer, DrillSheet } from './Drill';
 import { DRILL_XP, drillMeta } from '../lib/drills';
 import { RealMarkets } from './RealMarkets';
 import { UNLOCK_LESSON } from '../lib/realMarket';
+import { marketFor } from '../lib/starters';
 import { LOCAL_MODE } from '../lib/localMode';
 import { ChapterBanner, ChapterTabs, NextBanner, PathMap } from './PathMap';
 import { GEO, bossScope as scopeOfBoss, buildChapters, buildNodes, chapterStats, currentChapter, unlocked, pathOrder } from '../lib/chapters';
@@ -274,6 +275,7 @@ const [hubSheet, setHubSheet] = useState(false); // Fenster aus „Mehr“ offen
 // Glückwünsche und „Keine Leben mehr“ warten, bis alle anderen Fenster zu sind, plus eine kurze Pause fürs Schließen.
 const [ttSheet, setTtSheet] = useState(false); // Zeitreise-Mission im Vollbild offen?
 const [ttReq, setTtReq] = useState<{ n: number; id: string } | null>(null); // Mission von außen öffnen (nach einer Lektion)
+const [mkReq, setMkReq] = useState<{ n: number; key: string | null } | null>(null); // echten Kurs von außen öffnen (nach einer Lektion oder Mission)
 const [chestOpened, setChestOpened] = useState(false); // Truhe nach der Lektion schon geöffnet?
 const [chestKey, setChestKey] = useState(0);
 const [chestMile, setChestMile] = useState<any>(null); // Bonus-Truhe aus dem Lernpfad, die gerade offen ist
@@ -426,6 +428,8 @@ setTab('learn');
 if (k >= 0 && isOpen(k)) start(k);
 else showToast('Diese Lektion schaltest du im Lernpfad frei.');
 };
+// Von einer Lektion oder Mission direkt zum passenden echten Kurs. Ohne Schlüssel öffnet sich die Übersicht.
+const openMarket = (key: string | null) => { setMkReq({ n: Date.now(), key }); setScr('home'); setTab('markets'); };
 // Antippen eines Knotens im Pfad
 const onNode = (nd: PNode) => {
 if (nd.kind === 'lesson') {
@@ -502,10 +506,12 @@ let body;
 if (tab !== 'learn' && inst) {
 body = <InstrumentScreen key={inst} k={inst} cfg={cfg} portfolio={pf.p} onBack={() => setInst(null)} onTraded={onTraded} onLearn={learnLesson} onEvents={act.apply} onReload={() => { pf.reload(); }} />;
 } else if (tab === 'markets') {
-body = LOCAL_MODE ? <RealMarkets unlocked={realOpen} onLesson={learnLesson} onPath={() => go('path')} /> : <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
+body = LOCAL_MODE ? <RealMarkets unlocked={realOpen} onLesson={learnLesson} onPath={() => go('path')} onTravel={() => setTab('depot')} toast={showToast} onProgress={() => act.check()} req={mkReq} onReqDone={() => setMkReq(null)}
+lessonState={(id) => { const k = LESSONS.findIndex((x) => x.id === id); return isDone(id) ? 'done' : k >= 0 && isOpen(k) ? 'open' : 'locked'; }}
+scroll={{ y: () => scrollY.current, to: (y) => scrollRef.current?.scrollTo({ y, animated: false }) }} /> : <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
 } else if (tab === 'depot' && LOCAL_MODE && !scen) {
 // Ohne Konto ist der dritte Reiter die Zeitreise mit Missionen. Das freie Börsenjahr (scen) liegt darunter.
-body = <TimeTravel P={P} act={act} canPlay={(id) => isDone(id) || !!P.unlockAll} onLesson={learnLesson} onFree={() => setScen(true)} onSheet={setTtSheet} req={ttReq} />;
+body = <TimeTravel P={P} act={act} canPlay={(id) => isDone(id) || !!P.unlockAll} onLesson={learnLesson} onFree={() => setScen(true)} onSheet={setTtSheet} req={ttReq} onReqDone={() => setTtReq(null)} onReal={realOpen ? openMarket : undefined} />;
 } else if (tab === 'depot' && (scen || LOCAL_MODE)) {
 body = (
 <>
@@ -552,7 +558,7 @@ body = [
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('ach')} style={s.quick}>
 <View style={[s.quickIc, { backgroundColor: '#F59E0B' }]}><Ionicons name="ribbon" size={18} color="#fff" /></View>
-<View style={{ flex: 1 }}><Text style={s.quickT}>Erfolge</Text><Text style={s.quickS}>{(P.ach || []).length} von {ACH.length}</Text></View>
+<View style={{ flex: 1 }}><Text style={s.quickT}>Erfolge</Text><Text style={s.quickS}>{ACH_HERE.filter((a) => (P.ach || []).includes(a.id)).length} von {ACH_HERE.length}</Text></View>
 </Tap>
 </View>
 </View>
@@ -647,10 +653,10 @@ state={!ok && !bad ? '' : i === (qq as MC).a ? (ok ? 'ok' : 'sol') : pick === i 
 const dm = drillMeta(qq.drill)!, solvedD = (P.drills || []).includes(dm.id);
 return (
 <Appear i={1}>
-<Tap onPress={() => setDrillOpen(dm.id)} style={s.drillCard} accessibilityLabel="In einer Mini-Simulation testen">
+<Tap onPress={() => setDrillOpen(dm.id)} style={s.drillCard} accessibilityLabel="In einer kleinen Übung ausprobieren">
 <View style={s.drillIc}><Ionicons name={dm.icon as any} size={20} color={C.onAccent} /></View>
 <View style={{ flex: 1 }}>
-<Text style={s.drillK}>{solvedD ? 'ÜBUNG GELÖST' : 'IM SIMULIERTEN DEPOT TESTEN'}</Text>
+<Text style={s.drillK}>{solvedD ? 'ÜBUNG GELÖST' : 'JETZT SELBST AUSPROBIEREN'}</Text>
 <Text style={s.drillT}>{dm.title}</Text>
 </View>
 {solvedD ? <Ionicons name="checkmark-circle" size={22} color={C.mint} /> : <View style={s.drillXp}><Text style={s.drillXpT}>+{DRILL_XP} XP</Text></View>}
@@ -702,7 +708,12 @@ onOpened={() => setChestOpened(true)}
 <Ionicons name="play-circle" size={30} color={C.green} />
 </Tap>
 ))}
-{(!LOCAL_MODE || realOpen) && <Btn t="An echten Märkten ausprobieren" go={() => { setScr('home'); setTab('markets'); }} />}
+{/* Echte Kurse nur dort anbieten, wo sie zur Lektion passen (lib/starters.ts), und dann gleich beim richtigen Wert */}
+{(() => {
+if (!LOCAL_MODE) return <Btn t="An echten Märkten ausprobieren" go={() => { setScr('home'); setTab('markets'); }} />;
+const real = realOpen ? marketFor(cur.id) : null;
+return real ? <Btn t={real.label} go={() => openMarket(real.key)} /> : null;
+})()}
 <Btn t="Zurück zur Übersicht" alt go={() => setScr('home')} />
 </FadeUp>
 ) : null}
@@ -751,7 +762,7 @@ onSolved={async (id) => { const r = await act.drill(id); return r ? r.events.xp 
 <BossFight show={boss} onClose={() => setBoss(false)} getPool={bossPool} P={P} onResult={act.boss} onSeen={seenTerm} scope={bossScope?.label} />
 <ChestModal show={!!chestMile} load={() => claimChest(chestMile)} onClose={() => setChestMile(null)} />
 <Confetti k={burst} />
-{toastMsg ? <View pointerEvents="none" style={s.pathToast}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
+{toastMsg ? <View pointerEvents="none" style={[s.pathToast, !wide && scr === 'home' && { bottom: 104 }]}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}
 </View>
 </SafeAreaView>
 );

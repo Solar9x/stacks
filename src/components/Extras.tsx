@@ -24,10 +24,12 @@ import { Grad, Halo, SceneFill } from './ThemeArt';
 const ICON_BADGES: Record<string, [string, string]> = { bolt: ['flash', '#F2B01E'], flame: ['flame', '#F26B3A'], trophy: ['trophy', '#D4A017'], diamond: ['diamond', '#3B9AE1'], shield: ['shield-checkmark', '#1F9D6B'], leaf: ['leaf', '#16A34A'], sparkle: ['sparkles', '#EC4899'], bulb: ['bulb', '#EAB308'], medal: ['medal', '#F59E0B'], planet: ['planet', '#6366F1'] };
 
 // Runde Schrift (Nunito) für die ganze App
-export function Text({ style, ...p }: any) {
+// Zahl und Einheit bleiben zusammen: „3.000 €“ bricht nie vor dem € um
+export const glue = (t: string) => t.replace(/(\d) (?=€|%|Mio\.|Mrd\.)/g, '$1\u00A0');
+export function Text({ style, children, ...p }: any) {
 const w = String(StyleSheet.flatten(style)?.fontWeight ?? '600');
 const f = w === '900' ? 'Nunito_900Black' : Number(w) >= 700 ? 'Nunito_800ExtraBold' : 'Nunito_600SemiBold'; // fette Headlines wie am Anfang
-return <RNText {...p} style={[{ fontFamily: f }, style, { fontWeight: 'normal' }]} />;
+return <RNText {...p} style={[{ fontFamily: f }, style, { fontWeight: 'normal' }]}>{typeof children === 'string' ? glue(children) : children}</RNText>;
 }
 
 // Animierte Flamme für die Streak
@@ -614,7 +616,7 @@ return (
 <Text style={x.setHead}>ÜBER DIVITO</Text>
 <View style={x.row}>
 <Ionicons name="shield-checkmark" size={24} color={C.green} />
-<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>{LOCAL_MODE ? 'Im Depot übst du mit Spielgeld und simulierten Kursen. Unter „Märkte“ siehst du echte Kurse von 15 bekannten Werten, handelst aber auch dort nur mit Spielgeld. Du kannst nichts verlieren. divito ist ein Lernspiel und keine Anlageberatung.' : <>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</>}</Text>
+<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>{LOCAL_MODE ? 'In der Zeitreise übst du mit Spielgeld und ausgedachten Kursen. Unter „Märkte“ siehst du 15 echte Kurse, kaufst aber auch dort nur mit Spielgeld. Echtes Geld kannst du hier nicht verlieren. divito ist ein Lernspiel und keine Anlageberatung.' : <>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</>}</Text>
 </View>
 <Text style={x.setHead}>ENTWICKLER</Text>
 <SpringPressable onPress={onDev} style={x.row}>
