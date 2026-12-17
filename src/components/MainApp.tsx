@@ -27,7 +27,7 @@ import { Stories } from './Stories';
 import { DailyGoal } from './DailyGoal';
 import TimeTravel from './TimeTravel';
 import { MISSIONS } from '../lib/timetravel';
-import { resumeText, savedValid } from '../lib/progress';
+import { resumeShort, resumeText, savedValid } from '../lib/progress';
 import { whyAfterMiss } from '../lib/boss';
 import { Hearts, useHearts } from '../lib/hearts';
 import { ITEMS } from '../lib/shop';
@@ -251,6 +251,7 @@ const [busy, setBusy] = useState(false);
 const [gainCoins, setGainCoins] = useState(0);
 const [noHearts, setNoHearts] = useState(false); // Fenster „Keine Leben mehr“
 const [drillOffer, setDrillOffer] = useState<string | null>(null); // Angebot „Direkt in einer Mini-Simulation testen?“
+const offerT = useRef<any>(null); // es kommt erst kurz nach der richtigen Antwort
 const [drillOpen, setDrillOpen] = useState<string | null>(null); // gerade offene Mini-Übung
 const HP = useHearts(noHearts); // Leben laden mit der Zeit nach (lib/hearts.ts)
 const hearts = HP.hearts;
@@ -273,7 +274,10 @@ const [bossScope, setBossScope] = useState<{ ids: string[]; label: string; dev?:
 const [hubSheet, setHubSheet] = useState(false); // Fenster aus „Mehr“ offen (Shop, Ränge, Story, Einstellungen)?
 // Nur ein Fenster auf einmal: Auf dem iPhone friert die App ein, wenn sich ein Fenster über ein anderes legt.
 // Glückwünsche und „Keine Leben mehr“ warten, bis alle anderen Fenster zu sind, plus eine kurze Pause fürs Schließen.
-const [ttSheet, setTtSheet] = useState(false); // Zeitreise-Mission im Vollbild offen?
+const [ttSheet, setTtSheet] = useState(false); // Zeitreise: Mission im Vollbild oder Kauf-Fenster im freien Börsenjahr offen?
+const [termOpen, setTermOpen] = useState(false); // Fenster mit einer Worterklärung offen? Gilt erst als zu, wenn es ganz unten ist
+const termT = useRef<any>(null);
+const onTerm = (open: boolean) => { clearTimeout(termT.current); if (open) setTermOpen(true); else termT.current = setTimeout(() => setTermOpen(false), 450); };
 const [ttReq, setTtReq] = useState<{ n: number; id: string } | null>(null); // Mission von außen öffnen (nach einer Lektion)
 const [mkReq, setMkReq] = useState<{ n: number; key: string | null } | null>(null); // echten Kurs von außen öffnen (nach einer Lektion oder Mission)
 const [chestOpened, setChestOpened] = useState(false); // Truhe nach der Lektion schon geöffnet?
@@ -281,7 +285,10 @@ const [chestKey, setChestKey] = useState(0);
 const [chestMile, setChestMile] = useState<any>(null); // Bonus-Truhe aus dem Lernpfad, die gerade offen ist
 // Solange die Truhe nach einer Lektion noch zu ist, warten Level-up und Abzeichen (sie sollen nicht die Überraschung verraten)
 const chestWait = scr === 'reward' && !chestOpened && (gain > 0 || gainCoins > 0);
-const sheetOpen = hubSheet || boss || !!drillOpen || !!drillOffer || lvOpen || ttSheet || !!chestMile || chestWait;
+// Das Angebot für die Mini-Übung gibt es nur, solange ihre Frage richtig beantwortet auf dem Schirm ist. Wer schneller auf „Weiter“ tippt, sieht es nicht.
+// Dann darf es auch nicht als offenes Fenster zählen, sonst kämen Level-up, Abzeichen und „Keine Leben mehr“ nie mehr.
+const offer = scr === 'quiz' && ok && drillOffer && drillOffer === (LESSONS[li].quiz[qi] as any)?.drill ? drillOffer : null;
+const sheetOpen = hubSheet || boss || !!drillOpen || !!offer || lvOpen || ttSheet || termOpen || !!chestMile || chestWait;
 const [overlayFree, setOverlayFree] = useState(true);
 useEffect(() => {
 if (sheetOpen) { setOverlayFree(false); return; }
@@ -382,7 +389,7 @@ const bossPool = () => learned(LESSONS.filter((x, k) => (isDone(x.id) || (!!P.un
 const savedInfo = (k: number) => {
 const L = LESSONS[k], sv = (P.prog || {})[L.id];
 if (!savedValid(sv, L.cards.length, L.quiz.length)) return null;
-return { text: resumeText(sv, L.cards.length, L.quiz.length), prog: (sv.s === 'lesson' ? sv.step : L.cards.length + sv.qi) / (L.cards.length + L.quiz.length) };
+return { text: resumeText(sv, L.cards.length, L.quiz.length), short: resumeShort(sv, L.cards.length, L.quiz.length), prog: (sv.s === 'lesson' ? sv.step : L.cards.length + sv.qi) / (L.cards.length + L.quiz.length) };
 };
 const chapters: Chapter[] = buildChapters(LESSONS.map((x) => x.id)).map((c, i, all) => ({ ...c, ...chapterColor(C.theme, i, all.length, c) })); // Farben passend zum Theme
 const pathCtx = { lessons: LESSONS, isOpen, isDone, nextK, saved: savedInfo, claimed: (P.chests || []) as string[], bossLabel: (id: string) => scopeOfBoss(chapters, id)?.label ?? null };
@@ -463,7 +470,8 @@ if (judged.current) return;
 judged.current = true;
 buzz('ok'); setBurst((b) => b + 1); setBad(false); setOk(true);
 const d = qq.drill;
-if (d && drillMeta(d) && !(P.drills || []).includes(d)) setTimeout(() => setDrillOffer(d), 1500);
+clearTimeout(offerT.current); setDrillOffer(null);
+if (d && drillMeta(d) && !(P.drills || []).includes(d)) offerT.current = setTimeout(() => setDrillOffer(d), 1500);
 };
 // Gibt das Ergebnis direkt zurück, damit der Balken sofort reagiert und nicht erst nach dem Neuzeichnen
 const answer = (i: number): Hit | null => {
@@ -517,7 +525,7 @@ body = (
 <>
 <View style={s.topRow}><BackBtn onPress={() => setScen(false)} /><Text style={s.sub}>{LOCAL_MODE ? 'Freies Börsenjahr · ausgedachte Kurse' : 'Übungs-Szenarien · simulierte Kurse'}</Text></View>
 <View style={{ height: 14 }} />
-<Depot dep={dep} onLearn={() => setTab('learn')} onMarkets={() => setTab('markets')} />
+<Depot dep={dep} onLearn={() => setTab('learn')} onMarkets={() => setTab('markets')} onSheet={setTtSheet} />
 </>
 );
 } else if (tab === 'depot') {
@@ -538,7 +546,7 @@ body = [
 {wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>Divito</Text></View>}
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
-<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><AvatarRing id={P.avatar} size={40} />{P.badge ? <BadgeMedal id={P.badge} size={34} /> : null}</View><Text style={s.sub}>Bereit für die nächste Lektion?</Text></Appear>,
+<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><AvatarRing id={P.avatar} size={40} />{P.badge ? <BadgeMedal id={P.badge} size={34} /> : null}</View><Text style={s.sub}>{nextK >= 0 ? 'Bereit für die nächste Lektion?' : 'Du hast alle Lektionen geschafft. Stark!'}</Text></Appear>,
 <Appear key="lv" i={2} style={{ marginTop: 20 }}>
 <LevelCard lvl={lvl} xp={xp} hearts={hearts} onPress={() => setLvOpen(true)} />
 {/* Tagesziel als eigene Karte (im selben Listen-Eintrag, damit die Kapitel-Tabs Index 7 behalten). Antippen öffnet „Mehr“, dort lässt sich das Ziel ändern. */}
@@ -653,7 +661,7 @@ state={!ok && !bad ? '' : i === (qq as MC).a ? (ok ? 'ok' : 'sol') : pick === i 
 const dm = drillMeta(qq.drill)!, solvedD = (P.drills || []).includes(dm.id);
 return (
 <Appear i={1}>
-<Tap onPress={() => setDrillOpen(dm.id)} style={s.drillCard} accessibilityLabel="In einer kleinen Übung ausprobieren">
+<Tap onPress={() => { clearTimeout(offerT.current); setDrillOffer(null); setDrillOpen(dm.id); }} style={s.drillCard} accessibilityLabel="In einer kleinen Übung ausprobieren">
 <View style={s.drillIc}><Ionicons name={dm.icon as any} size={20} color={C.onAccent} /></View>
 <View style={{ flex: 1 }}>
 <Text style={s.drillK}>{solvedD ? 'ÜBUNG GELÖST' : 'JETZT SELBST AUSPROBIEREN'}</Text>
@@ -747,15 +755,15 @@ return (
 <LevelSheet show={lvOpen} onClose={() => setLvOpen(false)} xp={xp} lvl={lvl} />
 {/* Diese Fenster erscheinen nacheinander und nie über einem anderen offenen Fenster (overlayFree) */}
 <LevelUp info={overlayFree ? up : null} onClose={() => setUp(null)} />
-<TermSheetHost onSeen={seenTerm} />
+<TermSheetHost onSeen={seenTerm} onOpen={onTerm} />
 <AchPopup list={overlayFree && !up ? achPop : null} onClose={() => setAchPop(null)} />
 <NoHearts show={noHearts && hearts <= 0 && overlayFree && !(tab === 'learn' && scr === 'quiz' && bad) && !up && !(achPop && achPop.length)} ms={HP.ms} coins={P.coins} price={HEART_PRICE}
 onClose={() => setNoHearts(false)}
 onBuy={async () => { const r = await act.shop(HEART_ITEM); if (r) { Hearts.fill(); setNoHearts(false); showToast('Leben aufgefüllt!'); } }}
 onShop={() => { setNoHearts(false); setTab('learn'); setTimeout(() => setHubReq({ n: Date.now(), screen: 'shop' }), 500); }}
 onFree={LOCAL_MODE ? () => { setNoHearts(false); setInst(null); setTab('depot'); setScen(true); } : undefined} />
-{/* Mini-Übungen: Angebot nur, solange die Frage mit der Übung gerade richtig beantwortet auf dem Schirm ist */}
-<DrillOffer id={scr === 'quiz' && ok && drillOffer === qq.drill ? drillOffer : null} solved={(P.drills || []).includes(drillOffer || '')}
+{/* Mini-Übungen: Das Angebot wartet, solange eine Worterklärung offen ist, und kommt nie über die schon offene Übung */}
+<DrillOffer id={termOpen || drillOpen ? null : offer} solved={(P.drills || []).includes(offer || '')}
 onStart={() => { const d = drillOffer; setDrillOffer(null); setTimeout(() => setDrillOpen(d), 380); }} onLater={() => setDrillOffer(null)} />
 <DrillSheet id={drillOpen} solvedBefore={(P.drills || []).includes(drillOpen || '')} onClose={() => setDrillOpen(null)}
 onSolved={async (id) => { const r = await act.drill(id); return r ? r.events.xp : null; }} />

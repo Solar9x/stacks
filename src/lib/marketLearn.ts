@@ -105,7 +105,11 @@ export function marketMood(quotes: Record<string, QuoteResult>, now = Date.now()
   const most = up / total >= 0.7 ? 1 : down / total >= 0.7 ? -1 : 0; // geht es für die meisten in dieselbe Richtung?
   const agree = most !== 0 && world !== null && Math.sign(world) === most && Math.abs(world) > 0.1; // und auch für den Welt-ETF?
 
-  const title = most > 0 ? 'Die meisten im Plus' : most < 0 ? 'Die meisten im Minus' : up || down ? 'Mal rauf, mal runter' : 'Fast keine Bewegung';
+  const strong = most === 0 && world !== null && Math.abs(world) >= 1 ? Math.sign(world) : 0; // Firmen gemischt, aber der Welt-ETF macht einen großen Schritt
+
+  const title = most > 0 ? 'Die meisten im Plus' : most < 0 ? 'Die meisten im Minus'
+    : strong ? 'Der Markt ' + (strong > 0 ? (open ? 'steigt' : 'stieg') : open ? 'fällt' : 'fiel') + ' deutlich'
+    : up || down ? 'Mal rauf, mal runter' : 'Fast keine Bewegung';
   const count = !up && !down ? 'Es hat sich kaum etwas bewegt.'
     : up === total ? 'Alle ' + total + ' Firmen ' + rises(up) + '.'
     : down === total ? 'Alle ' + total + ' Firmen ' + falls(down) + '.'
@@ -115,6 +119,7 @@ export function marketMood(quotes: Record<string, QuoteResult>, now = Date.now()
   const etf = world === null ? '' : ' Der Welt-ETF mit über tausend Firmen ' + (open ? 'steht' : 'stand') + ' bei ' + signed(world) + '.';
   const lesson = agree ? ' Dann bewegt sich der ganze Markt, nicht nur eine Firma.'
     : most !== 0 ? (world === null ? '' : ' Diese ' + total + ' Firmen sind eben nicht der ganze Markt.')
+    : strong ? ' Der ganze Markt ' + (open ? 'geht' : 'ging') + ' also nach ' + (strong > 0 ? 'oben' : 'unten') + ', aber nicht jede Firma ' + (open ? 'macht' : 'machte') + ' mit.'
     : up || down ? ' An so einem Tag hat meist jede Firma ihre eigenen Gründe.' : '';
   return { when: dayWord(Math.max(...list.map((r) => r.quote.asOf)), now), title, text: count + etf + lesson, up, down, total, open };
 }
@@ -234,7 +239,6 @@ export type LearnState = { intro: boolean; seen: string[]; year: boolean; done: 
 export const emptyLearn = (): LearnState => ({ intro: false, seen: [], year: false, done: [], hidden: false });
 
 const localDay = (ms: number) => { const d = new Date(ms); return d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate(); };
-// Geschaffte Aufgaben. Was einmal geschafft ist, bleibt geschafft, auch wenn man später alles verkauft.
 // Zahlen für die Abzeichen (lib/achievements.ts)
 export function marketStats(d: Pick<RealDepot, 'pos' | 'tx'>, done: string[]): TradeStats {
   const buys = d.tx.filter((t) => t.side === 'buy');
@@ -244,6 +248,7 @@ export function marketStats(d: Pick<RealDepot, 'pos' | 'tx'>, done: string[]): T
   };
 }
 
+// Geschaffte Aufgaben. Was einmal geschafft ist, bleibt geschafft, auch wenn man später alles verkauft.
 export function tasksDone(l: LearnState, d: RealDepot, now = Date.now()): TaskId[] {
   const first = d.tx.find((t) => t.side === 'buy');
   const is: Record<TaskId, boolean> = {

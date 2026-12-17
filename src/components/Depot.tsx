@@ -1,5 +1,5 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
@@ -55,7 +55,7 @@ function Picker({ onPick, onMarkets }: any) {
       <View style={D.intro}>
         {[
           ['play-forward', 'Du spulst Woche für Woche vor und siehst, was mit deinem Geld passiert.'],
-          ['newspaper', 'Nachrichten, Dividenden und sogar eine Krise kommen vor. Die Kurse sind ausgedacht.'],
+          ['newspaper', 'Nachrichten, Dividenden und manchmal sogar eine Krise kommen vor. Die Kurse sind ausgedacht.'],
           ['school', 'So übst du gefahrlos, was du in den Lektionen gelernt hast.'],
         ].map(([ic, t]) => (
           <View key={ic} style={D.introRow}><Ionicons name={ic as any} size={18} color={C.green} /><Text style={D.introT}>{t}</Text></View>
@@ -94,14 +94,17 @@ function PositionSheet({ d, id, onClose, put }: any) {
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const px = d.px[id], v = M.val(d, id), g = M.gain(d, id), sh = d.pos[id] ? d.pos[id].sh : 0;
   const cost = d.pos[id] ? d.pos[id].cost : 0, wk = M.weekly(d, id);
+  const over = d.w >= M.WEEKS; // Das Jahr ist vorbei, dann wird nichts mehr gekauft oder verkauft
   const n = Math.round(parseFloat(amt.replace(',', '.')) * 100) / 100 || 0;
-  const buyErr = n < 1 ? 'Mindestens 1 €' : n > d.cash + 1e-9 ? 'Mehr als verfügbar (' + M.fmt(d.cash) + ')' : '';
+  const buyErr = n < 1 ? 'Mindestens 1 €' : n > d.cash + 1e-9 ? 'So viel hast du nicht frei (' + M.fmt(d.cash) + ')' : '';
   const sellErr = sh === 0 ? 'Du besitzt noch keine Anteile' : n < 1 ? 'Mindestens 1 €' : n > v + 0.005 ? 'Mehr als du besitzt (' + M.fmt(v) + ')' : '';
   const go = (kind: 'buy' | 'sell') => {
     const r = kind === 'buy' ? M.buy(d, id, n) : M.sell(d, id, n);
     if (!r.ok) { feedback.bad(); setMsg({ ok: false, t: r.err }); return; }
     feedback.ok(); put(r.d);
-    setMsg({ ok: true, t: (kind === 'buy' ? 'Gekauft: ' : 'Verkauft: ') + M.fmt(n) });
+    const g = Math.round((r.d.real - d.real) * 100) / 100; // Plus oder Minus aus diesem Verkauf
+    setMsg({ ok: true, t: kind === 'buy' ? 'Gekauft für ' + M.fmt(n) + '. Ab jetzt geht dieses Geld mit dem Kurs mit, rauf und runter.'
+      : 'Verkauft für ' + M.fmt(n) + '.' + (g === 0 ? '' : ' Das ' + (g > 0 ? 'Plus' : 'Minus') + ' von ' + M.fmt(Math.abs(g)) + ' ist jetzt endgültig.') });
   };
   const Stat = ({ l, v: val, c, h }: any) => (
     <View style={D.stat}><Text style={D.statL}>{l}</Text><Text style={[D.statV, c && { color: c }]}>{val}</Text>{h ? <Text style={D.statH}>{h}</Text> : null}</View>
@@ -125,7 +128,7 @@ function PositionSheet({ d, id, onClose, put }: any) {
             <View style={[D.total, { marginTop: 14 }]}>
               <Text style={D.totalL}>KURS HEUTE</Text>
               <Text style={[D.totalN, { fontSize: 34 }]}>{M.fmt(px)}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}><Ionicons name={wk >= 0 ? 'caret-up' : 'caret-down'} size={16} color={wk >= 0 ? C.up : '#FF9D8F'} /><Text style={{ color: wk >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {M.pc(Math.abs(wk), false)} zur Vorwoche</Text></View>
+              {d.w > 0 ? <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}><Ionicons name={wk >= 0 ? 'caret-up' : 'caret-down'} size={16} color={wk >= 0 ? C.up : '#FF9D8F'} /><Text style={{ color: wk >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {M.pc(Math.abs(wk), false)} zur Vorwoche</Text></View> : null}
               <Spark data={d.ph[id]} base={d.ph[id][0]} w={W - 40 - 36} h={90} id={'p' + id} />
             </View>
 
@@ -142,7 +145,7 @@ function PositionSheet({ d, id, onClose, put }: any) {
 <View style={[D.avail, n > d.cash + 1e-9 && { borderColor: C.coral, backgroundColor: C.badBg }]}>
 <View style={[D.availIc, n > d.cash + 1e-9 && { backgroundColor: C.coral }]}><Ionicons name="wallet" size={22} color="#fff" /></View>
 <View style={{ flex: 1 }}>
-<Text style={D.availL}>VERFÜGBARES GUTHABEN</Text>
+<Text style={D.availL}>FREIES SPIELGELD</Text>
 <Text style={D.availN}>{M.fmt(d.cash)}</Text>
 </View>
 {!buyErr && <View style={{ alignItems: 'flex-end' }}><Text style={D.availL}>NACH DEM KAUF</Text><Text style={D.availS}>{M.fmt(d.cash - n)}</Text></View>}
@@ -159,11 +162,12 @@ function PositionSheet({ d, id, onClose, put }: any) {
               {sh > 0 && <Pressable onPress={() => { setAmt(String(Math.round(v * 100) / 100)); setMsg(null); }} style={D.chip}><Text style={D.chipT}>Alles verkaufen</Text></Pressable>}
             </View>
                         {msg && <Text style={[D.msg, { color: msg.ok ? C.mint : C.coral }]}>{msg.t}</Text>}
-            {!msg && n > 0 && !!buyErr && <Text style={[D.msg, { color: C.coral }]}>Kaufen: {buyErr}</Text>}
+            {over ? <Text style={[D.msg, { color: C.mute }]}>Dein Jahr ist vorbei. Wähle ein neues Szenario, um wieder zu kaufen.</Text>
+              : !msg && n > 0 && !!buyErr ? <Text style={[D.msg, { color: C.coral }]}>Kaufen: {buyErr}</Text> : null}
 
             <View style={{ flexDirection: 'row', gap: 12 }}>
-              <View style={{ flex: 1 }}><Btn t="Kaufen" go={() => go('buy')} off={!!buyErr} /></View>
-              <View style={{ flex: 1 }}><Btn t="Verkaufen" alt go={() => go('sell')} off={!!sellErr} /></View>
+              <View style={{ flex: 1 }}><Btn t="Kaufen" go={() => go('buy')} off={over || !!buyErr} /></View>
+              <View style={{ flex: 1 }}><Btn t="Verkaufen" alt go={() => go('sell')} off={over || !!sellErr} /></View>
             </View>
             <View style={{ height: 24 }} />
           </ScrollView>
@@ -174,10 +178,13 @@ function PositionSheet({ d, id, onClose, put }: any) {
 }
 
 // ---------- Hauptansicht ----------
-export default function Depot({ dep, onLearn, onMarkets }: any) {
+export default function Depot({ dep, onLearn, onMarkets, onSheet }: any) {
   const { d, put } = dep;
   const [open, setOpen] = useState<string | null>(null);
   const [allTx, setAllTx] = useState(false);
+  // MainApp wissen lassen, ob das Kauf-Fenster offen ist: Dann wartet ein neues Abzeichen, bis es zu ist (zwei Fenster übereinander frieren das iPhone ein)
+  useEffect(() => { onSheet?.(!!open); }, [open]);
+  useEffect(() => () => onSheet?.(false), []);
   if (d === undefined) return null;
   if (d === null) return <Picker onPick={(id: string) => put(M.newGame(id))} onMarkets={onMarkets} />;
 
@@ -185,7 +192,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
   const tot = M.total(d), inv = M.invested(d), diff = tot - d.start, pct = diff / d.start;
   const over = d.w >= M.WEEKS;
   const today = d.log.filter((l: any) => l.w === d.w);
-  const held = M.STOCKS.filter((s) => d.pos[s.id]).length;
+  const sp = M.spread(d);
   // Firmen, die du im Jahr hattest: selbst gekauft oder vom Szenario mitgegeben
   const bought = new Set([...Object.keys(sc.preset || {}), ...d.tx.filter((t: any) => t.t === 'buy').map((t: any) => t.id)]).size;
   const al = M.alloc(d);
@@ -207,24 +214,37 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
     return (l.up ? 'Das hilft vor allem ' : 'Das trifft vor allem ') + hit.map((s) => s.n).join(' und ') + (!mine ? '. Davon hast du keine Aktien.' : l.up ? '. Die hast du im Depot.' : '. Wer gestreut hat, spürt es weniger.');
   };
 
-  const tip = held === 0 ? 'Noch nichts investiert. Tippe unten auf eine Firma, um zu kaufen.'
-    : d.pos.etf ? 'Der Welt-ETF verteilt dein Geld schon automatisch auf viele Firmen.'
-    : held === 1 ? 'Nur eine Firma: Hat sie Pech, trifft es dein ganzes angelegtes Geld. Probier Streuung!'
-    : 'Gut verteilt: Hat eine Firma Pech, trifft es nur einen Teil deines Geldes.';
+  const tip = {
+    leer: 'Gerade ist nichts angelegt. Tippe unten auf eine Firma, um zu kaufen.',
+    eine: 'Alles steckt in einer Firma. Hat ' + sp.top + ' Pech, trifft es dein ganzes angelegtes Geld. Probier Streuung!',
+    schief: 'Das meiste steckt in ' + sp.top + '. Hat die Firma Pech, trifft es dich trotz der anderen Werte hart.',
+    zwei: 'Auf zwei Firmen verteilt: Hat eine Pech, trifft es etwa die Hälfte deines angelegten Geldes. Mit mehr Firmen schwankt es meist noch weniger.',
+    etf: 'Der Welt-ETF verteilt dein Geld schon automatisch auf viele Firmen. Fällt der ganze Markt, fällt er aber mit.',
+    gut: 'Gut verteilt: Hat eine Firma Pech, trifft es nur einen Teil deines Geldes.',
+  }[sp.kind];
+  const result = bought === 0 ? 'Du hast nichts gekauft, dein Geld lag nur da. Probier beim nächsten Mal einen kleinen Betrag aus, es ist ja Spielgeld.'
+    : {
+      leer: 'Am Ende hattest du alles verkauft. Ab da konnte dein Geld weder steigen noch fallen.',
+      eine: 'Am Ende hing alles an einer Firma: ' + sp.top + '. Probier es auch mal mit mehreren Firmen oder dem Welt-ETF und vergleiche.',
+      schief: 'Das meiste steckte am Ende in ' + sp.top + '. Probier es auch mal gleichmäßiger verteilt und vergleiche.',
+      zwei: 'Am Ende steckte dein Geld in zwei Firmen. Das ist besser als alles auf eine Karte. Mit mehr Firmen schwankt es meist noch weniger.',
+      etf: 'Dein Geld steckte vor allem im Welt-ETF, also in vielen Firmen auf einmal. Das ist Streuung in einem Paket.',
+      gut: 'Stark! Du hast dein Geld auf mehrere Firmen verteilt. Das ist Streuung.',
+    }[sp.kind] + ' In einem einzigen Jahr ist immer auch viel Zufall dabei.';
 
   return (
     <>
       <Text style={D.hi}>Freies Börsenjahr</Text>
-      <Text style={D.sub}>Woche {d.w} von {M.WEEKS} · Szenario {sc.name} · ausgedachte Kurse</Text>
+      <Text style={D.sub}>Woche {d.w} von {M.WEEKS} · Szenario „{sc.name}“</Text>
 
       <View style={D.total}>
         <Text style={D.totalL}>GESAMTWERT</Text>
         <Text style={D.totalN}>{M.fmt(tot)}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><Ionicons name={diff >= 0 ? 'caret-up' : 'caret-down'} size={18} color={diff >= 0 ? C.up : '#FF9D8F'} /><Text style={{ color: diff >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {diff >= 0 ? '+' : ''}{M.fmt(diff)} ({M.pc(pct)}) seit Start</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}><Ionicons name={d.w === 0 ? 'remove' : diff >= 0 ? 'caret-up' : 'caret-down'} size={18} color={diff >= 0 ? C.up : '#FF9D8F'} /><Text style={{ color: diff >= 0 ? C.lime : '#FF9D8F', fontWeight: '800' }}> {diff >= 0 ? '+' : ''}{M.fmt(diff)} ({M.pc(pct)}) seit Start</Text></View>
         <Spark data={d.vh} base={d.start} w={W - 76} h={100} id="tot" />
         <View style={D.two}>
-          <View style={D.tile}><Text style={D.tileL}>VERFÜGBAR</Text><Text style={D.tileN}>{M.fmt(d.cash)}</Text></View>
-          <View style={D.tile}><Text style={D.tileL}>INVESTIERT</Text><Text style={D.tileN}>{M.fmt(inv)}</Text></View>
+          <View style={D.tile}><Text style={D.tileL}>FREI</Text><Text style={D.tileN}>{M.fmt(d.cash)}</Text></View>
+          <View style={D.tile}><Text style={D.tileL}>ANGELEGT</Text><Text style={D.tileN}>{M.fmt(inv)}</Text></View>
         </View>
       </View>
 
@@ -252,11 +272,11 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
         </>
       ) : (
         <View style={[D.total, { marginTop: 16 }]}>
-          <Text style={D.totalL}>JAHRESBILANZ</Text>
+          <Text style={D.totalL}>DEIN ERGEBNIS NACH EINEM JAHR</Text>
           <Text style={D.totalN}>{diff >= 0 ? '+' : ''}{M.fmt(diff)}</Text>
           <Text style={{ color: '#fff', fontWeight: '700' }}>Das sind {M.pc(pct)} · Dividenden {M.fmt(d.divs)} · aus Verkäufen {M.fmt(d.real)}</Text>
           <Text style={{ color: '#fff', marginTop: 8, lineHeight: 21 }}>
-            {bought === 0 ? 'Du hast nichts gekauft, dein Geld lag nur da. Probier beim nächsten Mal einen kleinen Betrag aus, es ist ja Spielgeld.' : bought >= 3 || d.pos.etf ? 'Stark! Du hast dein Geld auf mehrere Firmen verteilt. Das ist Streuung.' : bought === 2 ? 'Gut! Hat eine der zwei Firmen Pech, trifft es nur einen Teil. Mit mehr Firmen schwankt dein Geld meist noch weniger.' : 'Fast alles auf eine Karte gesetzt. Probier es mit mehreren Firmen oder dem Welt-ETF.'}
+            {result}
           </Text>
           <Btn t="Neues Szenario wählen" go={() => put(null)} />
           <Btn t="Weiter lernen" alt go={onLearn} />
@@ -277,8 +297,8 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
       </View>
 
       {/* Nicht „Märkte“ nennen: So heißt der Reiter mit den echten Kursen */}
-      <Text style={D.sec}>Firmen in der Zeitreise</Text>
-      <Text style={D.sub2}>Ausgedachte Kurse. Tippe auf eine Firma, um zu kaufen oder zu verkaufen.</Text>
+      <Text style={D.sec}>Das kannst du kaufen</Text>
+      <Text style={D.sub2}>Ausgedachte Kurse. Tippe auf eine Firma oder den ETF, um zu kaufen oder zu verkaufen.</Text>
       {M.STOCKS.map((s) => {
         const v = M.val(d, s.id), g = M.gain(d, s.id), wk = M.weekly(d, s.id);
         return (
@@ -288,7 +308,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
               <Text style={D.cardT}>{s.n}</Text>
               <Text style={D.sub2} numberOfLines={1}>{v > 0 ? M.fmt(v) + ' · ' + M.pc(g.pct) : s.sector + ' · ' + M.fmt(d.px[s.id])}</Text>
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}><Ionicons name={wk >= 0 ? 'caret-up' : 'caret-down'} size={16} color={wk >= 0 ? C.mint : C.coral} /><Text style={{ color: wk >= 0 ? C.mint : C.coral, fontWeight: '800' }}> {M.pc(Math.abs(wk), false)}</Text></View>
+            {d.w > 0 ? <View style={{ flexDirection: 'row', alignItems: 'center' }}><Ionicons name={wk >= 0 ? 'caret-up' : 'caret-down'} size={16} color={wk >= 0 ? C.mint : C.coral} /><Text style={{ color: wk >= 0 ? C.mint : C.coral, fontWeight: '800' }}> {M.pc(Math.abs(wk), false)}</Text></View> : null}
             <Ionicons name="chevron-forward" size={18} color={C.mute} />
           </Tap>
         );
@@ -303,7 +323,7 @@ export default function Depot({ dep, onLearn, onMarkets }: any) {
             <Ionicons name={(t.t === 'buy' ? 'cart' : t.t === 'sell' ? 'cash' : 'gift') as any} size={24} color={t.t === 'buy' ? C.ink : C.mint} />
             <View style={{ flex: 1 }}>
               <Text style={D.txT}>{lab} · {s.n}</Text>
-              <Text style={D.sub2}>Woche {t.w} · {t.sh.toFixed(3).replace('.', ',')} Anteile à {M.fmt(t.px)}</Text>
+              <Text style={D.sub2}>Woche {t.w} · {t.sh.toFixed(3).replace('.', ',')} Anteile zu je {M.fmt(t.px)}</Text>
             </View>
             <Text style={[D.txV, { color: t.t === 'buy' ? C.ink : C.mint }]}>{t.t === 'buy' ? '-' : '+'}{M.fmt(t.eur)}</Text>
           </View>

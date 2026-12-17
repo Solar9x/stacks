@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { LESSONS } from '../../src/components/Lessons';
 import { STORIES } from '../../src/content/stories';
 import { timeFor } from '../../src/lib/boss';
+import { buildChapters, buildNodes } from '../../src/lib/chapters';
 import { CATS, GLOSSARY } from '../../src/lib/glossary';
+import { resumeShort } from '../../src/lib/progress';
 import { MISSIONS } from '../../src/lib/timetravel';
 
 // Regeln für die Lerninhalte, damit sie einsteigertauglich und lösbar bleiben.
@@ -86,6 +88,19 @@ describe('Daily Stories', () => {
       if (kind(q) === 'mc') { expect(new Set(q.o).size, s.id).toBe(3); expect(q.o[q.a], s.id).toBeDefined(); }
       else expect(typeof q.a, s.id).toBe('boolean');
     }
+  });
+});
+
+describe('Lernpfad', () => {
+  it('beschriftet jede Lektion so kurz, dass auf schmalen Handys nichts abgeschnitten wird', () => {
+    const chapters = buildChapters(LESSONS.map((l) => l.id));
+    const last = (k: number) => ({ text: '', prog: 0.5, short: resumeShort({ s: 'quiz', step: 0, qi: LESSONS[k].quiz.length - 1, m: 0 }, LESSONS[k].cards.length, LESSONS[k].quiz.length) });
+    let seen = 0;
+    for (const [open, saved] of [[false, false], [true, false], [true, true]]) {
+      const ctx = { lessons: LESSONS, isOpen: () => open, isDone: () => false, nextK: 0, saved: saved ? last : () => null, claimed: [] };
+      for (const c of chapters) for (const n of buildNodes(c, ctx)) if (n.kind === 'lesson') { seen++; expect((n.short ?? n.sub).length, n.title + ': ' + n.short).toBeLessThanOrEqual(18); }
+    }
+    expect(seen).toBe(LESSONS.length * 3);
   });
 });
 

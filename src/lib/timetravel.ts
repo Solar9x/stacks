@@ -61,7 +61,6 @@ export function path(keys: [number, number][], steps: number, vol: number, seed:
   return out.slice(0, steps + 1);
 }
 const r2 = (x: number) => Math.round(x * 100) / 100;
-const pct = (x: number) => (x >= 0 ? '+' : '') + Math.round(x * 100) + ' %';
 // ganze Euro mit Tausenderpunkt (ohne Intl, damit es auf jedem Handy gleich aussieht)
 export const eur = (x: number) => (x < 0 ? '-' : '') + String(Math.round(Math.abs(x))).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
 const pick = (p: Picks, id: string, fallback: string) => p[id] || fallback;
@@ -103,8 +102,8 @@ const START: Mission = {
   verdict: (p) => {
     const b = pick(p, 'buy', 'mix'), r = START.run(p);
     const dd = maxDrop(r.v);
-    if (b === 'game') return 'Wilde Fahrt! Zwischendurch lag dein Geld ' + pct(dd) + ' unter dem Höchststand. Mit zwei Firmen wäre es ruhiger gewesen.';
-    if (b === 'drink') return 'Schön ruhig. Dafür ging es auch nur wenig nach oben. Ruhig heißt nicht automatisch besser.';
+    if (b === 'game') return 'Wilde Fahrt! Zwischendurch lag dein Geld ' + Math.round(-dd * 100) + ' % unter dem Höchststand. Am Ende ist sogar am meisten übrig. Das war aber Glück, vorher konnte es niemand wissen.';
+    if (b === 'drink') return 'Diesmal lief es ruhig. Aber alles hing an einer einzigen Firma: Hätte sie ein schlechtes Jahr gehabt, hätte dich nichts abgefedert.';
     return 'Klug verteilt: Als die Gaming-Aktie fiel, hat die Getränke-Firma dich abgefedert.';
   },
   takeaway: 'Ein Kurs läuft nie in einer geraden Linie. Verteilst du dein Geld auf mehrere Firmen, wird die Fahrt ruhiger.',
@@ -128,7 +127,7 @@ const KORB: Mission = {
     choices: [
       { id: 'one', t: 'Alles in die FlugTaxi AG', sub: 'Volles Risiko auf eine Firma', icon: 'airplane' },
       { id: 'four', t: 'Auf 4 Firmen verteilen', sub: 'Eine davon ist die FlugTaxi AG', icon: 'grid' },
-      { id: 'etf', t: 'Welt-ETF', sub: 'Hunderte Firmen auf einmal', icon: 'earth' },
+      { id: 'etf', t: 'Welt-ETF', sub: 'Über 1.000 Firmen auf einmal', icon: 'earth' },
     ],
   }],
   run: (p) => {
@@ -143,7 +142,7 @@ const KORB: Mission = {
   stars: (p) => (pick(p, 'buy', 'etf') === 'one' ? 1 : 3),
   verdict: (p) => {
     const b = pick(p, 'buy', 'etf');
-    if (b === 'one') return 'Autsch. Ein einziger Rückruf hat fast die Hälfte deines Geldes gekostet. Alles auf eine Karte ist riskant.';
+    if (b === 'one') return 'Autsch. Nach einem einzigen Rückruf fehlen dir am Ende ' + eur(1000 - KORB.run(p).v[52]) + '. Alles auf eine Karte ist riskant.';
     if (b === 'four') return 'Der Flop hat dich nur zu einem Viertel getroffen. Die anderen drei Firmen haben dich aufgefangen.';
     return 'Im Welt-ETF war die FlugTaxi AG nur ein winziger Teil. Der Rückruf ist kaum aufgefallen.';
   },
@@ -171,7 +170,7 @@ const SCHNEEBALL: Mission = {
       ],
     },
     {
-      id: 'gains', at: 10, title: 'Du bist jetzt 25.', text: 'Ab jetzt bringt dein Geld jedes Jahr Erträge. Was machst du damit?', icon: 'cash',
+      id: 'gains', at: 10, title: 'Du bist jetzt 25.', text: 'Dein Geld bringt jedes Jahr Erträge. Was machst du ab jetzt damit?', icon: 'cash',
       why: 'Bleiben die Erträge drin, bringen sie selbst wieder Erträge. Genau das ist der Zinseszins.',
       choices: [
         { id: 'keep', t: 'Drin lassen', sub: 'Die Erträge arbeiten weiter', icon: 'repeat' },
@@ -201,6 +200,10 @@ const SCHNEEBALL: Mission = {
   },
   verdict: (p) => {
     const r = SCHNEEBALL.run(p), last = r.v[30], paid = r.paid![30];
+    if (pick(p, 'gains', 'keep') === 'spend') {
+      const out = r.v.slice(10, 30).reduce((t, x) => t + x * ZINS, 0); // ab 25 jedes Jahr ausgezahlt
+      return 'Eingezahlt hast du ' + eur(paid) + ', am Ende sind ' + eur(last) + ' da. Deine Erträge hast du ab 25 ausgegeben, zusammen ' + eur(out) + '. Sie konnten nicht mehr mitwachsen.';
+    }
     return 'Eingezahlt hast du ' + eur(paid) + '. Daraus wurden ' + eur(last) + '. Die Differenz von ' + eur(last - paid) + ' hat dein Geld selbst verdient.';
   },
   takeaway: 'Wer früh startet und Erträge drin lässt, gibt dem Schneeball mehr Jahre zum Rollen. Die letzten Jahre bringen dann am meisten.',
@@ -251,7 +254,7 @@ const CRASH: Mission = {
   },
   takeaway: 'Wer in Panik verkauft, macht sein Minus endgültig. Darum vorher planen und nur Geld anlegen, das du lange nicht brauchst.',
   compare: 'move',
-  ghost: (p) => (pick(p, 'move', 'hold') === 'hold' ? null : { pick: { move: 'hold' }, label: 'Markt' }),
+  ghost: (p) => (pick(p, 'move', 'hold') === 'hold' ? null : { pick: { move: 'hold' }, label: pick(p, 'move', 'hold') === 'sell' ? 'ohne Verkauf' : 'ohne Nachkauf' }),
   note: 'In dieser Zeitreise hat sich der Markt erholt. Das passiert oft, aber nicht immer und nicht immer so schnell.',
 };
 
@@ -325,7 +328,7 @@ const GEBUEHREN: Mission = {
   },
   stars: (p) => (pick(p, 'fund', 'cheap') === 'cheap' ? 3 : 1),
   verdict: (p) => {
-    const a = GEBUEHREN.run({ fund: 'pricey' }).v[20], b = GEBUEHREN.run({ fund: 'cheap' }).v[20];
+    const a = Math.round(GEBUEHREN.run({ fund: 'pricey' }).v[20]), b = Math.round(GEBUEHREN.run({ fund: 'cheap' }).v[20]); // gerundet, damit man den Unterschied nachrechnen kann
     return pick(p, 'fund', 'cheap') === 'cheap'
       ? 'Gute Wahl! Der günstige Fonds hat dir ' + eur(b - a) + ' mehr gelassen.'
       : 'Die Werbung war teuer: Fonds A hat dich ' + eur(b - a) + ' gekostet, bei genau denselben Kursen.';
@@ -404,12 +407,13 @@ export function rightChoices(m: Mission, d: Decision): string[] {
   return d.choices.filter((_, k) => top[k] === max).map((c) => c.id);
 }
 
-// Ergebnis jeder Wahl einer Entscheidung, die anderen Entscheidungen bleiben wie gewählt (für „Was wäre wenn?“)
+// Ergebnis jeder Wahl einer Entscheidung, die anderen Entscheidungen bleiben wie gewählt (für „Was wäre wenn?“).
+// paid = selbst eingezahlt: Wer pausiert oder später anfängt, hat weniger eingezahlt. Ohne diese Zahl wäre der Vergleich unfair.
 export function whatIf(m: Mission, p: Picks) {
   const d = m.decisions.find((x) => x.id === m.compare)!;
   return d.choices.map((c) => {
     const pp = { ...p, [d.id]: c.id };
     const r = m.run(pp);
-    return { c, end: r.v[r.v.length - 1], stars: m.stars(pp), mine: p[d.id] === c.id };
+    return { c, end: r.v[r.v.length - 1], paid: r.paid?.[r.paid.length - 1], stars: m.stars(pp), mine: p[d.id] === c.id };
   });
 }

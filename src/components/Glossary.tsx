@@ -102,17 +102,18 @@ export function TermInline({ onOpen, onSeen }: { onOpen?: (open: boolean) => voi
 }
 
 // ---------- Das Fenster mit der Erklärung ----------
-export function TermSheetHost({ onSeen }: { onSeen?: (id: string) => void }) {
+// onOpen meldet MainApp, ob das Fenster offen ist: Dann legt sie kein zweites Fenster darüber (Einfrieren auf dem iPhone)
+export function TermSheetHost({ onSeen, onOpen }: { onSeen?: (id: string) => void; onOpen?: (open: boolean) => void }) {
   const [id, setId] = useState<string | null>(null);
-  const seen = useRef(onSeen);
-  seen.current = onSeen;
+  const cb = useRef({ onSeen, onOpen });
+  cb.current = { onSeen, onOpen };
   const last = useRef<Term | undefined>(undefined);
 
   useEffect(() => {
     hosts.push(setId);
     return () => { const k = hosts.indexOf(setId); if (k >= 0) hosts.splice(k, 1); };
   }, []);
-  useEffect(() => { if (id && seen.current) seen.current(id); }, [id]);
+  useEffect(() => { cb.current.onOpen?.(!!id); if (id) cb.current.onSeen?.(id); }, [id]);
 
   const cur = id ? byId(id) : undefined;
   if (cur) last.current = cur;

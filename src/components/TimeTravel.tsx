@@ -324,7 +324,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
     const end = run.v[last], paid = run.paid?.[last];
     const alt = whatIf(m, picks);
     const maxEnd = Math.max(...alt.map((a) => a.end), 1);
-    const title = stars === 3 ? 'Meisterhaft!' : stars === 2 ? 'Gut gemacht!' : 'Lehrreiche Reise!';
+    const title = stars === 3 ? 'Meisterhaft!' : stars === 2 ? 'Fast perfekt!' : 'Lehrreiche Reise!';
     body = (
       <View key="end" style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={T.pad} showsVerticalScrollIndicator={false}>
@@ -346,12 +346,13 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
 
           <FadeUp i={10}>
             <Text style={T.sec}>Was wäre wenn?</Text>
+            <Text style={T.secS}>So wären die anderen Wege ausgegangen. Sterne gibt es für gute Entscheidungen, nicht für Glück.</Text>
             <View style={T.whatIf}>
               {alt.map((a, k) => (
                 <View key={a.c.id} style={[T.altRow, a.mine && T.altMine]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={[T.altIc, { backgroundColor: gradeColor(a.stars) }]}><Ionicons name={a.c.icon as any} size={14} color="#fff" /></View>
-                    <Text style={T.altT} numberOfLines={1}>{a.c.t}</Text>
+                    <Text style={T.altT}>{a.c.t}</Text>
                     {a.mine ? <View style={T.mineTag}><Text style={T.mineT}>Deine Wahl</Text></View> : null}
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 7 }}>
@@ -359,6 +360,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
                     <Text style={T.altN}>{eur(a.end)}</Text>
                     <Stars n={a.stars} size={11} off="rgba(255,255,255,0.3)" />
                   </View>
+                  {a.paid !== undefined ? <Text style={T.altS}>{'eingezahlt ' + eur(a.paid) + ', ' + (a.end >= a.paid ? 'Plus ' : 'Minus ') + eur(Math.abs(a.end - a.paid))}</Text> : null}
                 </View>
               ))}
             </View>
@@ -369,7 +371,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
             <Text style={T.note}>{(m.note ? m.note + ' ' : '') + 'Alle Kurse sind ausgedacht. Keine Anlageberatung.'}</Text>
             {reward === null ? <Text style={T.note}>Belohnung wird gespeichert …</Text>
               : reward.coins || reward.xp ? <PopIn style={T.reward}><Ionicons name="cash" size={18} color="#3A2600" /><Text style={T.rewardT}>{reward.coins ? '+' + reward.coins + ' Münzen' : ''}{reward.coins && reward.xp ? ' · ' : ''}{reward.xp ? '+' + reward.xp + ' XP' : ''}</Text></PopIn>
-              : <Text style={T.note}>{stars <= best ? 'Für neue Münzen brauchst du mehr Sterne als dein Bestwert.' : ''}</Text>}
+              : <Text style={T.note}>{best >= 3 ? 'Du hast hier schon alle 3 Sterne. Neue Münzen gibt es in anderen Missionen und Lektionen.' : stars <= best ? 'Für neue Münzen brauchst du mehr Sterne als dein Bestwert.' : ''}</Text>}
           </FadeUp>
 
           {alive ? null : noLives}
@@ -511,15 +513,11 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet,
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={T.cardK}>Mission {k + 1}</Text>
                     {isNext ? <View style={T.newTag}><Text style={T.newTagT}>Neu</Text></View> : null}
+                    {ok ? <View style={{ marginLeft: 'auto' }}><Stars n={b} /></View> : null}
                   </View>
                   <Text style={T.cardT}>{m.n}</Text>
                   <Text style={T.cardS}>{ok ? m.pitch : 'Wird frei mit der Lektion „' + lessonTitle(m.lesson) + '“'}</Text>
-                  {ok ? (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-                      <Stars n={b} />
-                      <Text style={T.cardL} numberOfLines={1}>Lektion „{lessonTitle(m.lesson)}“</Text>
-                    </View>
-                  ) : null}
+                  {ok ? <Text style={T.cardL}>Lektion „{lessonTitle(m.lesson)}“</Text> : null}
                 </View>
                 <Ionicons name={ok ? 'play-circle' : 'book'} size={28} color={ok ? C.green : C.mute} />
               </Tap>
@@ -532,7 +530,7 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet,
         <View style={[T.node, { backgroundColor: C.tile2 }]}><Ionicons name="infinite" size={22} color={C.green} /></View>
         <View style={{ flex: 1 }}>
           <Text style={T.cardT}>Freies Börsenjahr</Text>
-          <Text style={T.cardS}>Ohne Mission: sechs Firmen, vier Szenarien, du entscheidest alles selbst.</Text>
+          <Text style={T.cardS}>Ohne Mission: fünf Firmen, ein Welt-ETF, vier Szenarien. Du entscheidest alles selbst.</Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color={C.mute} />
       </Tap>
@@ -571,7 +569,7 @@ const mkT = () => StyleSheet.create({
   cardK: { color: C.mute, fontSize: 12.5, fontWeight: '800' },
   cardT: { color: C.ink, fontSize: 17, fontWeight: '900', letterSpacing: -0.3 },
   cardS: { color: C.mute, fontSize: 13.5, lineHeight: 18, fontWeight: '600', marginTop: 2 },
-  cardL: { flexShrink: 1, color: C.mute, fontSize: 12, fontWeight: '700' },
+  cardL: { color: C.mute, fontSize: 12.5, lineHeight: 17, fontWeight: '800', marginTop: 5 },
   newTag: { backgroundColor: C.accent, borderRadius: 99, paddingVertical: 2, paddingHorizontal: 8 },
   newTagT: { color: C.onAccent, fontSize: 11, fontWeight: '900' },
   freeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, borderStyle: 'dashed', padding: 12, marginTop: 18 },
@@ -649,7 +647,8 @@ const mkT = () => StyleSheet.create({
   resCard: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 22, padding: 16, marginTop: 16 },
   verdict: { color: '#fff', fontSize: 15.5, lineHeight: 22, fontWeight: '700', marginTop: 10 },
   sec: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 18, marginBottom: 2 },
-  whatIf: { gap: 8, marginTop: 6 },
+  secS: { color: 'rgba(255,255,255,0.7)', fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
+  whatIf: { gap: 8, marginTop: 8 },
   altRow: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, padding: 11, borderWidth: 1.5, borderColor: 'transparent' },
   altMine: { borderColor: C.lime },
   altIc: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
@@ -658,6 +657,7 @@ const mkT = () => StyleSheet.create({
   mineT: { color: C.onLime, fontSize: 10.5, fontWeight: '900' },
   barTrack: { flex: 1, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 5 },
+  altS: { color: 'rgba(255,255,255,0.65)', fontSize: 12.5, fontWeight: '700', marginTop: 5 },
   altN: { color: '#fff', fontSize: 14, fontWeight: '900', minWidth: 64, textAlign: 'right' },
   take: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 18, padding: 14, marginTop: 16 },
   note: { color: 'rgba(255,255,255,0.55)', fontSize: 12.5, lineHeight: 17, textAlign: 'center', marginTop: 10 },

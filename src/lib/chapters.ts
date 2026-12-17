@@ -96,7 +96,7 @@ export type PathCtx = {
   isOpen: (k: number) => boolean;
   isDone: (id: string) => boolean;
   nextK: number; // Nummer der aktuellen Lektion, -1 = alles geschafft
-  saved: (k: number) => { text: string; prog: number } | null; // gemerkter Stand in der Lektion
+  saved: (k: number) => { text: string; short: string; prog: number } | null; // gemerkter Stand in der Lektion
   claimed: string[]; // schon abgeholte Schatztruhen
   bossLabel?: (mileId: string) => string | null; // welche Kapitel ein Boss abfragt, zum Beispiel „Kapitel 1 bis 3“
 };
@@ -111,7 +111,7 @@ export function bossScope(chs: Chapter[], mileId: string): { ids: string[]; labe
   return { ids: list.flatMap((c) => c.lessons), label: list.length > 1 ? 'Kapitel ' + (prev + 2) + ' bis ' + (idx + 1) : 'Kapitel ' + (idx + 1) };
 }
 export type NodeState = 'done' | 'current' | 'open' | 'locked' | 'soon' | 'ready' | 'claimed';
-export type PNode = { key: string; kind: 'lesson' | 'chest' | 'boss'; state: NodeState; title: string; sub: string; icon: string; k?: number; mile?: Mile; prog?: number };
+export type PNode = { key: string; kind: 'lesson' | 'chest' | 'boss'; state: NodeState; title: string; sub: string; short?: string; icon: string; k?: number; mile?: Mile; prog?: number }; // short = Kurzform von sub für die schmale Beschriftung im Pfad
 export type ChapterStat = { done: number; total: number; open: boolean };
 
 function mileNode(m: Mile, afterDone: boolean, claimed: string[], label?: string | null): PNode {
@@ -135,7 +135,8 @@ export function buildNodes(ch: Chapter, c: PathCtx): PNode[] {
     const l = c.lessons[k], open = c.isOpen(k), done = c.isDone(id), sv = open ? c.saved(k) : null;
     const state: NodeState = l.soon ? 'soon' : done ? 'done' : !open ? 'locked' : k === c.nextK ? 'current' : 'open';
     const sub = l.soon ? 'Kommt bald' : !open ? 'Zuerst: ' + (c.lessons[k - 1] ? c.lessons[k - 1].title : '') : sv ? sv.text : done ? 'Geschafft' : l.min + ' Min · +' + l.xp + ' XP';
-    out.push({ key: id, kind: 'lesson', state, title: l.title, sub, icon: l.icon, k, prog: sv ? sv.prog : 0 });
+    const short = state === 'locked' ? 'Noch gesperrt' : sv ? sv.short : sub; // beim Antippen steht der ganze Hinweis (sub) da
+    out.push({ key: id, kind: 'lesson', state, title: l.title, sub, short, icon: l.icon, k, prog: sv ? sv.prog : 0 });
     for (const m of ch.miles) if (m.after === id) out.push(mileNode(m, done, c.claimed, m.kind === 'boss' && c.bossLabel ? c.bossLabel(m.id) : null));
   }
   return out;

@@ -187,7 +187,7 @@ export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState,
                 <Logo x={x} path={q.data?.logos?.[x.key]} />
                 <View style={{ flex: 1 }}>
                   <Text style={s.name}>{x.name}</Text>
-                  <Text style={[s.meta, own && { color: C.green, fontWeight: '800' }]} numberOfLines={1}>{own ? 'Im Depot: ' + money(px === null ? own.cost : own.sh * px) : x.tag}</Text>
+                  <Text style={[s.meta, own && { color: C.green, fontWeight: '800' }]}>{own ? 'Im Depot: ' + money(px === null ? own.cost : own.sh * px) : x.tag}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={s.px}>{px === null ? '–' : money(px)}</Text>

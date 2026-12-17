@@ -60,6 +60,27 @@ describe('Zeitreise', () => {
     });
   });
 
+  it('texts match the numbers', () => {
+    const by = (id: string) => MISSIONS.find((m) => m.id === id)!;
+    for (const m of MISSIONS) for (const p of combos(m)) {
+      expect(m.verdict(p), m.id).not.toMatch(/[-+]\d+ % unter/); // „-29 % unter“ wäre doppelt gemoppelt
+      expect(m.verdict(p), m.id).not.toMatch(/NaN|undefined|-0 €/);
+    }
+    expect(by('korb').verdict({ buy: 'one' })).toContain('400 €');
+    // Der Gebühren-Unterschied lässt sich aus den gezeigten Beträgen nachrechnen
+    const w = whatIf(by('gebuehren'), { fund: 'cheap' }), diff = Math.abs(Math.round(w[0].end) - Math.round(w[1].end));
+    expect(by('gebuehren').verdict({ fund: 'cheap' }).replace('.', '')).toContain(diff + ' €');
+    // Erträge ausgeben: Auch das ausgegebene Geld wird genannt
+    expect(by('schneeball').verdict({ start: 'now', gains: 'spend' })).toContain('ausgegeben');
+  });
+
+  it('„Was wäre wenn?“ shows how much was paid in, otherwise pausing looks worse than it is', () => {
+    const by = (id: string) => MISSIONS.find((m) => m.id === id)!;
+    expect(whatIf(by('sparplan'), { dip: 'keep' }).map((x) => [x.c.id, x.paid])).toEqual([['pause', 350], ['keep', 600]]);
+    expect(whatIf(by('schneeball'), { start: 'now', gains: 'keep' }).map((x) => [x.c.id, x.paid])).toEqual([['now', 9000], ['later', 6000]]);
+    expect(whatIf(by('crash'), { move: 'hold' }).every((x) => x.paid === undefined)).toBe(true);
+  });
+
   it('rewards only new stars', () => {
     expect(missionReward(0, 2)).toEqual({ xp: 15, coins: 20 });
     expect(missionReward(2, 3)).toEqual({ xp: 0, coins: 10 });

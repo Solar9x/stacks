@@ -45,7 +45,7 @@ export function NextBanner({ icon, label, title, sub, onPress }: { icon: string;
       <View style={{ flex: 1 }}>
         <Text style={PM.nextL}>{label}</Text>
         <Text style={PM.nextT} numberOfLines={2}>{title}</Text>
-        <Text style={PM.nextS} numberOfLines={1}>{sub}</Text>
+        <Text style={PM.nextS} numberOfLines={2}>{sub}</Text>
       </View>
       <View style={PM.nextGo}><Ionicons name="arrow-forward" size={22} color={C.lime} /></View>
     </Tap>
@@ -141,9 +141,10 @@ function NodeView({ nd, onPress }: { nd: PNode; onPress: (n: PNode) => void }) {
         {cur ? <View style={PM.tag}><Text style={PM.tagT}>{nd.prog ? 'WEITER' : 'START'}</Text></View> : null}
         {nd.state === 'claimed' ? <View style={PM.badge}><Ionicons name="checkmark" size={14} color="#fff" /></View> : null}
       </View>
-      <View style={[PM.chip, cur && PM.chipCur, { opacity: f.chip }]}>
-        <Text style={PM.chipT} numberOfLines={2}>{nd.title}</Text>
-        <Text style={[PM.chipS, cur && { color: C.green }]} numberOfLines={1}>{nd.sub}</Text>
+      {/* Gesperrt = nur die Schrift ist blasser. Das Schild selbst bleibt deckend, sonst scheint die Pfad-Linie durch den Text */}
+      <View style={[PM.chip, cur && PM.chipCur]}>
+        <Text style={[PM.chipT, { opacity: f.chip }]} numberOfLines={2}>{nd.title}</Text>
+        <Text style={[PM.chipS, cur && { color: C.green }, { opacity: f.chip }]} numberOfLines={nd.kind === 'lesson' ? 1 : 2}>{nd.short ?? nd.sub}</Text>
       </View>
     </Tap>
   );

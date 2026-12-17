@@ -46,7 +46,7 @@ export const Hearts = {
   // Die eine Regel für die ganze App, egal ob Lektion, Boss-Fight, Zeitreise-Mission oder Daily Story:
   // Jede Frage hat genau einen Versuch. Ist er falsch, kostet das ein Leben, die Frage ist gesperrt und nur die Lösung leuchtet.
   // Bei 0 Leben ist der Durchlauf nach der Lösung zu Ende. Gibt die übrigen Leben zurück.
-  // Ausnahmen mit Absicht: der Einstufungstest beim Start und die freiwilligen Mini-Übungen mit simulierten Kursen.
+  // Ausnahme mit Absicht: die freiwilligen Mini-Übungen mit simulierten Kursen.
   miss(): number {
     if (st.inf) return MAX_HEARTS;
     lose();

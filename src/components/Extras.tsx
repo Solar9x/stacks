@@ -40,7 +40,7 @@ const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
 return (
 <View style={{ flexDirection: 'row', gap: 8 }}>
 {/* Farbige Kreise und große Zahlen, damit Streak und Münzen sofort auffallen */}
-<View style={x.statChip} accessibilityLabel={n + ' Tage Streak'}><Animated.View style={[x.statIc, { backgroundColor: '#FF8A3D' }, a]}><Ionicons name="flame" size={16} color="#fff" /></Animated.View><Text style={x.statT}>{n}</Text></View>
+<View style={x.statChip} accessibilityLabel={'Streak: ' + n + (n === 1 ? ' Tag' : ' Tage')}><Animated.View style={[x.statIc, { backgroundColor: '#FF8A3D' }, a]}><Ionicons name="flame" size={16} color="#fff" /></Animated.View><Text style={x.statT}>{n}</Text></View>
 <View style={x.statChip} accessibilityLabel={coins + ' Münzen'}><View style={[x.statIc, { backgroundColor: '#FFC94A' }]}><Ionicons name="cash" size={15} color="#3A2600" /></View><Text style={x.statT}>{coins}</Text></View>
 </View>
 );

@@ -391,7 +391,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
       <Text style={B.gainT}>{f.xp ? '+' + f.xp + ' XP und ' : ''}+{f.coins} Münzen</Text>
     </PopIn>
   ) : f.paid ? (
-    <Text style={B.p}>Belohnungen gibt es nach einer kurzen Pause wieder (höchstens 10 pro Tag). Üben lohnt sich trotzdem.</Text>
+    <Text style={B.p}>{f.hits === 0 ? 'Für jeden Treffer gibt es XP und Münzen. Diesmal war noch keiner dabei.' : 'Belohnungen gibt es nach einer kurzen Pause wieder (höchstens 10 pro Tag). Üben lohnt sich trotzdem.'}</Text>
   ) : null;
   const stats = (list: [string, string, string][]) => (
     <View style={B.stats}>
@@ -635,7 +635,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
             {bubble}
           </View>
           <FadeUp i={1}><Text style={B.h1}>Der Boss hat gewonnen</Text></FadeUp>
-          <FadeUp i={2}><Text style={B.p}>Nicht schlimm! Er hat nur noch {f.hp} von {BOSS_HP} Lebenspunkten. Lies nach einem Fehler die richtige Antwort, dann klappt es beim nächsten Mal.</Text></FadeUp>
+          <FadeUp i={2}><Text style={B.p}>Nicht schlimm! {f.hp >= BOSS_HP ? '' : 'Er hat ' + (f.hp <= BOSS_HP / 2 ? 'nur noch ' : 'noch ') + f.hp + ' von ' + BOSS_HP + ' Lebenspunkten. '}Lies nach einem Fehler in Ruhe die richtige Antwort, dann klappt es beim nächsten Mal.</Text></FadeUp>
           {stats([[String(f.hits), 'Treffer', 'flash'], [String(f.best), 'Beste Combo', 'flame'], [String(BOSS_HP - f.hp), 'Schaden', 'skull']])}
           {reward}
           {!canPlay ? noLives : null}

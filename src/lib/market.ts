@@ -93,7 +93,18 @@ export const weekly = (d: Depot, id: string) => {
   return h.length > 1 ? h[h.length - 1] / h[h.length - 2] - 1 : 0;
 };
 export const alloc = (d: Depot) =>
-  [{ id: 'cash', n: 'Verfügbar', c: '#9AA69F', v: d.cash }, ...STOCKS.map((s) => ({ id: s.id, n: s.n, c: s.c, v: val(d, s.id) }))].filter((a) => a.v > 0.005);
+  [{ id: 'cash', n: 'Frei', c: '#9AA69F', v: d.cash }, ...STOCKS.map((s) => ({ id: s.id, n: s.n, c: s.c, v: val(d, s.id) }))].filter((a) => a.v > 0.005);
+
+// Wie gut ist das angelegte Geld verteilt? Für den Tipp unter der Aufteilung und für das Ergebnis am Ende des Jahres.
+// schief = mehrere Werte, aber der größte macht mehr als 60 % aus. Dann hilft die Streuung kaum.
+// zwei = halb und halb in zwei einzelnen Firmen. Besser als eine, aber noch keine starke Streuung.
+export type SpreadKind = 'leer' | 'eine' | 'schief' | 'zwei' | 'etf' | 'gut';
+export function spread(d: Depot): { kind: SpreadKind; top: string } {
+  const list = STOCKS.map((s) => ({ s, v: val(d, s.id) })).filter((x) => x.v > 0.005).sort((a, b) => b.v - a.v);
+  if (!list.length) return { kind: 'leer', top: '' };
+  const { s, v } = list[0], most = v / invested(d) > 0.6;
+  return { kind: most && s.id === 'etf' ? 'etf' : list.length === 1 ? 'eine' : most ? 'schief' : list.length === 2 && !d.pos.etf ? 'zwei' : 'gut', top: s.n };
+}
 
 // ---------- Neues Spiel ----------
 export function newGame(scId: string, seed: number = Date.now()): Depot {

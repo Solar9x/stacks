@@ -42,7 +42,7 @@ export function NoHearts({ show, ms, coins, price, onBuy, onShop, onClose, onFre
           </View>
           <Tap onPress={buy} disabled={busy || !enough} style={[H.btn, H.buy, !enough && { opacity: 0.5 }]} accessibilityLabel={'Leben für ' + price + ' Münzen auffüllen'}>
             <Ionicons name="heart" size={20} color={C.onAccent} />
-            <Text style={[H.btnT, { color: C.onAccent }]}>{busy ? 'Wird gekauft …' : 'Alle Leben auffüllen · ' + price + ' Münzen'}</Text>
+            <Text style={[H.btnT, { color: C.onAccent }]}>{busy ? 'Wird gekauft …' : 'Auffüllen für ' + price + ' Münzen'}</Text>
           </Tap>
           <Text style={H.small}>{enough ? 'Du hast ' + coins + ' Münzen.' : 'Du hast ' + coins + ' Münzen, dir fehlen noch ' + (price - coins) + '.'}</Text>
           <Tap onPress={onShop} style={[H.btn, H.alt]}><Ionicons name="storefront" size={18} color={C.ink} /><Text style={[H.btnT, { color: C.ink }]}>Zum Shop</Text></Tap>
@@ -63,10 +63,10 @@ const mkH = () => StyleSheet.create({
   p: { color: C.mute, fontSize: 15.5, lineHeight: 22, textAlign: 'center', marginTop: 8 },
   time: { color: C.ink, fontSize: 44, fontWeight: '900', letterSpacing: -1.5, marginTop: 6 },
   row: { flexDirection: 'row', gap: 6, marginTop: 4, marginBottom: 6 },
-  btn: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 18, paddingVertical: 15, marginTop: 10 },
+  btn: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 18, paddingVertical: 15, paddingHorizontal: 14, marginTop: 10 },
   buy: { backgroundColor: C.accent, marginTop: 14 },
   alt: { backgroundColor: C.tile2 },
-  btnT: { fontSize: 16.5, fontWeight: '900' },
+  btnT: { flexShrink: 1, textAlign: 'center', fontSize: 16.5, fontWeight: '900' },
   small: { color: C.mute, fontSize: 13, marginTop: 6 },
   later: { paddingVertical: 12, marginTop: 4 },
   laterT: { color: C.mute, fontSize: 15.5, fontWeight: '800' },

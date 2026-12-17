@@ -94,6 +94,12 @@ describe('Der ganze Markt', () => {
     const mixed = all('1', '0.3'); STARTERS.slice(0, 6).forEach((s) => { mixed[s.key] = quote('-1'); });
     expect(L.marketMood(mixed, NOW)).toMatchObject({ title: 'Mal rauf, mal runter', up: 6, down: 6 });
     expect(L.marketMood({}, NOW)).toBeNull();
+    // Firmen gemischt, aber der Welt-ETF macht einen großen Schritt: Dann ist es nicht nur „jede Firma für sich“
+    const strong = (w: string, open = false) => { const m = all('1', w, open); STARTERS.slice(0, 6).forEach((s) => { m[s.key] = quote('-1', { open }); }); return L.marketMood(m, NOW)!; };
+    expect(strong('2.4', true)).toMatchObject({ title: 'Der Markt steigt deutlich' });
+    expect(strong('2.4', true).text).toContain('Der ganze Markt geht also nach oben, aber nicht jede Firma macht mit.');
+    expect(strong('-1.6').text).toContain('Der ganze Markt ging also nach unten, aber nicht jede Firma machte mit.');
+    expect(strong('0.6').text).toContain('jede Firma ihre eigenen Gründe');
   });
   it('erklärt, warum die Kurse stillstehen', () => {
     expect(L.openHint(all('1', '1'))).toMatchObject({ open: false });
