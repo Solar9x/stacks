@@ -9,8 +9,9 @@ Lernpfad mit 13 Kapiteln und 46 Lektionen plus Übungsdepot mit Spielgeld. Leits
 - Starten: `npx expo start -c`. Test auf dem iPhone mit Expo Go, Web-Version auf Vercel (divito.vercel.app).
 - Lokal-Modus: Die App läuft ohne Konto und Server (src/lib/localMode.ts, LOCAL_MODE). Der Lernstand liegt in AsyncStorage (src/lib/localApi.ts).
 - Lektionen: src/components/Lessons.ts (Format steht oben in der Datei) und src/content/extraLessons.ts, src/content/moreLessons.ts.
-- Kapitel, Schatztruhen, Boss-Fights und Freischalten: src/lib/chapters.ts.
-- Depot (Szenarien, simulierte Kurse, vereinfachte Kursdarstellung): src/lib/market.ts, src/components/Depot.tsx.
+- Kapitel, Schatztruhen, Boss-Fights und Freischalten: src/lib/chapters.ts. Truhen gibt es nur an ihrem Platz im Lernpfad, nie nach einer beliebigen Lektion.
+- Zeitreise (geführte Missionen mit Beispiel-Kursen, Sterne für gute Entscheidungen): src/lib/timetravel.ts, src/components/TimeTravel.tsx.
+- Echte Märkte (Spielgeld-Depot mit echten Kursen, Aufgaben): src/lib/realMarket.ts, src/lib/marketLearn.ts, src/components/RealMarkets.tsx. Spielgeld: 250 € zum Start, dann +250 € pro geschafftem Kapitel (playBudget, syncBudget). Kaufen und Verkaufen über src/components/TradeSheet.tsx.
 - Weitere: src/lib/shop.ts (Shop), src/lib/hearts.ts (Leben), src/lib/feedback.ts (Farben, Töne), src/components/Extras.tsx (Mehr, Einstellungen, Entwickler-Modus).
 - server/ ist für das spätere divito Plus (Konten, Echtzeit-Kurse) und im Lokal-Modus aus.
 

@@ -10,7 +10,7 @@ import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
 import { chapterColor, legible, mix } from '../lib/themes';
 import { FadeUp, SpringPressable as Tap } from './Spring';
-import { ChestModal, TreasureChest } from './Chest';
+import { ChestModal, RewardRow } from './Chest';
 import { Ranks } from './Ranks';
 import { LESSONS, type MC } from './Lessons';
 import { GText, GlossaryScreen, TermSheetHost } from './Glossary';
@@ -19,7 +19,7 @@ import { QuestionBody, Q_LABEL, qType } from './Questions';
 import { AnswerBar, QuizHeart, QuizProgress, RiseIn, type Hit } from './QuizFx';
 import { ReminderRow } from './Reminder';
 import { syncReminders } from '../lib/reminders';
-import { ACH, ACH_HERE } from '../lib/achievements';
+import { ACH, achShown } from '../lib/achievements';
 import { GLOSSARY } from '../lib/glossary';
 import BossFight from './Boss';
 import { learned } from '../lib/boss';
@@ -38,17 +38,15 @@ import { NoHearts } from './NoHearts';
 import { DrillOffer, DrillSheet } from './Drill';
 import { DRILL_XP, drillMeta } from '../lib/drills';
 import { RealMarkets } from './RealMarkets';
-import { UNLOCK_LESSON } from '../lib/realMarket';
+import { BUDGET_STEP, UNLOCK_LESSON } from '../lib/realMarket';
 import { marketFor } from '../lib/starters';
 import { LOCAL_MODE } from '../lib/localMode';
 import { ChapterBanner, ChapterTabs, NextBanner, PathMap } from './PathMap';
-import { GEO, bossScope as scopeOfBoss, buildChapters, buildNodes, chapterStats, currentChapter, unlocked, pathOrder } from '../lib/chapters';
+import { CHAPTERS, GEO, bossScope as scopeOfBoss, buildChapters, buildNodes, chapterStats, currentChapter, unlocked, pathOrder } from '../lib/chapters';
 import type { Chapter, PNode } from '../lib/chapters';
-import Depot from './Depot';
 import { LevelCard, LevelSheet, LevelUp } from './Levels';
 import { TopGlow } from './ThemeArt';
 import { LEVELS, levelOf } from '../lib/levels';
-import { useDepot } from '../lib/depotStore';
 import { usePortfolio } from '../lib/portfolio';
 import { today, type ProfileStore } from '../lib/store';
 import type { LearnResult, ServerConfig } from '../lib/api';
@@ -243,7 +241,6 @@ const [dest, setDest] = useState<NavId>(opened);
 const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' | 'shop' | 'more' } | null>(opened === 'story' ? { n: 1, screen: 'story' } : opened === 'profile' ? { n: 1, screen: 'profile' } : opened === 'settings' ? { n: 1, screen: 'set' } : null);
 const [tab, setTabRaw] = useState(opened === 'markets' || opened === 'watch' ? 'markets' : opened === 'depot' || opened === 'history' ? 'depot' : 'learn');
 const [inst, setInst] = useState<string | null>(null); // geöffnetes Wertpapier (Märkte/Depot)
-const [scen, setScen] = useState(false); // Übungs-Szenarien geöffnet
 const [scr, setScr] = useState(opened === 'ach' ? 'ach' : 'home');
 const [step, setStep] = useState(0);
 const [pick, setPick] = useState<number | null>(null);
@@ -261,7 +258,6 @@ const [gain, setGain] = useState(0); // XP, die es gerade gab
 const [burst, setBurst] = useState(0);
 const [lvOpen, setLvOpen] = useState(false); // Level-Fenster offen?
 const [up, setUp] = useState<any>(null); // Level-Up-Glückwunsch
-const dep = useDepot(act.apply); // Übungs-Szenario (bleibt beim Tab-Wechsel erhalten)
 const pf = usePortfolio(!LOCAL_MODE); // echtes Übungsdepot
 const [ok, setOk] = useState(false); // aktuelle Quizfrage richtig gelöst?
 const [bad, setBad] = useState(false); // falsch beantwortet? Dann ist die Frage gesperrt und zeigt nur noch die Lösung
@@ -274,25 +270,24 @@ const [bossScope, setBossScope] = useState<{ ids: string[]; label: string; dev?:
 const [hubSheet, setHubSheet] = useState(false); // Fenster aus „Mehr“ offen (Shop, Ränge, Story, Einstellungen)?
 // Nur ein Fenster auf einmal: Auf dem iPhone friert die App ein, wenn sich ein Fenster über ein anderes legt.
 // Glückwünsche und „Keine Leben mehr“ warten, bis alle anderen Fenster zu sind, plus eine kurze Pause fürs Schließen.
-const [ttSheet, setTtSheet] = useState(false); // Zeitreise: Mission im Vollbild oder Kauf-Fenster im freien Börsenjahr offen?
+const [ttSheet, setTtSheet] = useState(false); // Zeitreise-Mission im Vollbild oder Kauf-Fenster unter „Märkte“ offen?
 const [termOpen, setTermOpen] = useState(false); // Fenster mit einer Worterklärung offen? Gilt erst als zu, wenn es ganz unten ist
 const termT = useRef<any>(null);
 const onTerm = (open: boolean) => { clearTimeout(termT.current); if (open) setTermOpen(true); else termT.current = setTimeout(() => setTermOpen(false), 450); };
 const [ttReq, setTtReq] = useState<{ n: number; id: string } | null>(null); // Mission von außen öffnen (nach einer Lektion)
 const [mkReq, setMkReq] = useState<{ n: number; key: string | null } | null>(null); // echten Kurs von außen öffnen (nach einer Lektion oder Mission)
-const [chestOpened, setChestOpened] = useState(false); // Truhe nach der Lektion schon geöffnet?
-const [chestKey, setChestKey] = useState(0);
+const [hold, setHold] = useState(false); // gerade „Lektion geschafft“: erst XP und Münzen zeigen, dann Level-up und Abzeichen
+const holdT = useRef<any>(null);
+const [firstDone, setFirstDone] = useState(false); // Lektion eben zum ersten Mal geschafft
 const [chestMile, setChestMile] = useState<any>(null); // Bonus-Truhe aus dem Lernpfad, die gerade offen ist
-// Solange die Truhe nach einer Lektion noch zu ist, warten Level-up und Abzeichen (sie sollen nicht die Überraschung verraten)
-const chestWait = scr === 'reward' && !chestOpened && (gain > 0 || gainCoins > 0);
 // Das Angebot für die Mini-Übung gibt es nur, solange ihre Frage richtig beantwortet auf dem Schirm ist. Wer schneller auf „Weiter“ tippt, sieht es nicht.
 // Dann darf es auch nicht als offenes Fenster zählen, sonst kämen Level-up, Abzeichen und „Keine Leben mehr“ nie mehr.
 const offer = scr === 'quiz' && ok && drillOffer && drillOffer === (LESSONS[li].quiz[qi] as any)?.drill ? drillOffer : null;
-const sheetOpen = hubSheet || boss || !!drillOpen || !!offer || lvOpen || ttSheet || termOpen || !!chestMile || chestWait;
+const sheetOpen = hubSheet || boss || !!drillOpen || !!offer || lvOpen || ttSheet || termOpen || !!chestMile || hold;
 const [overlayFree, setOverlayFree] = useState(true);
 useEffect(() => {
 if (sheetOpen) { setOverlayFree(false); return; }
-const t = setTimeout(() => setOverlayFree(true), scr === 'reward' ? 1500 : 450); // nach der Truhe erst die Münzen ausfliegen lassen
+const t = setTimeout(() => setOverlayFree(true), 450);
 return () => clearTimeout(t);
 }, [sheetOpen]);
 const [chap, setChap] = useState<string | null>(null); // gewähltes Kapitel (null = Kapitel der aktuellen Lektion)
@@ -312,6 +307,7 @@ if (ev.levelUp) setUp(ev.levelUp);
 const fresh = ACH.filter((a) => ev.achievements.includes(a.id));
 if (fresh.length) setAchPop((q) => [...(q || []), ...fresh]);
 if (ev.goalReached) showToast('Tagesziel geschafft! +5 Münzen');
+if (ev.frozen) showToast((ev.frozen === 1 ? 'Ein Streak-Freeze hat' : ev.frozen + ' Streak-Freezes haben') + ' deine Serie gerettet.');
 if (ev.levelUp || fresh.length) feedback.levelUp();
 }, [store.events?.n]);
 // Leben auf 0, egal wo (Lektion, Boss, Story): Fenster „Keine Leben mehr“ vormerken
@@ -321,7 +317,7 @@ useEffect(() => { if (store.notice) { showToast(store.notice); store.clearNotice
 // Streak-Erinnerung neu planen (beim Start und wenn sich die Serie ändert)
 useEffect(() => { syncReminders(P.streak); }, [P.streak]);
 const go = (id: NavId) => {
-setDest(id); setDrawer(false); setInst(null); setScen(false);
+setDest(id); setDrawer(false); setInst(null);
 if (id === 'home' || id === 'path') { setTabRaw('learn'); setScr('home'); setHubReq(null); }
 else if (id === 'story') { setTabRaw('learn'); setScr('home'); setHubReq({ n: Date.now(), screen: 'story' }); }
 else if (id === 'ach') { setTabRaw('learn'); setScr('ach'); setHubReq(null); }
@@ -359,12 +355,12 @@ upd({ prog: { ...(P.prog || {}), [id]: v } });
 useEffect(() => {
 const h = BackHandler.addEventListener('hardwareBackPress', () => {
 if (drawer) { setDrawer(false); return true; }
-if (tab !== 'learn' && (inst || scen)) { setInst(null); setScen(false); return true; }
+if (tab !== 'learn' && inst) { setInst(null); return true; }
 if (tab === 'learn' && scr !== 'home') { setScr('home'); return true; }
 return false;
 });
 return () => h.remove();
-}, [tab, scr, inst, scen, drawer]);
+}, [tab, scr, inst, drawer]);
 useEffect(() => { if (wide) setDrawer(false); }, [wide]);
 useEffect(() => {
 if (dest === 'history') return;
@@ -495,12 +491,14 @@ setScr(back ? sv.s : 'lesson');
 const finish = async () => {
 if (busy) return;
 setBusy(true);
+const first = !isDone(cur.id);
 const r = await act.completeLesson(cur.id, mistakes.current);
 setBusy(false);
 if (!r) return;
 setGain(r.events.xp); setGainCoins(r.events.coins);
 setChap(null); // danach wieder das Kapitel der nächsten Lektion zeigen
-setChestOpened(false); setChestKey((k) => k + 1); // neue, geschlossene Truhe
+setFirstDone(first);
+clearTimeout(holdT.current); setHold(true); holdT.current = setTimeout(() => setHold(false), 1300);
 setScr('reward');
 };
 const nextQ = () => {
@@ -516,20 +514,12 @@ body = <InstrumentScreen key={inst} k={inst} cfg={cfg} portfolio={pf.p} onBack={
 } else if (tab === 'markets') {
 body = LOCAL_MODE ? <RealMarkets unlocked={realOpen} onLesson={learnLesson} onPath={() => go('path')} onTravel={() => setTab('depot')} toast={showToast} onProgress={() => act.check()} req={mkReq} onReqDone={() => setMkReq(null)}
 lessonState={(id) => { const k = LESSONS.findIndex((x) => x.id === id); return isDone(id) ? 'done' : k >= 0 && isOpen(k) ? 'open' : 'locked'; }}
-scroll={{ y: () => scrollY.current, to: (y) => scrollRef.current?.scrollTo({ y, animated: false }) }} /> : <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
-} else if (tab === 'depot' && LOCAL_MODE && !scen) {
-// Ohne Konto ist der dritte Reiter die Zeitreise mit Missionen. Das freie Börsenjahr (scen) liegt darunter.
-body = <TimeTravel P={P} act={act} canPlay={(id) => isDone(id) || !!P.unlockAll} onLesson={learnLesson} onFree={() => setScen(true)} onSheet={setTtSheet} req={ttReq} onReqDone={() => setTtReq(null)} onReal={realOpen ? openMarket : undefined} />;
-} else if (tab === 'depot' && (scen || LOCAL_MODE)) {
-body = (
-<>
-<View style={s.topRow}><BackBtn onPress={() => setScen(false)} /><Text style={s.sub}>{LOCAL_MODE ? 'Freies Börsenjahr · ausgedachte Kurse' : 'Übungs-Szenarien · simulierte Kurse'}</Text></View>
-<View style={{ height: 14 }} />
-<Depot dep={dep} onLearn={() => setTab('learn')} onMarkets={() => setTab('markets')} onSheet={setTtSheet} />
-</>
-);
+scroll={{ y: () => scrollY.current, to: (y) => scrollRef.current?.scrollTo({ y, animated: false }) }} onSheet={setTtSheet} /> : <Markets cfg={cfg} open={openInst} watchFirst={dest === 'watch'} />;
+} else if (tab === 'depot' && LOCAL_MODE) {
+// Ohne Konto ist der dritte Reiter die Zeitreise mit geführten Missionen
+body = <TimeTravel P={P} act={act} canPlay={(id) => isDone(id) || !!P.unlockAll} onLesson={learnLesson} onSheet={setTtSheet} req={ttReq} onReqDone={() => setTtReq(null)} onReal={realOpen ? openMarket : undefined} />;
 } else if (tab === 'depot') {
-body = <PortfolioScreen store={pf} onOpen={openInst} onLearn={learnLesson} onMarkets={() => setTab('markets')} onScenarios={() => setScen(true)} expandHistory={dest === 'history'} onHistoryLayout={(pageY: number) => {
+body = <PortfolioScreen store={pf} onOpen={openInst} onLearn={learnLesson} onMarkets={() => setTab('markets')} expandHistory={dest === 'history'} onHistoryLayout={(pageY: number) => {
 if (dest !== 'history') return;
 const node = scrollRef.current?.getScrollableNode?.() ?? scrollRef.current;
 const sy = node?.getBoundingClientRect?.()?.top ?? 0;
@@ -566,7 +556,7 @@ body = [
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('ach')} style={s.quick}>
 <View style={[s.quickIc, { backgroundColor: '#F59E0B' }]}><Ionicons name="ribbon" size={18} color="#fff" /></View>
-<View style={{ flex: 1 }}><Text style={s.quickT}>Erfolge</Text><Text style={s.quickS}>{ACH_HERE.filter((a) => (P.ach || []).includes(a.id)).length} von {ACH_HERE.length}</Text></View>
+<View style={{ flex: 1 }}><Text style={s.quickT}>Erfolge</Text><Text style={s.quickS}>{achShown(P.ach || []).filter((a) => (P.ach || []).includes(a.id)).length} von {achShown(P.ach || []).length}</Text></View>
 </Tap>
 </View>
 </View>
@@ -680,30 +670,52 @@ return (
 } else if (scr === 'glossary') {
 body = <GlossaryScreen onBack={() => setScr('home')} seen={P.terms || []} />;
 } else if (scr === 'ach') {
-body = <AchievementsScreen onBack={() => setScr('home')} ctx={{ P, d: dep.d ?? null, xp, lessonTotal: LESSONS.length, t: store.tradeStats ?? undefined }} unlocked={P.ach || []} />;
+body = <AchievementsScreen onBack={() => setScr('home')} ctx={{ P, xp, lessonTotal: LESSONS.length, t: store.tradeStats ?? undefined }} unlocked={P.ach || []} />;
 } else {
-// Lektion geschafft: Die Belohnung liegt in einer Schatztruhe, die man selbst antippt.
-// Erst danach kommen der Rest der Seite und eventuelle Level-up- oder Abzeichen-Fenster.
+// Lektion geschafft: XP und Münzen erscheinen direkt. Schatztruhen gibt es nur an ihrem Platz im Lernpfad,
+// hier steht höchstens ein Hinweis, wenn direkt nach dieser Lektion eine wartet.
 const loot = gain > 0 || gainCoins > 0;
-const shown = !loot || chestOpened;
+const mileHere = CHAPTERS.flatMap((ch) => ch.miles).find((m) => m.kind === 'chest' && m.after === cur.id && !(P.chests || []).includes(m.id));
+// Kapitel eben fertig geworden: Dafür gibt es Spielgeld unter „Märkte“ (lib/realMarket.ts, playBudget)
+const chHere = CHAPTERS.find((ch) => ch.lessons.includes(cur.id));
+const chapterGift = LOCAL_MODE && realOpen && firstDone && !!chHere && chHere.lessons.every(isDone);
 body = (
 <Appear>
 <Text style={[s.hi, { textAlign: 'center', marginTop: 6 }]}>Lektion geschafft!</Text>
-<Text style={[s.sub, { textAlign: 'center' }]}>{!loot ? 'Diese Lektion hast du heute schon wiederholt.' : chestOpened ? 'Stark! Das hast du dir verdient.' : 'Deine Belohnung wartet in der Schatztruhe.'}</Text>
+<Text style={[s.sub, { textAlign: 'center' }]}>{!loot ? 'Diese Lektion hast du heute schon wiederholt.' : 'Stark! Das hast du dir verdient.'}</Text>
 {loot ? (
-<TreasureChest
-key={'chest-' + cur.id + '-' + chestKey}
+<RewardRow
 rewards={[
 ...(gain > 0 ? [{ icon: 'flash', color: C.lime, ink: C.onLime, value: gain, label: 'XP' }] : []),
 ...(gainCoins > 0 ? [{ icon: 'cash', color: '#FFC94A', ink: '#3A2600', value: gainCoins, label: 'Münzen' }] : []),
 ]}
-onOpened={() => setChestOpened(true)}
 />
 ) : <View style={s.emoji}><Ionicons name="checkmark-done-circle" size={72} color={C.mint} /></View>}
-{shown ? (
 <FadeUp i={1}>
 {gain > 0 && isDone(cur.id) && gain < cur.xp && <Text style={[s.sub, { textAlign: 'center', marginTop: 10 }]}>Wiederholen bringt einmal am Tag Übungs-XP.</Text>}
 <View style={[s.card, { marginTop: 18, justifyContent: 'center' }]}><Text style={[s.p, { textAlign: 'center', marginTop: 0 }]}>{cur.reward}</Text></View>
+{mileHere ? (
+<Tap onPress={() => go('path')} style={s.ttOffer} accessibilityLabel="Zur Schatztruhe im Lernpfad">
+<View style={[s.ttOfferIc, { backgroundColor: '#FFC94A' }]}><Ionicons name="gift" size={24} color="#3A2600" /></View>
+<View style={{ flex: 1 }}>
+<Text style={s.ttOfferK}>Bonus im Lernpfad</Text>
+<Text style={s.ttOfferT}>Eine Schatztruhe wartet</Text>
+<Text style={s.ttOfferS}>Sie steht im Lernpfad direkt nach dieser Lektion.</Text>
+</View>
+<Ionicons name="chevron-forward" size={26} color={C.green} />
+</Tap>
+) : null}
+{chapterGift ? (
+<Tap onPress={() => openMarket(null)} style={s.ttOffer} accessibilityLabel="Spielgeld unter Märkte ansehen">
+<View style={[s.ttOfferIc, { backgroundColor: C.deep }]}><Ionicons name="wallet" size={24} color={C.lime} /></View>
+<View style={{ flex: 1 }}>
+<Text style={s.ttOfferK}>Kapitel geschafft</Text>
+<Text style={s.ttOfferT}>+{BUDGET_STEP} € Spielgeld</Text>
+<Text style={s.ttOfferS}>Liegt jetzt unter „Märkte“ für dich bereit.</Text>
+</View>
+<Ionicons name="chevron-forward" size={26} color={C.green} />
+</Tap>
+) : null}
 {/* Lektion und Übung hängen zusammen: Passt eine Zeitreise-Mission zu dieser Lektion, wird sie hier angeboten */}
 {LOCAL_MODE && MISSIONS.filter((mi) => mi.lesson === cur.id).map((mi) => (
 <Tap key={mi.id} onPress={() => { setScr('home'); setTab('depot'); setTimeout(() => setTtReq({ n: Date.now(), id: mi.id }), 450); }} style={s.ttOffer} accessibilityLabel={'Zeitreise: ' + mi.n}>
@@ -724,12 +736,11 @@ return real ? <Btn t={real.label} go={() => openMarket(real.key)} /> : null;
 })()}
 <Btn t="Zurück zur Übersicht" alt go={() => setScr('home')} />
 </FadeUp>
-) : null}
 </Appear>
 );
 }
 
-const fadeKey = tab + (inst || '') + (scen ? ':s' : '') + scr;
+const fadeKey = tab + (inst || '') + scr;
 const prevAt = LEVELS[lvl - 1].at, nextAt = LEVELS[lvl]?.at;
 const progress = nextAt ? ((xp - prevAt) / (nextAt - prevAt)) * 100 : 100;
 const navProps = {
@@ -761,13 +772,14 @@ return (
 onClose={() => setNoHearts(false)}
 onBuy={async () => { const r = await act.shop(HEART_ITEM); if (r) { Hearts.fill(); setNoHearts(false); showToast('Leben aufgefüllt!'); } }}
 onShop={() => { setNoHearts(false); setTab('learn'); setTimeout(() => setHubReq({ n: Date.now(), screen: 'shop' }), 500); }}
-onFree={LOCAL_MODE ? () => { setNoHearts(false); setInst(null); setTab('depot'); setScen(true); } : undefined} />
+onMarkets={LOCAL_MODE && realOpen ? () => { setNoHearts(false); setInst(null); setTab('markets'); } : undefined} />
 {/* Mini-Übungen: Das Angebot wartet, solange eine Worterklärung offen ist, und kommt nie über die schon offene Übung */}
 <DrillOffer id={termOpen || drillOpen ? null : offer} solved={(P.drills || []).includes(offer || '')}
 onStart={() => { const d = drillOffer; setDrillOffer(null); setTimeout(() => setDrillOpen(d), 380); }} onLater={() => setDrillOffer(null)} />
 <DrillSheet id={drillOpen} solvedBefore={(P.drills || []).includes(drillOpen || '')} onClose={() => setDrillOpen(null)}
 onSolved={async (id) => { const r = await act.drill(id); return r ? r.events.xp : null; }} />
-<BossFight show={boss} onClose={() => setBoss(false)} getPool={bossPool} P={P} onResult={act.boss} onSeen={seenTerm} scope={bossScope?.label} />
+<BossFight show={boss} onClose={() => setBoss(false)} getPool={bossPool} P={P} onResult={act.boss} onSeen={seenTerm} scope={bossScope?.label}
+price={HEART_PRICE} onRefill={async () => { const r = await act.shop(HEART_ITEM); if (!r) return false; Hearts.fill(); return true; }} />
 <ChestModal show={!!chestMile} load={() => claimChest(chestMile)} onClose={() => setChestMile(null)} />
 <Confetti k={burst} />
 {toastMsg ? <View pointerEvents="none" style={[s.pathToast, !wide && scr === 'home' && { bottom: 104 }]}><Text style={s.pathToastT}>{toastMsg}</Text></View> : null}

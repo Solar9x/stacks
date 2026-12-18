@@ -59,7 +59,7 @@ export const enc = (key: string) => encodeURIComponent(key);
 
 // ---------- types returned by the server ----------
 export type User = { id: string; username: string; displayName: string; createdAt?: number };
-export type Events = { levelUp: { lv: number; lines: string[] } | null; achievements: string[]; goalReached: boolean; xp: number; coins: number };
+export type Events = { levelUp: { lv: number; lines: string[] } | null; achievements: string[]; goalReached: boolean; xp: number; coins: number; frozen?: number }; // frozen = so viele Streak-Freezes wurden eben eingesetzt
 export type LearnResult = { profile: Profile; events: Events; tradeStats: TradeStats };
 export type ServerConfig = {
   devTools: boolean;

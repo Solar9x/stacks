@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import type { Candle, QuoteResult } from './api';
 import { STARTERS } from './starters';
 import { emptyLearn, type LearnState } from './marketLearn';
+import { CHAPTERS, type Chapter } from './chapters';
 
 export * from './starters'; // die 15 Werte mit ihren Texten
 
@@ -121,13 +122,38 @@ export function priceEur(q: QuoteResult | undefined, usdToEur: number | null): n
 export const TRADE_MAX_AGE_MS = 24 * 3600_000;
 
 // ---------- Spielgeld-Depot auf dem Gerät ----------
-export const START_CASH = 10_000;
+// Spielgeld gibt es fürs Lernen, nicht auf einmal: 250 € Startgeld zum Reinschnuppern, dazu 250 € für jedes geschaffte Kapitel.
+// got = so viel Spielgeld wurde schon gutgeschrieben. Kommt ein Kapitel dazu, wächst das freie Spielgeld um den Unterschied.
+export const BUDGET_START = 250;
+export const BUDGET_STEP = 250;
+const OLD_START = 10_000; // früher gab es pauschal 10.000 € auf einmal
 export const MIN_ORDER = 1;
 export type RealPos = { sh: number; cost: number }; // Stückzahl und bezahlte Euro
 export type RealTx = { ts: number; side: 'buy' | 'sell'; key: string; eur: number; sh: number; px: number };
-export type RealDepot = { cash: number; pos: Record<string, RealPos>; tx: RealTx[] };
+export type RealDepot = { cash: number; pos: Record<string, RealPos>; tx: RealTx[]; got?: number };
 const DKEY = 'divito:echtdepot:v1';
-export const emptyDepot = (): RealDepot => ({ cash: START_CASH, pos: {}, tx: [] });
+export const emptyDepot = (): RealDepot => ({ cash: 0, pos: {}, tx: [], got: 0 }); // das Startgeld kommt mit syncBudget
+
+// Wie viel Spielgeld man sich schon erlernt hat. done = ist diese Lektion geschafft?
+export function playBudget(done: (id: string) => boolean): { target: number; chapters: number; next: Chapter | null } {
+  const full = CHAPTERS.filter((c) => c.lessons.length > 0 && c.lessons.every(done)).length;
+  const next = CHAPTERS.find((c) => !c.lessons.every(done)) ?? null;
+  return { target: BUDGET_START + full * BUDGET_STEP, chapters: full, next };
+}
+
+// Bringt das Depot auf das erlernte Spielgeld. kind sagt, was die App kurz zeigen soll:
+// first = erstes Startgeld, more = neues Spielgeld für ein Kapitel, rule = altes 10.000-€-Depot auf die neue Regel umgestellt.
+// Beim Umstellen bleiben alle Käufe, Verkäufe und Gewinne oder Verluste. Nur freies Spielgeld über dem erlernten Betrag fällt weg.
+export type BudgetNews = { kind: 'first' | 'more' | 'rule'; added: number; total: number };
+export function syncBudget(d: RealDepot, target: number): { d: RealDepot; news: BudgetNews | null } {
+  if (typeof d.got !== 'number') {
+    const spent = OLD_START - d.cash; // was schon in Aktien steckt, Gewinne und Verluste aus Verkäufen eingerechnet
+    return { d: { ...d, cash: round(Math.max(0, target - spent), 2), got: target }, news: { kind: 'rule', added: 0, total: target } };
+  }
+  if (target <= d.got) return { d, news: null };
+  const added = target - d.got;
+  return { d: { ...d, cash: round(d.cash + added, 2), got: target }, news: { kind: d.got === 0 ? 'first' : 'more', added, total: target } };
+}
 
 export async function loadDepot(): Promise<RealDepot> {
   const d = await readSaved<RealDepot>(DKEY);
@@ -154,7 +180,7 @@ export function buy(d: RealDepot, key: string, eur: number, px: number): TradeRe
   const sh = round(eur / px, 6);
   const p = d.pos[key] ?? { sh: 0, cost: 0 };
   const tx: RealTx = { ts: Date.now(), side: 'buy', key, eur: round(eur, 2), sh, px };
-  return { ok: true, d: { cash: round(d.cash - eur, 2), pos: { ...d.pos, [key]: { sh: round(p.sh + sh, 6), cost: round(p.cost + eur, 2) } }, tx: [...d.tx, tx].slice(-200) } };
+  return { ok: true, d: { ...d, cash: round(d.cash - eur, 2), pos: { ...d.pos, [key]: { sh: round(p.sh + sh, 6), cost: round(p.cost + eur, 2) } }, tx: [...d.tx, tx].slice(-200) } };
 }
 
 export function sell(d: RealDepot, key: string, eur: number | 'all', px: number): TradeRes {
@@ -170,7 +196,7 @@ export function sell(d: RealDepot, key: string, eur: number | 'all', px: number)
   if (all) delete pos[key];
   else pos[key] = { sh: round(p.sh - sh, 6), cost: round(p.cost * (1 - sh / p.sh), 2) };
   const tx: RealTx = { ts: Date.now(), side: 'sell', key, eur: round(amount, 2), sh, px };
-  return { ok: true, d: { cash: round(d.cash + amount, 2), pos, tx: [...d.tx, tx].slice(-200) } };
+  return { ok: true, d: { ...d, cash: round(d.cash + amount, 2), pos, tx: [...d.tx, tx].slice(-200) } };
 }
 
 export function depotValue(d: RealDepot, px: (key: string) => number | null) {

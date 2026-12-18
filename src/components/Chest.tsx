@@ -78,6 +78,28 @@ function Loot({ i, r }: { i: number; r: ChestReward }) {
   );
 }
 
+// Belohnung ohne Truhe, zum Beispiel nach einer Lektion: Die Kacheln springen auf, die Zahlen zählen hoch.
+// Schatztruhen selbst gibt es nur an ihrem Platz im Lernpfad (ChestModal).
+export function RewardRow({ rewards }: { rewards: ChestReward[] }) {
+  return <View style={X.rewRow}>{rewards.map((r, i) => <RewardTile key={r.label} i={i} r={r} />)}</View>;
+}
+function RewardTile({ i, r }: { i: number; r: ChestReward }) {
+  const calm = useReducedMotion();
+  const p = useSharedValue(calm ? 1 : 0), o = useSharedValue(calm ? 1 : 0);
+  useEffect(() => {
+    if (calm) return;
+    p.value = withDelay(150 + i * 140, withSpring(1, { duration: 520, dampingRatio: 0.7 }));
+    o.value = withDelay(150 + i * 140, withTiming(1, { duration: 180 }));
+  }, []);
+  const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: (1 - p.value) * 16 }, { scale: 0.9 + p.value * 0.1 }] }));
+  return (
+    <Animated.View style={[X.rew, { backgroundColor: r.color }, a]}>
+      <Ionicons name={r.icon as any} size={22} color={r.ink} />
+      <View><Count to={r.value} color={r.ink} /><Text style={[X.rewL, { color: r.ink }]}>{r.label}</Text></View>
+    </Animated.View>
+  );
+}
+
 export function TreasureChest({ rewards, load, onOpened, hint = 'Tippe auf die Truhe!' }: {
   rewards?: ChestReward[]; load?: () => Promise<ChestReward[] | null>; onOpened?: (r: ChestReward[]) => void; hint?: string;
 }) {
@@ -261,6 +283,7 @@ const mkX = () => StyleSheet.create({
   spark: { position: 'absolute', left: -2, top: -2, backgroundColor: prefs.dark ? '#FBF0B8' : '#E0A92E' },
   hint: { color: C.mute, fontSize: 15, fontWeight: '800' },
   foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 6, minHeight: 66 },
+  rewRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 22 },
   rew: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 16, minWidth: 130 },
   rewN: { fontSize: 24, fontWeight: '900', letterSpacing: -0.5, lineHeight: 27 },
   rewL: { fontSize: 13, fontWeight: '800' },

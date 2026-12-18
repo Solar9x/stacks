@@ -86,7 +86,7 @@ export const LESSONS: Lesson[] = [
       { type: 'tf', q: 'Deine Aktie ist heute ein bisschen im Minus. Dann muss etwas Schlimmes passiert sein.', a: false, why: 'Kurse wackeln ständig. Ein Tag mit Minus ist ganz normal.', hint: 'Wie oft ändert sich ein Kurs?' },
       { type: 'match', q: 'Verbinde jeden Begriff mit seiner Bedeutung.', pairs: [['Börse', 'Marktplatz für Aktien'], ['Depot', 'Konto für deine Aktien'], ['Kurs', 'Aktueller Preis einer Aktie']], why: 'Die Börse ist der Marktplatz, das Depot dein Konto und der Kurs der Preis.', hint: 'Marktplatz, Konto, Preis: Was passt wozu?' },
     ],
-    reward: 'Du kennst jetzt den Marktplatz der Aktien.\nIn der Zeitreise kannst du ihn gefahrlos ausprobieren!',
+    reward: 'Du kennst jetzt den Marktplatz der Aktien.\nBald probierst du ihn unter „Märkte“ aus: mit echten Kursen und Spielgeld.',
   },
   // 4 ------------------------------------------------------------
   {
@@ -120,7 +120,7 @@ export const LESSONS: Lesson[] = [
       { q: 'Deine Aktie zahlt keine Dividende. Wie kannst du trotzdem Gewinn machen?', o: ['Gar nicht, ohne Dividende gibt es nie Gewinn', 'Wenn der Kurs fällt und du dann verkaufst', 'Wenn der Kurs steigt und du dann verkaufst'], a: 2, why: 'Auch ein steigender Kurs bringt dir Gewinn.', hint: 'Es gibt noch Weg 1.' },
       { q: 'Du kaufst eine Aktie für 20 €, bekommst 1 € Dividende und verkaufst sie für 23 €. Wie viel Gewinn ist das zusammen?', o: ['4 €', '3 €', '24 €'], a: 0, why: '3 € Kursgewinn plus 1 € Dividende sind 4 €.', hint: 'Beide Wege zählen zusammen.' },
     ],
-    reward: 'Du kennst jetzt beide Wege, wie Aktien Gewinn bringen können.\nIm freien Börsenjahr der Zeitreise siehst du auch Dividenden ankommen!',
+    reward: 'Du kennst jetzt beide Wege, wie Aktien Gewinn bringen können.\nNach jeder Zeitreise-Mission zeigt dir ein Hinweis, welche Rolle Dividenden spielen.',
   },
   // 6 ------------------------------------------------------------
   {

@@ -27,7 +27,7 @@ export function useProfile(enabled: boolean) {
   const apply = useCallback((r: LearnResult) => {
     setProfile(r.profile);
     setTradeStats(r.tradeStats);
-    if (r.events && (r.events.levelUp || r.events.achievements.length || r.events.goalReached)) setEvents((e) => ({ n: (e?.n ?? 0) + 1, ev: r.events }));
+    if (r.events && (r.events.levelUp || r.events.achievements.length || r.events.goalReached || r.events.frozen)) setEvents((e) => ({ n: (e?.n ?? 0) + 1, ev: r.events }));
   }, []);
 
   const load = useCallback(async () => {

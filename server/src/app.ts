@@ -613,12 +613,6 @@ export function createApp(deps: AppDeps) {
     return c.json(withStats(c, L.devGrant(lctx(c), b.xp, b.coins)));
   });
   app.post('/api/shop/:item', (c) => c.json(withStats(c, L.shop(lctx(c), c.req.param('item')))));
-  app.get('/api/sim', (c) => c.json({ data: L.loadSim(db, c.get('userId')) }));
-  app.put('/api/sim', async (c) => {
-    const b = await body(c, z.object({ data: z.unknown() }));
-    L.saveSim(lctx(c), b.data ?? null);
-    return c.json(withStats(c, L.getProfile(lctx(c))));
-  });
 
   // ---------- market data ----------
   const keyParam = (c: Context) => {

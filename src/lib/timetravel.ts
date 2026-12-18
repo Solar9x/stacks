@@ -6,12 +6,15 @@
 // Pro Entscheidung gibt es einen Versuch. Passt die Wahl nicht zur Lektion, kostet das ein Leben (lib/hearts.ts)
 // und die passende Wahl wird gezeigt. Danach geht die Reise mit deiner eigenen Wahl weiter, damit du die Folgen siehst.
 // Am Ende gibt es 1 bis 3 Sterne: nicht für Glück oder Gewinn, sondern dafür, ob deine Entscheidung zur Lektion passt.
+// Unterwegs hält die Zeitmaschine bei jeder Nachricht kurz an und erklärt in einem Satz, was sie bedeutet (Mark.why).
+// Steckt nach deiner Wahl alles in einer Firma (Choice.one), zeigt die Reise den Klumpenrisiko-Hinweis ONE_CARD.
+// Die Auswertung bleibt schlank: Ergebnis, Dividenden-Hinweis (div) und ein Merksatz (takeaway).
 // Alle Kurse sind ausgedacht. Keine Anlageberatung, keine Gewinnversprechen.
 
 // Antworten haben absichtlich keine eigene Farbe: Vor der Wahl sehen alle gleich aus, sonst verrät die Farbe die Lösung.
-export type Choice = { id: string; t: string; sub: string; icon: string };
+export type Choice = { id: string; t: string; sub: string; icon: string; one?: boolean }; // one = alles steckt in einer einzigen Firma
 export type Decision = { id: string; at: number; title: string; text: string; icon: string; choices: Choice[]; why: string }; // why = warum die Lösung zur Lektion passt
-export type Mark = { at: number; text: string; icon: string; up: boolean };
+export type Mark = { at: number; text: string; icon: string; up: boolean; why?: string }; // why = was die Nachricht bedeutet, in einem Satz
 // v = Wert deines Geldes pro Schritt, paid = selbst eingezahlt (nur bei Spar-Missionen), marks = Nachrichten
 export type Run = { v: number[]; paid?: number[]; marks: Mark[] };
 export type Picks = Record<string, string>;
@@ -23,7 +26,8 @@ export type Mission = {
   run: (p: Picks) => Run;
   stars: (p: Picks) => 1 | 2 | 3;
   verdict: (p: Picks) => string;
-  takeaway: string;
+  takeaway: string; // der Merksatz
+  div: string; // Dividenden-Hinweis in der Auswertung, ein bis zwei kurze Sätze
   compare: string; // die Entscheidung, die in der Auswertung „Was wäre wenn?“ verglichen wird
   note?: string; // Hinweis unter dem Ergebnis
   // Vergleichslinie nach der Entscheidung (gestrichelt im Kurs-Bild), zum Beispiel der Markt, während dein Geld schon verkauft ist
@@ -84,8 +88,8 @@ const START: Mission = {
     id: 'buy', at: 0, title: 'Worin steckst du dein Geld?', text: 'Such die Wahl, bei der dich ein schlechtes Jahr einer einzelnen Firma am wenigsten trifft.', icon: 'cart',
     why: 'Halb und halb verteilt das Risiko: Läuft es bei einer Firma schlecht, kann die andere das abfedern.',
     choices: [
-      { id: 'game', t: 'Alles in eine Gaming-Firma', sub: 'Spannend, aber wild', icon: 'game-controller' },
-      { id: 'drink', t: 'Alles in eine Getränke-Firma', sub: 'Eher ruhig', icon: 'water' },
+      { id: 'game', t: 'Alles in eine Gaming-Firma', sub: 'Spannend, aber wild', icon: 'game-controller', one: true },
+      { id: 'drink', t: 'Alles in eine Getränke-Firma', sub: 'Eher ruhig', icon: 'water', one: true },
       { id: 'mix', t: 'Halb und halb', sub: 'Auf beide verteilen', icon: 'pie-chart' },
     ],
   }],
@@ -93,9 +97,9 @@ const START: Mission = {
     const b = pick(p, 'buy', 'mix');
     const v = game.map((g, i) => r2(1000 * (b === 'game' ? g : b === 'drink' ? drink[i] : (g + drink[i]) / 2)));
     return { v, marks: [
-      { at: 10, text: 'Neues Spiel wird ein Hit', icon: 'game-controller', up: true },
-      { at: 22, text: 'Konsole verschoben: Gaming-Aktien fallen', icon: 'trending-down', up: false },
-      { at: 35, text: 'Heißer Sommer: Getränke sind gefragt', icon: 'sunny', up: true },
+      { at: 10, text: 'Neues Spiel wird ein Hit', icon: 'game-controller', up: true, why: 'Gute Nachrichten über eine Firma lassen ihren Kurs oft steigen.' },
+      { at: 22, text: 'Konsole verschoben: Gaming-Aktien fallen', icon: 'trending-down', up: false, why: 'Eine schlechte Nachricht trifft vor allem die Firmen, um die es geht.' },
+      { at: 35, text: 'Heißer Sommer: Getränke sind gefragt', icon: 'sunny', up: true, why: 'Jede Firma hat eigene gute und schlechte Zeiten. Darum hilft Verteilen.' },
     ] };
   },
   stars: (p) => (pick(p, 'buy', 'mix') === 'mix' ? 3 : 2),
@@ -107,6 +111,7 @@ const START: Mission = {
     return 'Klug verteilt: Als die Gaming-Aktie fiel, hat die Getränke-Firma dich abgefedert.';
   },
   takeaway: 'Ein Kurs läuft nie in einer geraden Linie. Verteilst du dein Geld auf mehrere Firmen, wird die Fahrt ruhiger.',
+  div: 'Dividende heißt: Eine Firma zahlt dir einen Teil ihres Gewinns aus. Ruhige Firmen wie die Getränke-Firma machen das oft, sicher ist es aber nie.',
   compare: 'buy',
 };
 
@@ -125,7 +130,7 @@ const KORB: Mission = {
     id: 'buy', at: 0, title: 'Wie legst du die 1.000 € an?', text: 'Die FlugTaxi AG ist gerade in aller Munde.', icon: 'airplane',
     why: 'Verteilst du dein Geld auf mehrere Firmen, kann ein einzelner Flop nicht alles mitreißen.',
     choices: [
-      { id: 'one', t: 'Alles in die FlugTaxi AG', sub: 'Volles Risiko auf eine Firma', icon: 'airplane' },
+      { id: 'one', t: 'Alles in die FlugTaxi AG', sub: 'Volles Risiko auf eine Firma', icon: 'airplane', one: true },
       { id: 'four', t: 'Auf 4 Firmen verteilen', sub: 'Eine davon ist die FlugTaxi AG', icon: 'grid' },
       { id: 'etf', t: 'Welt-ETF', sub: 'Über 1.000 Firmen auf einmal', icon: 'earth' },
     ],
@@ -134,9 +139,9 @@ const KORB: Mission = {
     const b = pick(p, 'buy', 'etf');
     const v = taxi.map((t, i) => r2(1000 * (b === 'one' ? t : b === 'four' ? 0.25 * t + 0.75 * others[i] : world[i])));
     return { v, marks: [
-      { at: 8, text: 'FlugTaxi zeigt den ersten Prototyp', icon: 'airplane', up: true },
-      { at: 18, text: 'Rückruf! Die Flugtaxis bleiben am Boden', icon: 'warning', up: false },
-      { at: 40, text: 'Der Rest des Marktes läuft ruhig weiter', icon: 'sunny', up: true },
+      { at: 8, text: 'FlugTaxi zeigt den ersten Prototyp', icon: 'airplane', up: true, why: 'Ein Hype treibt den Kurs hoch, obwohl die Firma noch nichts verdient.' },
+      { at: 18, text: 'Rückruf! Die Flugtaxis bleiben am Boden', icon: 'warning', up: false, why: 'Ein einziger Rückschlag kann eine einzelne Firma hart treffen.' },
+      { at: 40, text: 'Der Rest des Marktes läuft ruhig weiter', icon: 'sunny', up: true, why: 'Die anderen Firmen trifft der Flop kaum. Genau dafür ist Streuung da.' },
     ] };
   },
   stars: (p) => (pick(p, 'buy', 'etf') === 'one' ? 1 : 3),
@@ -147,6 +152,7 @@ const KORB: Mission = {
     return 'Im Welt-ETF war die FlugTaxi AG nur ein winziger Teil. Der Rückruf ist kaum aufgefallen.';
   },
   takeaway: 'Streuung verteilt dein Geld auf viele Körbe. Ein einzelner Flop kann dann nicht mehr alles mitreißen. Eine Garantie ist sie aber nicht.',
+  div: 'Die FlugTaxi AG macht noch keinen Gewinn, also zahlt sie auch keine Dividende. Ein Welt-ETF sammelt die Dividenden von vielen Firmen ein.',
   compare: 'buy',
   ghost: (p) => (pick(p, 'buy', 'etf') === 'etf' ? null : { pick: { buy: 'etf' }, label: 'Welt-ETF' }),
 };
@@ -191,7 +197,7 @@ const SCHNEEBALL: Mission = {
     }
     return { v, paid, marks: [
       { at: 10, text: 'Du bist 25: Zeit für eine Entscheidung', icon: 'flag', up: true },
-      { at: 20, text: 'Der Schneeball rollt immer schneller', icon: 'snow', up: true },
+      { at: 20, text: 'Der Schneeball rollt immer schneller', icon: 'snow', up: true, why: 'Je mehr Geld schon da ist, desto mehr Erträge kommen jedes Jahr dazu.' },
     ] };
   },
   stars: (p) => {
@@ -207,6 +213,7 @@ const SCHNEEBALL: Mission = {
     return 'Eingezahlt hast du ' + eur(paid) + '. Daraus wurden ' + eur(last) + '. Die Differenz von ' + eur(last - paid) + ' hat dein Geld selbst verdient.';
   },
   takeaway: 'Wer früh startet und Erträge drin lässt, gibt dem Schneeball mehr Jahre zum Rollen. Die letzten Jahre bringen dann am meisten.',
+  div: 'Die 5 % im Beispiel sind Kursgewinne und Dividenden zusammen. Lässt du beides drin, wächst dein Schneeball schneller.',
   compare: 'start',
   note: 'Beispielrechnung mit festen 5 % pro Jahr. Echte Erträge schwanken und können auch negativ sein.',
 };
@@ -239,10 +246,10 @@ const CRASH: Mission = {
       return r2(200 + sh * c);
     });
     return { v, marks: [
-      { at: 8, text: 'Krise! Die Börsen fallen weltweit', icon: 'thunderstorm', up: false },
-      { at: 13, text: 'Schlagzeilen voller Angst', icon: 'newspaper', up: false },
-      { at: 30, text: 'Die Lage beruhigt sich', icon: 'partly-sunny', up: true },
-      { at: 47, text: 'Der Markt hat sich erholt', icon: 'sunny', up: true },
+      { at: 8, text: 'Krise! Die Börsen fallen weltweit', icon: 'thunderstorm', up: false, why: 'In einer Krise fallen fast alle Kurse gleichzeitig. Das gehört zur Börse dazu.' },
+      { at: 13, text: 'Schlagzeilen voller Angst', icon: 'newspaper', up: false, why: 'Angst macht laut. Wer einen Plan hat, muss jetzt nichts überstürzen.' },
+      { at: 30, text: 'Die Lage beruhigt sich', icon: 'partly-sunny', up: true, why: 'Krisen gehen oft vorbei. Wie lange das dauert, weiß vorher niemand.' },
+      { at: 47, text: 'Der Markt hat sich erholt', icon: 'sunny', up: true, why: 'Wer dabei geblieben ist, hat die Erholung mitgenommen.' },
     ] };
   },
   stars: (p) => (pick(p, 'move', 'hold') === 'sell' ? 1 : 3),
@@ -253,6 +260,7 @@ const CRASH: Mission = {
     return 'Starke Nerven! Du bist bei deinem Plan geblieben und hast die Erholung mitgenommen.';
   },
   takeaway: 'Wer in Panik verkauft, macht sein Minus endgültig. Darum vorher planen und nur Geld anlegen, das du lange nicht brauchst.',
+  div: 'Auch in einer Krise zahlen viele Firmen weiter Dividende, manche kürzen sie aber. Wer verkauft, bekommt davon nichts mehr.',
   compare: 'move',
   ghost: (p) => (pick(p, 'move', 'hold') === 'hold' ? null : { pick: { move: 'hold' }, label: pick(p, 'move', 'hold') === 'sell' ? 'ohne Verkauf' : 'ohne Nachkauf' }),
   note: 'In dieser Zeitreise hat sich der Markt erholt. Das passiert oft, aber nicht immer und nicht immer so schnell.',
@@ -285,8 +293,8 @@ const SPARPLAN: Mission = {
       v.push(r2(sh * plan[m])); paid.push(inn);
     }
     return { v, paid, marks: [
-      { at: 6, text: 'Der Kurs fällt: Für 25 € gibt es jetzt mehr Anteile', icon: 'pricetag', up: false },
-      { at: 17, text: 'Der Kurs erholt sich langsam', icon: 'trending-up', up: true },
+      { at: 6, text: 'Der Kurs fällt: Für 25 € gibt es jetzt mehr Anteile', icon: 'pricetag', up: false, why: 'Für einen Sparplan ist ein tiefer Kurs kein Grund zur Panik: Er kauft jetzt günstiger ein.' },
+      { at: 17, text: 'Der Kurs erholt sich langsam', icon: 'trending-up', up: true, why: 'Die günstig gekauften Anteile sind jetzt wieder mehr wert.' },
     ] };
   },
   stars: (p) => (pick(p, 'dip', 'keep') === 'keep' ? 3 : 1),
@@ -297,6 +305,7 @@ const SPARPLAN: Mission = {
       : 'Du hast genau die günstigen Monate verpasst. Plus am Ende: ' + eur(gain) + '.';
   },
   takeaway: 'Ein Sparplan kauft bei tiefen Kursen automatisch mehr Anteile. Wer im Tief pausiert, verpasst genau die günstigen Monate.',
+  div: 'Viele ETFs stecken Dividenden automatisch wieder in die Firmen im ETF. So arbeitet auch dieses Geld weiter für dich.',
   compare: 'dip',
   ghost: (p) => (pick(p, 'dip', 'keep') === 'keep' ? { pick: { dip: 'pause' }, label: 'mit Pause' } : { pick: { dip: 'keep' }, label: 'ohne Pause' }),
   note:'Ausgedachter Kursverlauf. Ob und wann sich ein Kurs erholt, weiß vorher niemand.',
@@ -322,8 +331,8 @@ const GEBUEHREN: Mission = {
   run: (p) => {
     const fee = pick(p, 'fund', 'cheap') === 'pricey' ? 0.02 : 0.002;
     return { v: market20.map((m, i) => r2(2000 * m * Math.pow(1 - fee, i))), marks: [
-      { at: 5, text: 'Die Kosten werden jedes Jahr abgezogen', icon: 'receipt', up: false },
-      { at: 15, text: 'Der Abstand wird immer größer', icon: 'resize', up: true },
+      { at: 5, text: 'Die Kosten werden jedes Jahr abgezogen', icon: 'receipt', up: false, why: 'Kosten fallen jedes Jahr an, egal ob der Kurs steigt oder fällt.' },
+      { at: 15, text: 'Der Abstand wird immer größer', icon: 'resize', up: true, why: 'Kosten wachsen mit deinem Geld mit. Darum zählen schon kleine Unterschiede.' },
     ] };
   },
   stars: (p) => (pick(p, 'fund', 'cheap') === 'cheap' ? 3 : 1),
@@ -334,6 +343,7 @@ const GEBUEHREN: Mission = {
       : 'Die Werbung war teuer: Fonds A hat dich ' + eur(b - a) + ' gekostet, bei genau denselben Kursen.';
   },
   takeaway: 'Kosten fallen jedes Jahr an und wachsen mit deinem Geld mit. Aus einem kleinen Prozent-Unterschied wird über Jahre ein großer Betrag.',
+  div: 'Ein Fonds sammelt auch Dividenden ein. Hohe Kosten knabbern jedes Jahr auch daran.',
   compare: 'fund',
   ghost: (p) => (pick(p, 'fund', 'cheap') === 'cheap' ? { pick: { fund: 'pricey' }, label: 'Fonds A' } : { pick: { fund: 'cheap' }, label: 'Fonds B' }),
   note:'Beispielrechnung. Echte Fonds entwickeln sich unterschiedlich.',
@@ -353,7 +363,7 @@ const HYPE: Mission = {
     id: 'jump', at: 6, title: 'HypeCam: +120 % in 6 Wochen!', text: 'Überall Videos und Kommentare. Alle wollen rein.', icon: 'flame',
     why: 'Nach so einem Anstieg ist der große Sprung oft schon vorbei. Dein Plan schützt dich vor einer hektischen Entscheidung.',
     choices: [
-      { id: 'all', t: 'Alles in HypeCam', sub: 'Ich will auch dabei sein!', icon: 'rocket' },
+      { id: 'all', t: 'Alles in HypeCam', sub: 'Ich will auch dabei sein!', icon: 'rocket', one: true },
       { id: 'some', t: 'Nur 100 € als Versuch', sub: 'Der Rest bleibt im ETF', icon: 'flask' },
       { id: 'plan', t: 'Bei meinem Plan bleiben', sub: 'Ich lasse mich nicht hetzen', icon: 'shield-checkmark' },
     ],
@@ -368,9 +378,9 @@ const HYPE: Mission = {
       return r2(((etfAt - 100) / calm[at]) * calm[i] + (100 / hype[at]) * h);
     });
     return { v, marks: [
-      { at: 3, text: 'Video geht viral: HypeCam hebt ab', icon: 'videocam', up: true },
-      { at: 9, text: 'Die Ersten nehmen Gewinne mit', icon: 'trending-down', up: false },
-      { at: 14, text: 'Ernüchterung: Die Zahlen sind schwach', icon: 'newspaper', up: false },
+      { at: 3, text: 'Video geht viral: HypeCam hebt ab', icon: 'videocam', up: true, why: 'Ein virales Video sagt nichts darüber, ob eine Firma wirklich Geld verdient.' },
+      { at: 9, text: 'Die Ersten nehmen Gewinne mit', icon: 'trending-down', up: false, why: 'Wer früh gekauft hat, verkauft jetzt. Dann fällt der Kurs.' },
+      { at: 14, text: 'Ernüchterung: Die Zahlen sind schwach', icon: 'newspaper', up: false, why: 'Am Ende zählt, was eine Firma verdient, nicht wie viel über sie geredet wird.' },
     ] };
   },
   stars: (p) => { const j = pick(p, 'jump', 'plan'); return j === 'plan' ? 3 : j === 'some' ? 2 : 1; },
@@ -381,9 +391,14 @@ const HYPE: Mission = {
     return 'Cool geblieben! Der Hype ist an dir vorbeigezogen, und dein Plan lief einfach weiter.';
   },
   takeaway: 'Hypes leben von Aufregung. Wer erst einsteigt, wenn alle davon reden, kauft oft ganz oben. Ein Plan schützt vor teuren Bauchentscheidungen.',
+  div: 'HypeCam zahlt keine Dividende. Ihr Kurs lebt nur von der Hoffnung, dass sie später viel verdient.',
   compare: 'jump',
   ghost: (p) => (pick(p, 'jump', 'plan') === 'plan' ? { pick: { jump: 'all' }, label: 'HypeCam' } : { pick: { jump: 'plan' }, label: 'ETF' }),
 };
+
+// Klumpenrisiko in einem Satz: erscheint, sobald nach deiner Wahl alles in einer Firma steckt
+export const ONE_CARD = 'Alles auf eine Karte: Wenn es bei der Firma hakt, trifft es alles.';
+export const allInOne = (m: Mission, p: Picks) => m.decisions.some((d) => d.choices.some((c) => c.one && p[d.id] === c.id));
 
 export const MISSIONS: Mission[] = [START, KORB, SCHNEEBALL, CRASH, SPARPLAN, GEBUEHREN, HYPE];
 export const missionById = (id: string) => MISSIONS.find((m) => m.id === id);

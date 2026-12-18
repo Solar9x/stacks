@@ -4,7 +4,7 @@ import { Animated, AppState, Easing, Modal, Platform, ScrollView, StyleSheet, us
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Choice, Text } from './Extras';
+import { Choice, CoinChip, LifeHeart, Text } from './Extras';
 import { QuestionBody, qType } from './Questions';
 import { FadeUp, PopIn, SpringPressable as Tap } from './Spring';
 import { C, feedback, onStyles } from '../lib/feedback';
@@ -112,9 +112,11 @@ function BossBody({ size, aura, idle, body, flash, children }: { size: number; a
 }
 
 // show = Fenster offen, getPool() = gelernte Fragen und Begriffe, onResult = Ergebnis speichern (Belohnung)
+// onRefill = Leben für price Münzen auffüllen (wie im Shop). Münzen und Leben zählen oben sichtbar mit.
 // scope = worum es geht, zum Beispiel „Kapitel 1 bis 5“ beim Boss im Lernpfad (leer: alles, was du gelernt hast)
-export default function BossFight({ show, onClose, getPool, P, onResult, onSeen, scope }: {
+export default function BossFight({ show, onClose, getPool, P, onResult, onSeen, scope, onRefill, price = 25 }: {
   show: boolean; onClose: () => void; getPool: () => Learned; P: any; onResult: (r: any) => any; onSeen?: (id: string) => void; scope?: string;
+  onRefill?: () => Promise<boolean>; price?: number;
 }) {
   const F = useRef<Fight>(fresh());
   const props = useRef({ P, onResult, getPool });
@@ -126,6 +128,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
   const timers = useRef<any[]>([]);
   const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)); };
   const hv = useHearts();
+  const [buying, setBuying] = useState(false); // Leben werden gerade aufgefüllt
   const winH = useWindowDimensions().height;
   const insets = useSafeAreaInsets(); // Statusleiste und Home-Balken abziehen
 
@@ -370,19 +373,39 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
   const back = <Tap onPress={onClose} style={B.back} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={28} color={C.ink} /></Tap>;
   const heartsRow = now.inf
     ? <Ionicons name="infinite" size={22} color="#FF6B5B" />
-    : Array.from({ length: MAX_HEARTS }).map((_, i) => <Ionicons key={i} name={(i < lives ? 'heart' : 'heart-outline') as any} size={20} color={i < lives ? '#FF6B5B' : C.mute} />);
+    : Array.from({ length: MAX_HEARTS }).map((_, i) => <LifeHeart key={i} i={i} on={i < lives} />);
   const bubble = (
     <Animated.View pointerEvents="none" style={[B.bubble, { opacity: A.bubble, transform: [{ scale: A.bubble.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
       <Text style={B.bubbleT}>{f.say}</Text>
       <View style={B.bubbleTail} />
     </Animated.View>
   );
+  // Leben auffüllen direkt hier: Die Münzen zählen oben herunter, die Herzen springen nacheinander auf
+  const refill = async () => {
+    if (buying || !onRefill) return;
+    setBuying(true);
+    const ok = await onRefill();
+    setBuying(false);
+    if (!ok) feedback.nope();
+  };
+  const poor = (P.coins || 0) < price;
   const noLives = (
-    <View style={B.warn}>
-      <Ionicons name="heart-dislike" size={22} color={C.coral} />
-      <Text style={B.warnT}>Deine Leben sind leer. Alle 15 Minuten kommt eins zurück, oder du füllst sie im Shop mit Münzen auf.</Text>
+    <View style={{ alignSelf: 'stretch' }}>
+      <View style={B.warn}>
+        <Ionicons name="heart-dislike" size={22} color={C.coral} />
+        <Text style={B.warnT}>Deine Leben sind leer. Alle 15 Minuten kommt eins zurück{onRefill ? '.' : ', oder du füllst sie im Shop mit Münzen auf.'}</Text>
+      </View>
+      {onRefill ? (
+        <Tap onPress={refill} disabled={buying || poor} style={[B.refill, (buying || poor) && { opacity: 0.5 }]} accessibilityLabel={'Leben für ' + price + ' Münzen auffüllen'}>
+          <Ionicons name="heart" size={18} color={C.onAccent} />
+          <Text style={B.refillT}>{buying ? 'Wird aufgefüllt …' : 'Auffüllen für ' + price + ' Münzen'}</Text>
+        </Tap>
+      ) : null}
+      {onRefill && poor ? <Text style={B.refillS}>Du hast {P.coins || 0} Münzen, dir fehlen noch {price - (P.coins || 0)}.</Text> : null}
     </View>
   );
+  // Kontostand im Boss: Münzen und Leben, beide zählen bei Änderungen sichtbar mit
+  const wallet = <View style={B.wallet}><CoinChip coins={P.coins || 0} /><View style={B.livesPill}>{heartsRow}</View></View>;
   const reward = f.paid === null ? (
     <Text style={B.p}>Belohnung wird gespeichert …</Text>
   ) : f.paid && (f.xp || f.coins) ? (
@@ -410,7 +433,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
     const off = !isReady || !canPlay;
     body = (
       <ScrollView key={f.phase} contentContainerStyle={B.pad} showsVerticalScrollIndicator={false}>
-        <View style={B.topRow}>{back}<View style={{ flex: 1 }} /><View style={B.livesPill}>{heartsRow}</View></View>
+        <View style={B.topRow}>{back}<View style={{ flex: 1 }} /><CoinChip coins={P.coins || 0} /><View style={B.livesPill}>{heartsRow}</View></View>
         <View style={B.hero}>
           <Bg id="bossHero" a="#3A1020" b="#0E0710" />
           <View style={B.heroIn}>
@@ -602,6 +625,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
             <FadeUp i={2}><Text style={B.p}>Stark gekämpft! Du hast den Börsen-Crash gestoppt.</Text></FadeUp>
             {stats([[String(f.hits), 'Treffer', 'flash'], [String(f.best), 'Beste Combo', 'flame'], [String(f.left), 'Leben übrig', 'heart']])}
             {f.rec ? <Text style={B.rec}>Neuer Rekord: {f.best} in Folge</Text> : null}
+            {wallet}
             {reward}
             {!canPlay ? noLives : null}
           </View>
@@ -637,6 +661,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
           <FadeUp i={1}><Text style={B.h1}>Der Boss hat gewonnen</Text></FadeUp>
           <FadeUp i={2}><Text style={B.p}>Nicht schlimm! {f.hp >= BOSS_HP ? '' : 'Er hat ' + (f.hp <= BOSS_HP / 2 ? 'nur noch ' : 'noch ') + f.hp + ' von ' + BOSS_HP + ' Lebenspunkten. '}Lies nach einem Fehler in Ruhe die richtige Antwort, dann klappt es beim nächsten Mal.</Text></FadeUp>
           {stats([[String(f.hits), 'Treffer', 'flash'], [String(f.best), 'Beste Combo', 'flame'], [String(BOSS_HP - f.hp), 'Schaden', 'skull']])}
+          {wallet}
           {reward}
           {!canPlay ? noLives : null}
         </View>
@@ -745,6 +770,10 @@ const mkB = () => StyleSheet.create({
   ruleT: { flex: 1, color: C.ink, fontSize: 15, fontWeight: '700', lineHeight: 21 },
   warn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.badBg, borderRadius: 18, padding: 14, marginTop: 14, alignSelf: 'stretch' },
   warnT: { flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '700', lineHeight: 20 },
+  refill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.accent, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 14, marginTop: 10 },
+  refillT: { color: C.onAccent, fontSize: 16, fontWeight: '900', flexShrink: 1, textAlign: 'center' },
+  refillS: { color: C.mute, fontSize: 13, textAlign: 'center', marginTop: 6 },
+  wallet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 16 },
   rec: { color: C.green, fontSize: 15, fontWeight: '800', marginTop: 14, textAlign: 'center' },
   btn: { alignSelf: 'stretch', flexDirection: 'row', gap: 8, backgroundColor: C.accent, borderRadius: 16, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   btnAlt: { backgroundColor: C.tile2, marginTop: 10 },

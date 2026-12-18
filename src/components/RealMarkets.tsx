@@ -6,12 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import { Text } from './Extras';
 import { GText } from './Glossary';
-import { FadeUp, SpringPressable as Tap } from './Spring';
+import { FadeUp, PopIn, SpringPressable as Tap } from './Spring';
 import { Btn, Change, Disclaimer, Notice, Segmented } from './ui';
 import { PriceChart } from './PriceChart';
 import { DayCard, HowTo, MoodCard, TaskCard } from './MarketLearn';
-import { C, feedback, onStyles } from '../lib/feedback';
-import { confirm } from '../lib/confirm';
+import { TradeSheet, type TradeAsk } from './TradeSheet';
+import { C, onStyles, sound } from '../lib/feedback';
 import { CHAPTERS } from '../lib/chapters';
 import { date, money, pct, stamp } from '../lib/format';
 import { LESSONS } from './Lessons';
@@ -30,6 +30,7 @@ type Props = {
   req?: { n: number; key: string | null } | null; // von außen geöffnet, zum Beispiel nach einer Lektion
   onReqDone?: () => void;
   scroll: { y: () => number; to: (y: number) => void }; // die Seite scrollt in MainApp
+  onSheet?: (open: boolean) => void; // Kauf-Fenster offen: Abzeichen-Fenster warten so lange
 };
 
 const lessonTitle = (id: string) => LESSONS.find((l) => l.id === id)?.title ?? 'Lektion';
@@ -82,19 +83,27 @@ function Logo({ x, path, size = 44 }: { x: R.Starter; path?: string | null; size
   return <View style={box}><Ionicons name={x.icon as any} size={Math.round(size / 2)} color={C.ink} /></View>;
 }
 
-export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState, toast, onProgress, req, onReqDone, scroll }: Props) {
+export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState, toast, onProgress, req, onReqDone, scroll, onSheet }: Props) {
   const [q, setQ] = useState<R.Loaded<R.Quotes> | null>(null);
   const [dep, setDep] = useState<R.RealDepot | null>(null);
   const [lrn, setLrn] = useState<L.LearnState | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
+  const [gift, setGift] = useState<R.BudgetNews | null>(null); // neues Spielgeld, das die Seite kurz zeigt
+  const bud = R.playBudget((id) => lessonState(id) === 'done'); // Spielgeld wächst mit den geschafften Kapiteln
   const listY = useRef(0); // Stelle in der Liste, zu der man von einer Firma zurückkommt
 
   const reload = useCallback(() => { R.loadQuotes().then(setQ); }, []);
   useEffect(() => {
     if (!unlocked) return;
     reload();
-    Promise.all([R.loadDepot(), R.loadLearn()]).then(([d, l]) => { setDep(d); track(l, {}, d); });
+    Promise.all([R.loadDepot(), R.loadLearn()]).then(([d0, l]) => {
+      // Neues Kapitel geschafft? Dann kommt jetzt das Spielgeld dafür dazu.
+      const { d, news } = R.syncBudget(d0, bud.target);
+      if (d !== d0) R.saveDepot(d);
+      if (news) { setGift(news); if (news.added > 0) sound('coin'); }
+      setDep(d); track(l, {}, d);
+    });
   }, [unlocked, reload]);
 
   // Merkt sich, was man schon angeschaut und geschafft hat. Neue Aufgaben werden kurz gefeiert.
@@ -142,7 +151,7 @@ export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState,
     return (
       <FadeUp key={open}>
         <Detail k={open} quotes={q} dep={dep} canTrade={canTrade} pxOf={pxOf} lesson={lessonState(R.starter(open)!.lesson)}
-          onBack={back} onLesson={onLesson} onDepot={put} onYear={() => { if (!lrn.year) track(lrn, { year: true }, dep); }} />
+          onBack={back} onLesson={onLesson} onDepot={put} onYear={() => { if (!lrn.year) track(lrn, { year: true }, dep); }} onSheet={onSheet} />
       </FadeUp>
     );
   }
@@ -158,6 +167,7 @@ export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState,
       </View>
       <Text style={s.sub}>Echte Kurse, aber nur Spielgeld.</Text>
       {!lrn.intro || help ? <FadeUp><HowTo onClose={() => { setHelp(false); if (!lrn.intro) track(lrn, { intro: true }, dep); }} /></FadeUp> : null}
+      {gift ? <BudgetGift news={gift} onClose={() => setGift(null)} /> : null}
 
       <FadeUp i={0} style={s.total}>
         <Text style={s.totalL}>DEIN SPIELGELD-DEPOT</Text>
@@ -165,6 +175,10 @@ export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState,
         <View style={s.two}>
           <View style={s.tile}><Text style={s.tileL}>FREI</Text><Text style={s.tileN}>{money(dep.cash)}</Text></View>
           <View style={s.tile}><Text style={s.tileL}>{v.gain <= -0.005 ? 'MINUS' : 'PLUS'}</Text><Text style={[s.tileN, { color: v.gain >= 0.005 ? C.mint : v.gain <= -0.005 ? C.coral : '#fff' }]}>{money(v.gain, 'EUR', { sign: true })}</Text></View>
+        </View>
+        <View style={s.tip}>
+          <Ionicons name="school" size={17} color={C.lime} style={{ marginTop: 1 }} />
+          <Text style={s.tipT}>{bud.next ? 'Kapitel „' + bud.next.n + '“ schaffen: +' + money(R.BUDGET_STEP) + ' Spielgeld' : 'Du hast dir alles Spielgeld erlernt: ' + money(bud.target)}</Text>
         </View>
         {tip ? <View style={s.tip}><Ionicons name="bulb" size={17} color={C.lime} style={{ marginTop: 1 }} /><Text style={s.tipT}>{tip}</Text></View> : null}
       </FadeUp>
@@ -213,6 +227,21 @@ export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState,
   );
 }
 
+// Neues Spielgeld: kurz zeigen, woher es kommt. Es gibt nur Spielgeld, nie echtes Geld.
+function BudgetGift({ news, onClose }: { news: R.BudgetNews; onClose: () => void }) {
+  const title = news.kind === 'first' ? 'Dein Startgeld: ' + money(news.total) : news.kind === 'more' ? '+' + money(news.added) + ' Spielgeld' : 'Neu: Spielgeld fürs Lernen';
+  const text = news.kind === 'first' ? 'So bekommst du Spielgeld: ' + money(R.BUDGET_START) + ' zum Start und ' + money(R.BUDGET_STEP) + ' für jedes geschaffte Kapitel.'
+    : news.kind === 'more' ? 'Für dein geschafftes Kapitel. Je mehr du lernst, desto mehr kannst du hier üben.'
+    : 'Statt 10.000 € auf einmal wächst dein Spielgeld jetzt mit jedem Kapitel. Deine Käufe bleiben, wie sie sind.';
+  return (
+    <PopIn style={s.gift}>
+      <View style={s.giftIc}><Ionicons name={news.kind === 'rule' ? 'school' : 'gift'} size={22} color="#3A2600" /></View>
+      <View style={{ flex: 1 }}><Text style={s.giftH}>{title}</Text><Text style={s.giftT}>{text}</Text></View>
+      <Tap onPress={onClose} style={s.giftX} accessibilityLabel="Hinweis schließen"><Ionicons name="close" size={18} color={C.mute} /></Tap>
+    </PopIn>
+  );
+}
+
 function Locked({ onLesson, onPath }: { onLesson: () => void; onPath: () => void }) {
   return (
     <View style={{ paddingTop: 40, alignItems: 'center' }}>
@@ -242,9 +271,9 @@ function Status({ q, onRetry }: { q: R.Loaded<R.Quotes>; onRetry: () => void }) 
   );
 }
 
-function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDepot, onYear }: {
+function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDepot, onYear, onSheet }: {
   k: string; quotes: R.Loaded<R.Quotes>; dep: R.RealDepot; canTrade: boolean; pxOf: (key: string) => number | null; lesson: LessonState;
-  onBack: () => void; onLesson: (id: string) => void; onDepot: (d: R.RealDepot) => void; onYear: () => void;
+  onBack: () => void; onLesson: (id: string) => void; onDepot: (d: R.RealDepot) => void; onYear: () => void; onSheet?: (open: boolean) => void;
 }) {
   const x = R.starter(k)!;
   const r = quotes.data?.quotes[k];
@@ -254,6 +283,7 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
   const [h, setH] = useState<R.Loaded<R.Hist> | null>(null);
   const [tries, setTries] = useState(0);
   const [msg, setMsg] = useState<{ title: string; text: string; bad?: boolean } | null>(null);
+  const [ask, setAsk] = useState<TradeAsk | null>(null); // offenes Kauf- oder Verkaufs-Fenster
   useEffect(() => {
     let on = true;
     setH(null);
@@ -278,19 +308,15 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
   const gain = own && worth !== null ? worth - own.cost : 0;
   const tradeOk = canTrade && px !== null;
   const isOpen = r?.ok ? r.quote.isMarketOpen : null;
-  const fail = (err: string) => { setMsg({ title: 'Das hat nicht geklappt', text: err, bad: true }); feedback.bad(); };
-  const doBuy = async (eur: number) => {
-    if (!(await confirm(x.name + ' kaufen?', 'Für ' + money(eur) + ' Spielgeld bekommst du etwa ' + L.pieces(x, eur / px!) + '.', 'Kaufen'))) return;
-    const res = R.buy(dep, k, eur, px!);
-    if (!res.ok) return fail(res.err);
-    onDepot(res.d); setMsg(L.buyNote(x, eur, eur / px!, isOpen)); feedback.ok();
-  };
-  const doSell = async () => {
-    const cost = own.cost;
-    if (!(await confirm(x.name + ' verkaufen?', 'Du bekommst etwa ' + money(worth) + ' Spielgeld zurück. Bezahlt hattest du ' + money(cost) + '.' + (gain <= -0.005 ? ' Dann ist das Minus endgültig.' : ''), 'Verkaufen'))) return;
-    const res = R.sell(dep, k, 'all', px!);
-    if (!res.ok) return fail(res.err);
-    onDepot(res.d); setMsg(L.sellNote(x, cost, worth!)); feedback.ok();
+  // Kaufen und Verkaufen laufen über das Fenster unten (TradeSheet): erst erklären, dann bestätigen
+  const doBuy = (eur: number) => { if (!tradeOk) return; setMsg(null); setAsk({ side: 'buy', x, eur, sh: eur / px!, px: px!, have: own?.sh || 0 }); };
+  const doSell = () => { if (!tradeOk || !own || worth === null) return; setMsg(null); setAsk({ side: 'sell', x, eur: worth, sh: own.sh, px: px!, cost: own.cost }); };
+  const confirmTrade = (a: TradeAsk): string | null => {
+    const res = a.side === 'buy' ? R.buy(dep, k, a.eur, a.px) : R.sell(dep, k, 'all', a.px);
+    if (!res.ok) return res.err;
+    onDepot(res.d);
+    setMsg(a.side === 'buy' ? L.buyNote(x, a.eur, a.eur / a.px, isOpen) : L.sellNote(x, a.cost ?? a.eur, a.eur));
+    return null;
   };
 
   return (
@@ -375,6 +401,7 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
       {msg ? <FadeUp key={msg.title + dep.tx.length}><Notice icon={msg.bad ? 'alert-circle' : 'checkmark-circle'} tone={msg.bad ? 'bad' : 'ok'} title={msg.title}>{msg.text}</Notice></FadeUp> : null}
       <View style={{ height: 8 }} />
       <Disclaimer extra="Keine Empfehlung zum Kauf oder Verkauf." />
+      <TradeSheet ask={ask} onConfirm={confirmTrade} onClose={() => setAsk(null)} onOpen={onSheet} />
     </View>
   );
 }
@@ -412,6 +439,11 @@ const mk = () => StyleSheet.create({
   tileL: { color: C.lime, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   tileN: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 2 },
   tip: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12 },
+  gift: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, padding: 14, marginTop: 14, borderWidth: 1.5, borderColor: '#FFC94A' },
+  giftIc: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#FFC94A', alignItems: 'center', justifyContent: 'center' },
+  giftH: { color: C.ink, fontSize: 16.5, fontWeight: '900' },
+  giftT: { color: C.mute, fontSize: 13.5, lineHeight: 19, fontWeight: '600', marginTop: 2 },
+  giftX: { padding: 6, alignSelf: 'flex-start' },
   tipT: { flex: 1, color: 'rgba(255,255,255,0.88)', fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
   gain: { color: 'rgba(255,255,255,0.88)', fontSize: 13.5, lineHeight: 19, fontWeight: '600', marginTop: 10 },
   help: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },

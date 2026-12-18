@@ -6,7 +6,6 @@ import { CHAPTERS, unlocked } from '../../../src/lib/chapters';
 import { DRILL_XP, isDrillId } from '../../../src/lib/drills';
 import { GLOSSARY } from '../../../src/lib/glossary';
 import { LEVELS, levelOf } from '../../../src/lib/levels';
-import type { Depot } from '../../../src/lib/market';
 import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, rollover, type Profile } from '../../../src/lib/profile';
 import { FREE, ITEMS, slotValue } from '../../../src/lib/shop';
 import { missionById, missionReward } from '../../../src/lib/timetravel';
@@ -23,7 +22,7 @@ export class LearningError extends Error {
   }
 }
 
-export type Events = { levelUp: { lv: number; lines: string[] } | null; achievements: string[]; goalReached: boolean; xp: number; coins: number };
+export type Events = { levelUp: { lv: number; lines: string[] } | null; achievements: string[]; goalReached: boolean; xp: number; coins: number; frozen: number };
 type Ctx = { db: DB; userId: string; now: number; tzOffset: number; devTools: boolean };
 
 const today = (c: Ctx) => dayNumber(c.now, c.tzOffset);
@@ -35,10 +34,6 @@ export function loadRaw(db: DB, userId: string): Profile {
 }
 function save(db: DB, userId: string, p: Profile, now: number) {
   db.prepare('INSERT INTO profiles (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(userId, JSON.stringify(p), now);
-}
-function simGame(db: DB, userId: string): Depot | null {
-  const r = db.prepare('SELECT data FROM sim_games WHERE user_id = ?').get(userId) as { data: string | null } | undefined;
-  return r?.data ? JSON.parse(r.data) : null;
 }
 
 export function tradeStats(db: DB, userId: string): TradeStats {
@@ -96,7 +91,7 @@ function levelUps(c: Ctx, p: Profile, ev: Events): Profile {
 
 export function achievements(c: Ctx, p: Profile, ev: Events): Profile {
   let n = p;
-  const ctxBase = { d: simGame(c.db, c.userId), lessonTotal: LESSONS.length, t: tradeStats(c.db, c.userId) };
+  const ctxBase = { lessonTotal: LESSONS.length, t: tradeStats(c.db, c.userId) };
   // Coins from one badge can complete another (for example "Sparfuchs"), so evaluate until stable.
   for (let round = 0; round < 4; round++) {
     const fresh = ACH.filter((a) => !n.ach.includes(a.id) && achDone(a, { ...ctxBase, P: n, xp: n.xp }));
@@ -113,8 +108,10 @@ export function achievements(c: Ctx, p: Profile, ev: Events): Profile {
 // Wraps one learning action: load + day rollover, mutate, level/achievement rewards, save. Atomic.
 function action(c: Ctx, f: (p: Profile, ev: Events) => Profile) {
   return tx(c.db, () => {
-    const ev: Events = { levelUp: null, achievements: [], goalReached: false, xp: 0, coins: 0 };
-    let p = rollover(loadRaw(c.db, c.userId), today(c));
+    const ev: Events = { levelUp: null, achievements: [], goalReached: false, xp: 0, coins: 0, frozen: 0 };
+    const raw = loadRaw(c.db, c.userId);
+    let p = rollover(raw, today(c));
+    ev.frozen = Math.max(0, (raw.freezes || 0) - (p.freezes || 0)); // Streak-Freezes, die eben verpasste Tage gerettet haben
     p = f(p, ev);
     p = levelUps(c, p, ev);
     p = achievements(c, p, ev);
@@ -289,7 +286,7 @@ export function resetPath(c: Ctx) {
   });
 }
 
-// Entwicklermodus: wirklich alles auf Null (Profil, Lektionen, Belohnungen, Depot-Szenario)
+// Entwicklermodus: wirklich alles auf Null (Profil, Lektionen, Belohnungen, alter Stand des freien Börsenjahrs)
 export function resetAll(c: Ctx) {
   if (!c.devTools) throw new LearningError(403, 'dev_only', 'Nur im Entwicklermodus verfügbar.');
   return action(c, () => {
@@ -298,21 +295,6 @@ export function resetAll(c: Ctx) {
     c.db.prepare('DELETE FROM sim_games WHERE user_id = ?').run(c.userId);
     return { ...emptyProfile };
   });
-}
-
-export function saveSim(c: Ctx, data: unknown) {
-  const json = data === null ? null : JSON.stringify(data);
-  if (json && json.length > 300_000) throw new LearningError(422, 'too_large', 'Szenario-Stand ist zu groß.');
-  if (data !== null && (typeof data !== 'object' || typeof (data as any).w !== 'number' || typeof (data as any).sc !== 'string')) {
-    throw new LearningError(422, 'invalid', 'Ungültiger Szenario-Stand.');
-  }
-  return tx(c.db, () => {
-    c.db.prepare('INSERT INTO sim_games (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(c.userId, json, c.now);
-  });
-}
-
-export function loadSim(db: DB, userId: string) {
-  return simGame(db, userId);
 }
 
 export function initProfile(db: DB, userId: string, now: number) {

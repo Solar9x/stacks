@@ -12,12 +12,13 @@ import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { Hearts, useHearts } from '../lib/hearts';
 import { alpha } from '../lib/themes';
 import { marketFor } from '../lib/starters';
-import { MAX_STARS, MISSIONS, eur, gradeColor, rightChoices, whatIf, type Decision, type Mission, type Picks } from '../lib/timetravel';
+import { MAX_STARS, MISSIONS, ONE_CARD, allInOne, eur, gradeColor, rightChoices, whatIf, type Decision, type Mission, type Picks } from '../lib/timetravel';
 
 // Zeitreise: Missionen, in denen man in einer Minute erlebt, was an der Börse sonst Monate oder Jahre dauert.
 // Die Missionen und alle Zahlen stehen in lib/timetravel.ts. Hier ist nur die Anzeige:
 // Startseite mit Zeitportal und Missionen, dann im Vollbild Briefing, Zeitmaschine mit Entscheidung und Auswertung.
 // Entscheidungen zählen wie Quizfragen (lib/hearts.ts): ein Versuch, ein Fehler kostet ein Leben, dann leuchtet die Lösung.
+// Bei jeder Nachricht hält die Zeitmaschine an und erklärt sie in einem Satz. Weiter geht es erst, wenn du tippst.
 
 const ND = Platform.OS !== 'web'; // nativer Animations-Treiber, den gibt es im Browser nicht
 const STEP_MS: Record<string, number> = { Woche: 115, Monat: 300, Jahr: 280 }; // Tempo der Zeitmaschine pro Schritt
@@ -151,6 +152,8 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
   const hv = useHearts(), alive = hv.inf || hv.hearts > 0;
   const good = ask ? rightChoices(m, ask) : [], missed = chosen !== null && !good.includes(chosen);
   const [reward, setReward] = useState<{ xp: number; coins: number } | null>(null);
+  const [newsAt, setNewsAt] = useState<number | null>(null); // Nachricht, bei der die Zeitmaschine gerade wartet
+  const [cmp, setCmp] = useState(false); // „Was wäre wenn?“ aufgeklappt
   const [w, setW] = useState(0);
   const flash = useRef(new Animated.Value(0)).current; // weißer Blitz beim Zeitsprung
   const run = m.run(picks);
@@ -161,7 +164,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
   const launch = () => {
     if (!Hearts.canPlay()) { feedback.nope(); return; } // ohne Leben keine neue Reise
     feedback.levelUp();
-    setPicks({}); setI(0); setReward(null); setChosen(null); setHits(0); judged.current = '';
+    setPicks({}); setI(0); setReward(null); setChosen(null); setHits(0); setNewsAt(null); setCmp(false); judged.current = '';
     flash.setValue(0);
     Animated.sequence([Animated.timing(flash, { toValue: 1, duration: 220, useNativeDriver: ND }), Animated.timing(flash, { toValue: 0, duration: 520, useNativeDriver: ND })]).start();
     setTimeout(() => {
@@ -180,7 +183,9 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
       setI(n);
       if (run.marks.some((k) => k.at === n)) feedback.tap();
       const d = m.decisions.find((x) => x.at === n && !picks[x.id]);
+      const k = run.marks.find((x) => x.at === n && x.why);
       if (d) { setPlaying(false); setAsk(d); feedback.tap(); }
+      else if (k) { setPlaying(false); setNewsAt(n); } // Nachricht: anhalten und erklären statt blind weiterzuspulen
     }, STEP_MS[m.unit] / (fast ? 3 : 1));
     return () => clearTimeout(t);
   }, [phase, playing, i, ask, fast]);
@@ -257,6 +262,8 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
     const trend = i >= 3 ? change(run.v[i], run.v[i - 3]) : 0;
     const mood = trend > 0.01 ? ['sunny', '#FFC94A'] : trend < -0.01 ? ['thunderstorm', '#9DB4FF'] : ['partly-sunny', '#D6E2DC'];
     const news = [...run.marks].filter((k) => k.at <= i).slice(-2).reverse();
+    const cur = newsAt !== null ? run.marks.find((k) => k.at === newsAt) : null;
+    const one = allInOne(m, picks); // alles in einer Firma: Klumpenrisiko-Hinweis
     const lineC = up ? '#5DDE9A' : '#FF7A6E';
     // Vergleichslinie erst nach deiner Entscheidung zeigen (vorher wäre es ein Spoiler)
     const dec = m.decisions.find((x) => x.id === m.compare);
@@ -289,7 +296,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
               <Text style={T.valS}>{paid !== undefined ? 'eingezahlt: ' + eur(paid) : 'seit dem Start'}</Text>
             </View>
             <View style={{ marginTop: 10 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
-              <Chart v={run.v} paid={run.paid} ghost={ghostV} i={i} w={w} h={150} color={lineC} />
+              <Chart v={run.v} paid={run.paid} ghost={ghostV} i={i} w={w} h={one ? 128 : 150} color={lineC} />
             </View>
             {run.paid || g ? (
               <View style={T.legend}>
@@ -301,8 +308,22 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
           </View>
         </View>
 
+        {one ? (
+          <FadeUp i={0}>
+            <View style={T.oneCard}><Ionicons name="alert-circle" size={20} color="#FFC94A" /><Text style={T.oneT}>{ONE_CARD}</Text></View>
+          </FadeUp>
+        ) : null}
+
         <View style={{ marginTop: 10, minHeight: 112 }}>
-          {news.length ? news.map((k, n) => (
+          {cur ? (
+            <PopIn key={'news' + cur.at} style={T.newsBig}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={[T.newsIc, { backgroundColor: cur.up ? 'rgba(93,222,154,0.2)' : 'rgba(255,122,110,0.22)' }]}><Ionicons name={cur.icon as any} size={18} color={cur.up ? C.mint : C.coral} /></View>
+                <View style={{ flex: 1 }}><Text style={T.newsL}>Nachricht · {m.label ? m.label(cur.at) : ''}</Text><Text style={T.newsT}>{cur.text}</Text></View>
+              </View>
+              <Text style={T.newsWhy}><Text style={T.newsWhyL}>Das heißt: </Text>{cur.why}</Text>
+            </PopIn>
+          ) : news.length ? news.map((k, n) => (
             <FadeUp key={k.at} i={0}>
               <View style={[T.news, n > 0 && { opacity: 0.55 }]}>
                 <View style={[T.newsIc, { backgroundColor: k.up ? 'rgba(93,222,154,0.2)' : 'rgba(255,122,110,0.22)' }]}><Ionicons name={k.icon as any} size={18} color={k.up ? C.mint : C.coral} /></View>
@@ -313,10 +334,15 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
         </View>
 
         <View style={{ flex: 1 }} />
-        <Tap onPress={() => { feedback.tap(); setPlaying((p) => !p); }} style={[T.go, !playing && T.goPaused]} accessibilityLabel={playing ? 'Anhalten' : 'Weiter vorspulen'}>
+        {cur ? (
+          <Tap onPress={() => { feedback.tap(); setNewsAt(null); setPlaying(true); }} style={T.go} accessibilityLabel="Verstanden, weiter">
+            <Ionicons name="play" size={20} color={C.onLime} />
+            <Text style={T.goT}>Verstanden, weiter</Text>
+          </Tap>
+        ) : <Tap onPress={() => { feedback.tap(); setPlaying((p) => !p); }} style={[T.go, !playing && T.goPaused]} accessibilityLabel={playing ? 'Anhalten' : 'Weiter vorspulen'}>
           <Ionicons name={playing ? 'pause' : 'play'} size={20} color={C.onLime} />
           <Text style={T.goT}>{playing ? 'Anhalten' : 'Weiter vorspulen'}</Text>
-        </Tap>
+        </Tap>}
       </View>
     );
   } else {
@@ -332,7 +358,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
           <View style={{ alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 2 }}>{[1, 2, 3].map((k) => <BigStar key={k} on={k <= stars} delay={250 + k * 380} />)}</View>
             <FadeUp i={4}><Text style={T.h1}>{title}</Text></FadeUp>
-            <FadeUp i={6}><Text style={T.endSub}>Zurück aus der Zukunft: {m.label ? m.label(last) : last}</Text></FadeUp>
+            <FadeUp i={6}><Text style={T.endSub}>Zurück aus der Zukunft: {m.label ? m.label(last) : last}</Text><Text style={T.endHint}>Sterne gibt es für gute Entscheidungen, nicht für Glück.</Text></FadeUp>
           </View>
 
           <FadeUp i={8}>
@@ -344,34 +370,48 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
             </View>
           </FadeUp>
 
+          {/* Schlanke Auswertung: Ergebnis (oben), Dividenden-Hinweis und ein Merksatz */}
           <FadeUp i={10}>
-            <Text style={T.sec}>Was wäre wenn?</Text>
-            <Text style={T.secS}>So wären die anderen Wege ausgegangen. Sterne gibt es für gute Entscheidungen, nicht für Glück.</Text>
-            <View style={T.whatIf}>
-              {alt.map((a, k) => (
-                <View key={a.c.id} style={[T.altRow, a.mine && T.altMine]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={[T.altIc, { backgroundColor: gradeColor(a.stars) }]}><Ionicons name={a.c.icon as any} size={14} color="#fff" /></View>
-                    <Text style={T.altT}>{a.c.t}</Text>
-                    {a.mine ? <View style={T.mineTag}><Text style={T.mineT}>Deine Wahl</Text></View> : null}
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 7 }}>
-                    <GrowBar p={a.end / maxEnd} color={gradeColor(a.stars)} delay={900 + k * 180} />
-                    <Text style={T.altN}>{eur(a.end)}</Text>
-                    <Stars n={a.stars} size={11} off="rgba(255,255,255,0.3)" />
-                  </View>
-                  {a.paid !== undefined ? <Text style={T.altS}>{'eingezahlt ' + eur(a.paid) + ', ' + (a.end >= a.paid ? 'Plus ' : 'Minus ') + eur(Math.abs(a.end - a.paid))}</Text> : null}
-                </View>
-              ))}
+            <View style={T.divRow}>
+              <View style={T.divIc}><Ionicons name="gift" size={18} color="#FFC94A" /></View>
+              <View style={{ flex: 1 }}><Text style={T.divL}>Dividende</Text><Text style={T.divT}>{m.div}</Text></View>
             </View>
           </FadeUp>
 
           <FadeUp i={12}>
-            <View style={T.take}><Ionicons name="bulb" size={22} color={C.onLime} /><View style={{ flex: 1 }}><Text style={T.goalL}>Das nimmst du mit</Text><Text style={T.goalT}>{m.takeaway}</Text></View></View>
-            <Text style={T.note}>{(m.note ? m.note + ' ' : '') + 'Alle Kurse sind ausgedacht. Keine Anlageberatung.'}</Text>
+            <View style={T.take}><Ionicons name="bulb" size={22} color={C.onLime} /><View style={{ flex: 1 }}><Text style={T.goalL}>Merksatz</Text><Text style={T.goalT}>{m.takeaway}</Text></View></View>
+            <Text style={T.note}>{(m.note ? m.note + ' ' : '') + 'Lern-Beispiel, keine echten Kurse. Keine Anlageberatung.'}</Text>
             {reward === null ? <Text style={T.note}>Belohnung wird gespeichert …</Text>
               : reward.coins || reward.xp ? <PopIn style={T.reward}><Ionicons name="cash" size={18} color="#3A2600" /><Text style={T.rewardT}>{reward.coins ? '+' + reward.coins + ' Münzen' : ''}{reward.coins && reward.xp ? ' · ' : ''}{reward.xp ? '+' + reward.xp + ' XP' : ''}</Text></PopIn>
               : <Text style={T.note}>{best >= 3 ? 'Du hast hier schon alle 3 Sterne. Neue Münzen gibt es in anderen Missionen und Lektionen.' : stars <= best ? 'Für neue Münzen brauchst du mehr Sterne als dein Bestwert.' : ''}</Text>}
+          </FadeUp>
+
+          {/* „Was wäre wenn?“ bleibt zugeklappt, damit die Auswertung kurz bleibt. Aufgeklappt zeigt es die anderen Wege. */}
+          <FadeUp i={14}>
+            <Tap onPress={() => { feedback.tap(); setCmp((c) => !c); }} style={T.cmpBtn} accessibilityLabel={cmp ? 'Vergleich zuklappen' : 'Andere Wege vergleichen'}>
+              <Ionicons name="git-compare" size={18} color="#fff" />
+              <Text style={T.cmpT}>Was wäre wenn? Andere Wege vergleichen</Text>
+              <Ionicons name={cmp ? 'chevron-up' : 'chevron-down'} size={18} color="rgba(255,255,255,0.7)" />
+            </Tap>
+            {cmp ? (
+              <View style={T.whatIf}>
+                {alt.map((a, k) => (
+                  <View key={a.c.id} style={[T.altRow, a.mine && T.altMine]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <View style={[T.altIc, { backgroundColor: gradeColor(a.stars) }]}><Ionicons name={a.c.icon as any} size={14} color="#fff" /></View>
+                      <Text style={T.altT}>{a.c.t}</Text>
+                      {a.mine ? <View style={T.mineTag}><Text style={T.mineT}>Deine Wahl</Text></View> : null}
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 7 }}>
+                      <GrowBar p={a.end / maxEnd} color={gradeColor(a.stars)} delay={150 + k * 150} />
+                      <Text style={T.altN}>{eur(a.end)}</Text>
+                      <Stars n={a.stars} size={11} off="rgba(255,255,255,0.3)" />
+                    </View>
+                    {a.paid !== undefined ? <Text style={T.altS}>{'eingezahlt ' + eur(a.paid) + ', ' + (a.end >= a.paid ? 'Plus ' : 'Minus ') + eur(Math.abs(a.end - a.paid))}</Text> : null}
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </FadeUp>
 
           {alive ? null : noLives}
@@ -443,8 +483,8 @@ function DecChoice({ t, sub, icon, state, disabled, onPress }: { t: string; sub:
 }
 
 // ---------- Startseite der Zeitreise ----------
-export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet, req, onReqDone, onReal }: {
-  P: any; act: any; canPlay: (lesson: string) => boolean; onLesson: (id: string) => void; onFree: () => void;
+export default function TimeTravel({ P, act, canPlay, onLesson, onSheet, req, onReqDone, onReal }: {
+  P: any; act: any; canPlay: (lesson: string) => boolean; onLesson: (id: string) => void;
   onSheet?: (open: boolean) => void; req?: { n: number; id: string } | null; onReqDone?: () => void;
   onReal?: (key: string | null) => void; // zum echten Kurs, fehlt solange die Märkte gesperrt sind
 }) {
@@ -526,15 +566,7 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onFree, onSheet,
         })}
       </View>
 
-      <Tap onPress={onFree} style={T.freeCard}>
-        <View style={[T.node, { backgroundColor: C.tile2 }]}><Ionicons name="infinite" size={22} color={C.green} /></View>
-        <View style={{ flex: 1 }}>
-          <Text style={T.cardT}>Freies Börsenjahr</Text>
-          <Text style={T.cardS}>Ohne Mission: fünf Firmen, ein Welt-ETF, vier Szenarien. Du entscheidest alles selbst.</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={C.mute} />
-      </Tap>
-      <Text style={T.foot}>Alle Kurse in der Zeitreise sind ausgedacht. Es gibt kein echtes Geld und keine Anlageberatung.</Text>
+      <Text style={T.foot}>Die Zeitreise zeigt Lern-Beispiele, keine echten Kurse. Es gibt kein echtes Geld und keine Anlageberatung.</Text>
 
       <Modal visible={!!open} animationType="slide" onRequestClose={() => setOpen(null)}>
         {open ? <MissionPlay key={open.id} m={open} nr={MISSIONS.indexOf(open) + 1} best={best(open.id)} act={act} onClose={() => setOpen(null)} onLesson={goLesson} onReal={goReal} /> : null}
@@ -572,7 +604,6 @@ const mkT = () => StyleSheet.create({
   cardL: { color: C.mute, fontSize: 12.5, lineHeight: 17, fontWeight: '800', marginTop: 5 },
   newTag: { backgroundColor: C.accent, borderRadius: 99, paddingVertical: 2, paddingHorizontal: 8 },
   newTagT: { color: C.onAccent, fontSize: 11, fontWeight: '900' },
-  freeCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, borderStyle: 'dashed', padding: 12, marginTop: 18 },
   foot: { color: C.mute, fontSize: 12.5, textAlign: 'center', marginTop: 12, marginBottom: 6 },
   // Mission im Vollbild (immer dunkel, wie der Boss-Fight)
   pad: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 24 },
@@ -643,11 +674,10 @@ const mkT = () => StyleSheet.create({
   choiceS: { color: C.mute, fontSize: 13, fontWeight: '600', marginTop: 1 },
   decHint: { color: C.mute, fontSize: 12.5, fontWeight: '700', textAlign: 'center', marginTop: 12 },
   // Auswertung
+  endHint: { color: 'rgba(255,255,255,0.55)', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 4 },
   endSub: { color: 'rgba(255,255,255,0.65)', fontSize: 14, fontWeight: '700', marginTop: 2 },
   resCard: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 22, padding: 16, marginTop: 16 },
   verdict: { color: '#fff', fontSize: 15.5, lineHeight: 22, fontWeight: '700', marginTop: 10 },
-  sec: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 18, marginBottom: 2 },
-  secS: { color: 'rgba(255,255,255,0.7)', fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
   whatIf: { gap: 8, marginTop: 8 },
   altRow: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, padding: 11, borderWidth: 1.5, borderColor: 'transparent' },
   altMine: { borderColor: C.lime },
@@ -660,6 +690,17 @@ const mkT = () => StyleSheet.create({
   altS: { color: 'rgba(255,255,255,0.65)', fontSize: 12.5, fontWeight: '700', marginTop: 5 },
   altN: { color: '#fff', fontSize: 14, fontWeight: '900', minWidth: 64, textAlign: 'right' },
   take: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 18, padding: 14, marginTop: 16 },
+  oneCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,201,74,0.14)', borderWidth: 1, borderColor: 'rgba(255,201,74,0.38)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, marginTop: 10 },
+  oneT: { flex: 1, color: '#fff', fontSize: 13.5, lineHeight: 18, fontWeight: '800' },
+  newsBig: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 18, padding: 12, marginTop: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  newsWhy: { color: '#fff', fontSize: 14.5, lineHeight: 20, fontWeight: '700', marginTop: 10 },
+  newsWhyL: { color: '#FFC94A', fontWeight: '900' },
+  divRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 18, padding: 14, marginTop: 10 },
+  divIc: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(255,201,74,0.18)', alignItems: 'center', justifyContent: 'center' },
+  divL: { color: 'rgba(255,255,255,0.6)', fontSize: 12.5, fontWeight: '900' },
+  divT: { color: '#fff', fontSize: 14.5, lineHeight: 20, fontWeight: '700', marginTop: 1 },
+  cmpBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, paddingVertical: 13, paddingHorizontal: 14, marginTop: 14 },
+  cmpT: { flex: 1, color: '#fff', fontSize: 14.5, fontWeight: '800' },
   note: { color: 'rgba(255,255,255,0.55)', fontSize: 12.5, lineHeight: 17, textAlign: 'center', marginTop: 10 },
   reward: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', backgroundColor: '#FFC94A', borderRadius: 99, paddingVertical: 8, paddingHorizontal: 16, marginTop: 12 },
   rewardT: { color: '#3A2600', fontSize: 15, fontWeight: '900' },

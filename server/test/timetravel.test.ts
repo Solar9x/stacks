@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MISSIONS, missionReward, path, rightChoices, whatIf } from '../../src/lib/timetravel';
+import { MISSIONS, ONE_CARD, allInOne, missionReward, path, rightChoices, whatIf } from '../../src/lib/timetravel';
+import { ACH, achShown, isDone } from '../../src/lib/achievements';
 import { LESSONS } from '../../src/components/Lessons';
 
 const combos = (m: (typeof MISSIONS)[number]) =>
@@ -92,5 +93,54 @@ describe('Zeitreise', () => {
       const out = combos(m).map((p) => JSON.stringify(p) + ' -> ' + Math.round(m.run(p).v[m.steps]) + ' (' + m.stars(p) + '*)');
       console.log(m.id, '\n  ' + out.join('\n  '));
     }
+  });
+});
+
+describe('Zeitreise: Lernimpulse statt blindem Vorspulen', () => {
+  it('explains every news item in one short sentence and stops there, never on top of a decision', () => {
+    for (const m of MISSIONS) {
+      for (const k of m.run({}).marks) {
+        const onDecision = m.decisions.some((d) => d.at === k.at);
+        if (!k.why) { expect(onDecision).toBe(true); continue; }
+        expect(onDecision).toBe(false);
+        expect(k.why.length).toBeLessThanOrEqual(110);
+        expect(k.why.trim().endsWith('.')).toBe(true);
+      }
+    }
+  });
+
+  it('ends with a slim result: a dividend hint and a short rule of thumb', () => {
+    for (const m of MISSIONS) {
+      expect(m.div.length).toBeGreaterThan(20);
+      expect(m.div.length).toBeLessThanOrEqual(170);
+      expect(m.takeaway.length).toBeLessThanOrEqual(200);
+    }
+  });
+
+  it('warns about putting everything in one firm, but only after such a choice', () => {
+    const start = MISSIONS.find((m) => m.id === 'start')!, hype = MISSIONS.find((m) => m.id === 'hype')!;
+    expect(allInOne(start, {})).toBe(false);
+    expect(allInOne(start, { buy: 'game' })).toBe(true);
+    expect(allInOne(start, { buy: 'mix' })).toBe(false);
+    expect(allInOne(hype, { jump: 'all' })).toBe(true);
+    expect(allInOne(hype, { jump: 'some' })).toBe(false);
+    expect(ONE_CARD).toMatch(/^Alles auf eine Karte/);
+    for (const m of MISSIONS) for (const d of m.decisions) for (const c of d.choices) if (c.one) expect(c.t).toMatch(/^Alles in/);
+  });
+
+  it('gives Zeitreise badges for missions and never again for the old free year', () => {
+    const ctx = (missions: Record<string, number>) => ({ P: { missions }, xp: 0, lessonTotal: LESSONS.length });
+    const get = (id: string) => ACH.find((a) => a.id === id)!;
+    expect(isDone(get('tt1'), ctx({}))).toBe(false);
+    expect(isDone(get('tt1'), ctx({ start: 1 }))).toBe(true);
+    expect(isDone(get('tt3'), ctx({ start: 2 }))).toBe(false);
+    expect(isDone(get('tt3'), ctx({ korb: 3 }))).toBe(true);
+    const all = Object.fromEntries(MISSIONS.map((m) => [m.id, 3]));
+    expect(isDone(get('ttall'), ctx(all))).toBe(true);
+    expect(isDone(get('ttstars'), ctx(all))).toBe(true);
+    expect(isDone(get('ttstars'), ctx({ ...all, start: 2 }))).toBe(false);
+    for (const a of ACH.filter((x) => x.old)) expect(isDone(a, ctx(all))).toBe(false);
+    expect(achShown([]).some((a) => a.old)).toBe(false); // alte Abzeichen sieht nur, wer sie schon hat
+    expect(achShown(['buy1']).some((a) => a.id === 'buy1')).toBe(true);
   });
 });

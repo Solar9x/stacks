@@ -134,4 +134,8 @@ describe('Texte', () => {
   it('enthalten keine Emojis', () => {
     for (const src of [LESSONS, STORIES, GLOSSARY, MISSIONS]) expect(JSON.stringify(src)).not.toMatch(EMOJI);
   });
+
+  it('verweisen nicht mehr auf das entfernte freie Börsenjahr', () => {
+    for (const src of [LESSONS, STORIES]) expect(JSON.stringify(src)).not.toMatch(/freie[sn]? Börsenjahr|Übungs-Szenari|ausgedachte Kurse/);
+  });
 });

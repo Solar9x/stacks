@@ -37,20 +37,22 @@ export function rollover(p: Profile, today: number): Profile {
   const week = weekNumber(today);
   if (n.weekId !== week) { n.weekId = week; n.weekXp = 0; }
   if (n.dayId !== today) { n.dayId = today; n.dayXp = 0; }
-  const gap = today - n.lastDay;
-  // A streak survives one missed day if a streak freeze is available (it is used when you learn again).
-  if (n.lastDay && n.streak > 0 && (gap > 2 || (gap === 2 && n.freezes <= 0))) n.streak = 0;
+  // Verpasste Tage: Für jeden gibt es einen Streak-Freeze, sobald die App den neuen Tag sieht. Reichen sie nicht für alle
+  // verpassten Tage, endet die Serie und die Freezes bleiben übrig. Die geretteten Tage zählen nicht mit, sie halten die Serie nur am Leben.
+  const missed = n.lastDay ? today - n.lastDay - 1 : 0;
+  if (n.streak > 0 && missed > 0) {
+    if ((n.freezes || 0) >= missed) { n.freezes -= missed; n.lastDay = today - 1; }
+    else n.streak = 0;
+  }
   return n;
 }
 
 // A day counts for the streak as soon as you earn XP on it (finish a lesson, a boss fight or a story quiz).
 export function markActive(p: Profile, today: number): Profile {
   const n = { ...p };
-  const gap = today - n.lastDay;
   if (n.lastDay === today && n.streak > 0) return n;
-  if (n.lastDay && gap === 1 && n.streak > 0) n.streak++;
-  else if (n.lastDay && gap === 2 && n.freezes > 0 && n.streak > 0) { n.freezes--; n.streak++; }
-  else n.streak = 1;
+  // rollover hat verpasste Tage schon mit Freezes überbrückt: Dann liegt der letzte Tag genau gestern.
+  n.streak = n.lastDay && today - n.lastDay === 1 && n.streak > 0 ? n.streak + 1 : 1;
   n.lastDay = today;
   return n;
 }

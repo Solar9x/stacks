@@ -8,7 +8,7 @@ import { C, feedback, onStyles, prefs, setDark, setPref, sound, tryTheme } from 
 import { legible, mix, themeOf } from '../lib/themes';
 import { today } from '../lib/store';
 import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
-import { Hearts, MAX_HEARTS, view as heartsView } from '../lib/hearts';
+import { Hearts, MAX_HEARTS, useHearts, view as heartsView } from '../lib/hearts';
 import { LOCAL_MODE } from '../lib/localMode';
 import { checkDevPassword, devUnlocked, lockDev, markDevOpen } from '../lib/devLock';
 import { LEVELS, levelOf } from '../lib/levels';
@@ -32,16 +32,78 @@ const f = w === '900' ? 'Nunito_900Black' : Number(w) >= 700 ? 'Nunito_800ExtraB
 return <RNText {...p} style={[{ fontFamily: f }, style, { fontWeight: 'normal' }]}>{typeof children === 'string' ? glue(children) : children}</RNText>;
 }
 
-// Animierte Flamme für die Streak
+// Zähler, der bei Änderungen weich hoch- oder runterzählt. Dazu springt das Symbol kurz und ein Ring leuchtet einmal auf.
+// Für Münzen, Freezes, Leben und die Streak. Mit „Bewegung reduzieren“ springt nur die Zahl um.
+export function useBump(value: number) {
+const calm = useReducedMotion();
+const [n, setN] = useState(value);
+const cur = useRef(value), prev = useRef(value);
+const pop = useSharedValue(1), ring = useSharedValue(1);
+useEffect(() => {
+const a = cur.current, b = value;
+if (prev.current === b) return;
+prev.current = b;
+if (calm) { cur.current = b; setN(b); return; }
+ring.value = 0; ring.value = withTiming(1, { duration: 750, easing: Easing.out(Easing.cubic) });
+pop.value = withSequence(withTiming(b > a ? 1.25 : 0.82, { duration: 130, easing: Easing.out(Easing.cubic) }), withSpring(1, { damping: 9, stiffness: 220, mass: 0.6 }));
+const t0 = Date.now(), dur = Math.min(900, 320 + Math.abs(b - a) * 10);
+const id = setInterval(() => {
+const p = Math.min(1, (Date.now() - t0) / dur);
+const v = Math.round(a + (b - a) * (1 - Math.pow(1 - p, 3)));
+cur.current = v; setN(v);
+if (p >= 1) clearInterval(id);
+}, 33);
+return () => clearInterval(id);
+}, [value]);
+const icon = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+const glow = useAnimatedStyle(() => ({ opacity: 0.55 * (1 - ring.value), transform: [{ scale: 1 + 0.8 * ring.value }] }));
+return { n, icon, glow };
+}
+
+// Münzen als Chip (oben in der App und im Boss-Fight): zählt weich mit und leuchtet kurz auf, wenn Münzen dazukommen oder weggehen
+export function CoinChip({ coins }: { coins: number }) {
+const co = useBump(coins);
+return (
+<View style={x.statChip} accessibilityLabel={coins + ' Münzen'}>
+<View><Animated.View style={[x.statGlow, { backgroundColor: '#FFC94A' }, co.glow]} /><Animated.View style={[x.statIc, { backgroundColor: '#FFC94A' }, co.icon]}><Ionicons name="cash" size={15} color="#3A2600" /></Animated.View></View>
+<Text style={x.statT}>{co.n}</Text>
+</View>
+);
+}
+
+// Ein Herz in einer Leben-Leiste: Kommt ein Leben zurück, springt das Herz auf und leuchtet kurz (i = Platz, für leichtes Nacheinander)
+export function LifeHeart({ on, i = 0, size = 20, color = '#FF6B5B' }: { on: boolean; i?: number; size?: number; color?: string }) {
+const calm = useReducedMotion();
+const was = useRef(on);
+const s = useSharedValue(1), g = useSharedValue(0);
+useEffect(() => {
+if (on && !was.current && !calm) {
+s.value = withDelay(i * 70, withSequence(withTiming(1.45, { duration: 150, easing: Easing.out(Easing.cubic) }), withSpring(1, { damping: 8, stiffness: 200, mass: 0.6 })));
+g.value = withDelay(i * 70, withSequence(withTiming(1, { duration: 140 }), withTiming(0, { duration: 650, easing: Easing.out(Easing.quad) })));
+}
+was.current = on;
+}, [on]);
+const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+const glow = useAnimatedStyle(() => ({ opacity: g.value * 0.5, transform: [{ scale: 1 + g.value * 0.5 }] }));
+return (
+<View>
+<Animated.View pointerEvents="none" style={[{ position: 'absolute', top: -3, left: -3, right: -3, bottom: -3, borderRadius: size, backgroundColor: color }, glow]} />
+<Animated.View style={a}><Ionicons name={on ? 'heart' : 'heart-outline'} size={size} color={on ? color : C.mute} /></Animated.View>
+</View>
+);
+}
+
+// Animierte Flamme für die Streak, daneben die Münzen. Beide zählen weich mit, wenn sich etwas ändert.
 export function Flame({ n, coins }: { n: number; coins: number }) {
 const s = useSharedValue(1);
 useEffect(() => { s.value = withRepeat(withSequence(withTiming(1.06, { duration: 900, easing: Easing.inOut(Easing.sin) }), withTiming(1, { duration: 900, easing: Easing.inOut(Easing.sin) })), -1, false); }, []);
 const a = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
+const st = useBump(n);
 return (
 <View style={{ flexDirection: 'row', gap: 8 }}>
 {/* Farbige Kreise und große Zahlen, damit Streak und Münzen sofort auffallen */}
-<View style={x.statChip} accessibilityLabel={'Streak: ' + n + (n === 1 ? ' Tag' : ' Tage')}><Animated.View style={[x.statIc, { backgroundColor: '#FF8A3D' }, a]}><Ionicons name="flame" size={16} color="#fff" /></Animated.View><Text style={x.statT}>{n}</Text></View>
-<View style={x.statChip} accessibilityLabel={coins + ' Münzen'}><View style={[x.statIc, { backgroundColor: '#FFC94A' }]}><Ionicons name="cash" size={15} color="#3A2600" /></View><Text style={x.statT}>{coins}</Text></View>
+<View style={x.statChip} accessibilityLabel={'Streak: ' + n + (n === 1 ? ' Tag' : ' Tage')}><View><Animated.View style={[x.statGlow, { backgroundColor: '#FF8A3D' }, st.glow]} /><Animated.View style={st.icon}><Animated.View style={[x.statIc, { backgroundColor: '#FF8A3D' }, a]}><Ionicons name="flame" size={16} color="#fff" /></Animated.View></Animated.View></View><Text style={x.statT}>{st.n}</Text></View>
+<CoinChip coins={coins} />
 </View>
 );
 }
@@ -199,10 +261,29 @@ return (
 
 // Kaufen bucht der Server (Münzen werden dort geprüft und abgezogen). Schon gekaufte Items nur auswählen.
 const cons = (k: string) => k === 'freeze' || k === 'heart'; // Verbrauchsgüter: werden gekauft, nicht ausgerüstet
+// Ein Wert im Kontostand oben im Shop: Symbol mit Ring zum Aufleuchten, darunter die mitzählende Zahl
+function WalletItem({ b, color, ink, icon, label }: { b: ReturnType<typeof useBump>; color: string; ink: string; icon: string; label: string }) {
+return (
+<View style={x.wItem}>
+<View>
+<Animated.View style={[x.wGlow, { backgroundColor: color }, b.glow]} />
+<Animated.View style={[x.wIc, { backgroundColor: color }, b.icon]}><Ionicons name={icon as any} size={18} color={ink} /></Animated.View>
+</View>
+<View><Text style={x.wN}>{b.n}</Text><Text style={x.wL}>{label}</Text></View>
+</View>
+);
+}
+
 function Shop({ P, upd, act }: any) {
 const [cat, setCat] = useState('all'); // Filter: all, avatar, theme, badge
 const [busy, setBusy] = useState<string | null>(null);
 const [look, setLook] = useState<string | null>(null); // Theme, das gerade nur anprobiert wird
+const [hit, setHit] = useState<{ id: string; ok: boolean } | null>(null); // Rückmeldung am Knopf: gekauft (Leuchten) oder geht nicht (Wackeln)
+const hitT = useRef<any>(null);
+const flash = (id: string, ok: boolean) => { clearTimeout(hitT.current); setHit({ id, ok }); hitT.current = setTimeout(() => setHit(null), ok ? 1400 : 800); };
+useEffect(() => () => clearTimeout(hitT.current), []);
+const hv = useHearts(); // Leben im Kontostand oben
+const coinB = useBump(P.coins), frzB = useBump(P.freezes || 0), lifeB = useBump(hv.inf ? MAX_HEARTS : hv.hearts);
 const sw = useWindowDimensions().width, cols = sw >= 960 ? 6 : sw >= 640 ? 4 : sw >= 480 ? 3 : 2; // Spalten der Themes, bei 12 Themes gehen alle Reihen auf
 // Platz einer Karte in Spalte c: 12 Punkte Abstand, so verteilt, dass alle Karten gleich breit sind und am Rand nichts übersteht
 const cell = (c: number): any => ({ width: `${Math.floor(10000 / cols) / 100}%`, paddingLeft: (c * 12) / cols, paddingRight: 12 - ((c + 1) * 12) / cols });
@@ -212,18 +293,32 @@ const val = slotValue;
 const owns = (it: ShopItem) => !cons(it.k) && (P.owned.includes(it.id) || FREE.has(it.id));
 const tap = async (it: ShopItem) => {
 if (owns(it)) { upd({ [it.k]: val(it) }); if (look) wear(null); return; }
-if (it.k === 'heart' && heartsView().hearts >= MAX_HEARTS) { feedback.nope(); return; } // Leben sind schon voll
-if (P.coins < it.c) { feedback.nope(); return; }
+if (it.k === 'heart' && heartsView().hearts >= MAX_HEARTS) { feedback.nope(); flash(it.id, false); return; } // Leben sind schon voll
+if (P.coins < it.c) { feedback.nope(); flash(it.id, false); return; }
 setBusy(it.id);
 const r = await act.shop(it.id);
 setBusy(null);
 if (r && it.k === 'theme') wear(null); // gekauft: ab jetzt ist es das eigene Theme
 if (r && it.k === 'heart') Hearts.fill();
 sound(r ? 'coin' : 'bad');
+flash(it.id, !!r);
 };
 // Knopf eines Artikels: Preis, „Nutzen“ oder „Aktiv“. Reichen die Münzen noch nicht, ist der Preis blass.
 const button = (it: ShopItem, on: boolean, style?: any) => {
 const has = owns(it), poor = !has && P.coins < it.c;
+// Freeze und Leben: Nach dem Kauf leuchtet der Knopf kurz und zeigt „Gekauft“, sonst wackelt er
+if (cons(it.k)) {
+const got = hit?.id === it.id && hit.ok;
+return (
+<FeedbackFx state={hit?.id === it.id ? (hit.ok ? 'ok' : 'bad') : ''} radius={14}>
+<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, got && { backgroundColor: C.accent }, poor && !got && { backgroundColor: C.tile }, style, busy === it.id && { opacity: 0.5 }]}
+accessibilityLabel={it.n + ', kaufen für ' + it.c + ' Münzen'}>
+{got ? <Ionicons name="checkmark" size={16} color={C.onAccent} /> : <View style={[x.coin, poor && { opacity: 0.55 }]}><Ionicons name="cash" size={11} color="#3A2600" /></View>}
+<Text style={[x.buyT, got && { color: C.onAccent }, poor && !got && { color: C.mute }]}>{got ? 'Gekauft' : it.c}</Text>
+</SpringPressable>
+</FeedbackFx>
+);
+}
 return (
 <SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, has && { backgroundColor: on ? C.accent : C.tile2 }, poor && { backgroundColor: C.tile }, style, busy === it.id && { opacity: 0.5 }]}
 accessibilityLabel={it.n + (on ? ', aktiv' : has ? ', nutzen' : ', kaufen für ' + it.c + ' Münzen')}>
@@ -235,21 +330,13 @@ accessibilityLabel={it.n + (on ? ', aktiv' : has ? ', nutzen' : ', kaufen für '
 return (
 <View>
 {/* Dein Kontostand: groß und kontrastreich, damit er nicht übersehen wird */}
+{/* Münzen, Freezes und Leben zählen beim Kauf sichtbar mit */}
 <View style={x.wallet}>
-<View style={x.wItem}>
-<View style={[x.wIc, { backgroundColor: '#FFC94A' }]}><Ionicons name="cash" size={18} color="#3A2600" /></View>
-<View><Text style={x.wN}>{P.coins}</Text><Text style={x.wL}>Münzen</Text></View>
-</View>
+<WalletItem b={coinB} color="#FFC94A" ink="#3A2600" icon="cash" label="Münzen" />
 <View style={x.wSep} />
-<View style={x.wItem}>
-<View style={[x.wIc, { backgroundColor: '#6CC4FF' }]}><Ionicons name="snow" size={18} color="#062A4A" /></View>
-<View><Text style={x.wN}>{P.freezes}</Text><Text style={x.wL}>{P.freezes === 1 ? 'Freeze' : 'Freezes'}</Text></View>
-</View>
+<WalletItem b={frzB} color="#6CC4FF" ink="#062A4A" icon="snow" label={(P.freezes || 0) === 1 ? 'Freeze' : 'Freezes'} />
 <View style={x.wSep} />
-<View style={x.wItem}>
-<AvatarRing id={P.avatar} size={40} />
-{P.badge ? <BadgeMedal id={P.badge} size={28} /> : <Text style={x.wL}>Du</Text>}
-</View>
+<WalletItem b={lifeB} color="#FF8A7A" ink="#4A0D08" icon="heart" label="Leben" />
 </View>
 <ShopTabs cat={cat} onChange={setCat} />
 {/* key={cat}: beim Wechsel der Kategorie blenden die Artikel neu und gestaffelt ein */}
@@ -616,7 +703,7 @@ return (
 <Text style={x.setHead}>ÜBER DIVITO</Text>
 <View style={x.row}>
 <Ionicons name="shield-checkmark" size={24} color={C.green} />
-<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>{LOCAL_MODE ? 'In der Zeitreise übst du mit Spielgeld und ausgedachten Kursen. Unter „Märkte“ siehst du 15 echte Kurse, kaufst aber auch dort nur mit Spielgeld. Echtes Geld kannst du hier nicht verlieren. divito ist ein Lernspiel und keine Anlageberatung.' : <>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</>}</Text>
+<Text style={[x.rd, { flex: 1, lineHeight: 19 }]}>{LOCAL_MODE ? 'In der Zeitreise erlebst du Lern-Beispiele im Zeitraffer. Unter „Märkte“ siehst du 15 echte Kurse, kaufst aber auch dort nur mit Spielgeld. Echtes Geld kannst du hier nicht verlieren. divito ist ein Lernspiel und keine Anlageberatung.' : <>Das Depot nutzt echte Börsenkurse ({cfg?.marketData?.providers?.quotes === 'massive' ? 'Massive' : cfg?.marketData?.providers?.quotes === 'twelvedata' ? 'Twelve Data' : 'kein Anbieter eingerichtet'}{cfg?.marketData?.providers?.fundamentals ? ', Firmeninfos von Finnhub' : ''}), aber nur virtuelles Geld. Es gibt keine echten Orders, Einzahlungen oder Auszahlungen. Keine Anlageberatung.</>}</Text>
 </View>
 <Text style={x.setHead}>ENTWICKLER</Text>
 <SpringPressable onPress={onDev} style={x.row}>
@@ -718,12 +805,14 @@ coin: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFC94A', alig
 wallet: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, paddingVertical: 12, paddingHorizontal: 14, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
 wItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
 wIc: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+wGlow: { position: 'absolute', top: 0, left: 0, width: 34, height: 34, borderRadius: 17 },
 wN: { color: C.ink, fontSize: 22, fontWeight: '900', letterSpacing: -0.5, lineHeight: 25 },
 wL: { color: C.mute, fontSize: 12.5, fontWeight: '800' },
 wSep: { width: 1, alignSelf: 'stretch', backgroundColor: C.line, marginVertical: 2 },
 // Streak und Münzen oben auf der Übersicht
 statChip: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.card, paddingVertical: 5, paddingLeft: 5, paddingRight: 12, borderRadius: 99, borderWidth: 1.5, borderColor: C.line },
 statIc: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+statGlow: { position: 'absolute', top: 0, left: 0, width: 26, height: 26, borderRadius: 13 },
 statT: { fontWeight: '900', color: C.ink, fontSize: 16.5 },
 // Themes im Shop: Karten nebeneinander, oben die Landschaft
 thHint: { color: C.mute, fontSize: 13.5, lineHeight: 19, marginTop: 8 },

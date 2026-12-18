@@ -26,7 +26,7 @@ const GROUPS: { label: string; items: { id: NavId; label: string; icon: LucideIc
   { label: 'Investieren', items: [
     { id: 'markets', label: 'Märkte', icon: LineChart },
     { id: 'watch', label: 'Merkliste', icon: Bookmark },
-    // Ohne Konto ist hier die Zeitreise (ein Börsenjahr mit ausgedachten Kursen). Das Spielgeld-Depot mit echten Kursen liegt unter Märkte.
+    // Ohne Konto ist hier die Zeitreise (geführte Missionen im Zeitraffer). Das Spielgeld-Depot mit echten Kursen liegt unter Märkte.
     { id: 'depot', label: LOCAL_MODE ? 'Zeitreise' : 'Depot', icon: LOCAL_MODE ? Hourglass : Wallet },
   ] },
   { label: 'Aktivität', items: [{ id: 'history', label: 'Verlauf', icon: Receipt }] },

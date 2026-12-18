@@ -76,8 +76,8 @@ function OrderRow({ o, logo, onCancel }: { o: Order; logo?: import('../lib/logos
   );
 }
 
-export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, onScenarios, expandHistory, onHistoryLayout }: {
-  store: PortfolioStore; onOpen: (key: string) => void; onLearn: (id: string) => void; onMarkets: () => void; onScenarios: () => void;
+export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, expandHistory, onHistoryLayout }: {
+  store: PortfolioStore; onOpen: (key: string) => void; onLearn: (id: string) => void; onMarkets: () => void;
   expandHistory?: boolean; onHistoryLayout?: (y: number) => void;
 }) {
   const { p: pf, hist, err, reload, loading } = store;
@@ -237,15 +237,6 @@ export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, onScenarios
       {done.length > 5 && <Text style={p.more} onPress={() => setAllTx(!allTx)}>{allTx ? 'Weniger anzeigen' : 'Alle ' + done.length + ' anzeigen'}</Text>}
       </View>
 
-      <Tap onPress={onScenarios} style={p.sc}>
-        <View style={p.scIc}><Ionicons name="play-forward" size={26} color={C.onLime} /></View>
-        <View style={{ flex: 1 }}>
-          <Text style={p.scT}>Übungs-Szenarien</Text>
-          <Text style={p.scS}>Spule ein ganzes Börsenjahr in Minuten vor. Mit simulierten Kursen, getrennt von deinem Depot.</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={22} color={C.lime} />
-      </Tap>
-
       <Disclaimer extra="Bewertung mit echten Kursen, teils verzögert. Fremdwährungen werden zum aktuellen Wechselkurs in Euro umgerechnet." />
     </>
   );
@@ -302,10 +293,6 @@ const mkP = () => StyleSheet.create({
   kvL: { color: C.ink, fontWeight: '700', fontSize: 14.5 },
   kvV: { color: C.ink, fontWeight: '900', fontSize: 15, fontVariant: ['tabular-nums'] },
   more: { textAlign: 'center', color: C.green, fontWeight: '800', fontSize: 15, marginTop: 14, padding: 6 },
-  sc: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.deep, borderRadius: 16, padding: 16, marginTop: 26, borderWidth: 1, borderColor: C.line },
-  scIc: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
-  scT: { color: '#fff', fontSize: 18, fontWeight: '900', letterSpacing: -0.4 },
-  scS: { color: 'rgba(255,255,255,0.8)', fontSize: 13, fontWeight: '600', marginTop: 2, lineHeight: 18 },
 });
 let p: any, p0: any;
 onStyles(() => { p = mkP(); p0 = mk0(); });

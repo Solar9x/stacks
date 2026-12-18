@@ -102,6 +102,33 @@ describe('daily goal and streak', () => {
     expect(n.freezes).toBe(0);
   });
 
+  it('covers several missed days with one freeze each', () => {
+    const kept = rollover({ ...emptyProfile, streak: 5, lastDay: 100, freezes: 2 }, 103);
+    expect(kept.streak).toBe(5);
+    expect(kept.freezes).toBe(0);
+    expect(markActive(kept, 103).streak).toBe(6);
+  });
+
+  it('ends the streak but keeps the freezes when they are not enough', () => {
+    const n = rollover({ ...emptyProfile, streak: 5, lastDay: 100, freezes: 1 }, 103);
+    expect(n.streak).toBe(0);
+    expect(n.freezes).toBe(1);
+    expect(markActive(n, 103).streak).toBe(1);
+  });
+
+  it('uses the freeze as soon as the app sees the missed day and reports it once', () => {
+    L.completeLesson(ctx, LESSONS[0].id, 0);
+    const raw = L.loadRaw(s.db, 'u1');
+    s.db.prepare('UPDATE profiles SET data = ? WHERE user_id = ?').run(JSON.stringify({ ...raw, freezes: 1 }), 'u1');
+    later(2); // ein Tag ohne Lernen dazwischen
+    const r = L.getProfile(ctx);
+    expect(r.events.frozen).toBe(1);
+    expect(r.profile.freezes).toBe(0);
+    expect(r.profile.streak).toBe(1);
+    expect(L.getProfile(ctx).events.frozen).toBe(0);
+    expect(L.completeLesson(ctx, LESSONS[1].id, 0).profile.streak).toBe(2);
+  });
+
   it('starts the weekly XP count on Monday', () => {
     const sun = dayNumber(Date.UTC(2026, 10, 1, 12)), mon = dayNumber(Date.UTC(2026, 10, 2, 12));
     expect(weekNumber(mon)).toBe(weekNumber(sun) + 1);

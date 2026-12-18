@@ -163,7 +163,7 @@ describe('Übungsdepot und Aufgaben', () => {
     const d = { pos: { a: { sh: 1, cost: 1 }, b: { sh: 1, cost: 1 }, c: { sh: 1, cost: 1 }, [WORLD]: { sh: 1, cost: 1 } }, tx: [{ ts: NOW, side: 'buy', key: WORLD, eur: 1, sh: 1, px: 1 }] } as any;
     const t = L.marketStats(d, L.TASKS.map((x) => x.id));
     expect(t).toMatchObject({ buys: 1, holdings: 4, hasEtf: true, tasks: L.TASKS.length });
-    const ctx = { P: {}, d: null, xp: 0, lessonTotal: LESSONS.length, t };
+    const ctx = { P: {}, xp: 0, lessonTotal: LESSONS.length, t };
     const mine = ACH_HERE.filter((a) => a.cat === 'boerse');
     expect(mine.map((a) => a.id)).toEqual(['real1', 'realspread', 'realetf', 'realtasks']);
     expect(mine.every((a) => isDone(a, ctx))).toBe(true);

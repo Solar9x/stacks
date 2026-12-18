@@ -3,16 +3,16 @@
 //   prog(c) gibt [aktuell, Ziel] zurück. Ist aktuell >= Ziel, wird das Abzeichen freigeschaltet.
 //   icon = Ionicons-Symbol, coins = Belohnung beim Freischalten.
 //   only = gibt es nur im Lokal-Modus ('lokal') oder nur mit Konto ('konto'). Gezeigt wird ACH_HERE: nur, was man auch schaffen kann.
+//   old = altes Abzeichen aus dem früheren freien Börsenjahr. Neu bekommen kann man es nicht mehr, wer es hat, behält es.
 import { LOCAL_MODE } from './localMode';
-import { WEEKS, invested, total } from './market';
-import type { Depot } from './market';
+import { MISSIONS, MAX_STARS } from './timetravel';
 
 // Kennzahlen aus dem Üben mit echten Kursen: mit Konto vom Server, sonst aus dem Spielgeld-Depot auf dem Gerät (marketStats in marketLearn.ts).
 // tasks = geschaffte Aufgaben unter „Märkte“, die gibt es nur im Lokal-Modus.
 export type TradeStats = { buys: number; sells: number; holdings: number; limitFilled: number; watchlist: number; profitableSells: number; hasEtf: boolean; tasks?: number };
 // Alles, was die Abzeichen zum Prüfen brauchen
-export type AchCtx = { P: any; d: Depot | null | undefined; xp: number; lessonTotal: number; t?: TradeStats | null };
-export type Ach = { id: string; cat: string; n: string; d: string; icon: string; color: string; coins: number; only?: 'lokal' | 'konto'; prog: (c: AchCtx) => [number, number] };
+export type AchCtx = { P: any; xp: number; lessonTotal: number; t?: TradeStats | null };
+export type Ach = { id: string; cat: string; n: string; d: string; icon: string; color: string; coins: number; only?: 'lokal' | 'konto'; old?: boolean; prog: (c: AchCtx) => [number, number] };
 
 export const ACH_CATS = [
   { id: 'streak', n: 'Streak' },
@@ -24,10 +24,11 @@ export const ACH_CATS = [
 
 const len = (x: any) => (Array.isArray(x) ? x.length : 0);
 const flag = (b: boolean): [number, number] => [b ? 1 : 0, 1];
-const bought = (c: AchCtx) => !!c.d && c.d.tx.some((t) => t.t === 'buy');
-const yearDone = (c: AchCtx) => !!c.d && c.d.w >= WEEKS;
-// Krisen-Jahr überstanden: kaum Verlust UND noch investiert (wer nichts tut oder in Panik verkauft, bekommt es nicht)
-const survived = (d: Depot) => d.sc === 'krise' && total(d) >= 0.9 * d.start && invested(d) >= 0.4 * total(d);
+// Zeitreise: P.missions merkt sich den besten Stern-Wert pro Mission
+const best = (c: AchCtx, id: string) => Math.min(3, Number((c.P.missions || {})[id]) || 0);
+const trips = (c: AchCtx) => MISSIONS.filter((m) => best(c, m.id) > 0).length;
+const starSum = (c: AchCtx) => MISSIONS.reduce((t, m) => t + best(c, m.id), 0);
+const never = (): [number, number] => [0, 1];
 
 export const ACH: Ach[] = [
   // ---- Streak ----
@@ -53,14 +54,19 @@ export const ACH: Ach[] = [
   { id: 'realprofit', cat: 'boerse', n: 'Echter Kursgewinn', d: 'Verkaufe etwas mit Gewinn (nach Gebühren).', icon: 'trending-up', color: '#1F9D6B', coins: 30, only: 'konto', prog: (c) => [c.t?.profitableSells || 0, 1] },
   { id: 'realwatch', cat: 'boerse', n: 'Marktbeobachter', d: 'Setze 3 Werte auf deine Merkliste.', icon: 'eye', color: '#2F80ED', coins: 10, only: 'konto', prog: (c) => [c.t?.watchlist || 0, 3] },
 
-  // ---- Zeitreise (Börsenjahr mit ausgedachten Kursen) ----
-  { id: 'buy1', cat: 'depot', n: 'Erste Aktie gekauft', d: 'Kaufe in der Zeitreise deine erste Aktie.', icon: 'cart', color: '#1F9D6B', coins: 15, prog: (c) => flag(bought(c)) },
-  { id: 'spread3', cat: 'depot', n: 'Streuer', d: 'Habe in der Zeitreise Aktien von 3 Firmen gleichzeitig.', icon: 'pie-chart', color: '#8B5CF6', coins: 25, prog: (c) => [c.d ? Object.keys(c.d.pos).length : 0, 3] },
-  { id: 'div1', cat: 'depot', n: 'Dividenden-Kassierer', d: 'Erhalte in der Zeitreise deine erste Dividende.', icon: 'gift', color: '#E8A100', coins: 20, prog: (c) => flag(!!c.d && c.d.divs > 0) },
-  { id: 'profit1', cat: 'depot', n: 'Gewinn mitgenommen', d: 'Verkaufe in der Zeitreise Aktien mit Gewinn.', icon: 'cash', color: '#1F9D6B', coins: 20, prog: (c) => flag(!!c.d && c.d.real > 0) },
-  { id: 'year1', cat: 'depot', n: 'Jahr überstanden', d: 'Spiele in der Zeitreise ein ganzes Jahr durch (52 Wochen).', icon: 'calendar', color: '#2F80ED', coins: 40, prog: (c) => [c.d ? c.d.w : 0, WEEKS] },
-  { id: 'plus1', cat: 'depot', n: 'Im Plus', d: 'Beende ein Zeitreise-Jahr mit Gewinn.', icon: 'trending-up', color: '#1F9D6B', coins: 50, prog: (c) => flag(yearDone(c) && total(c.d as Depot) > (c.d as Depot).start) },
-  { id: 'krise1', cat: 'depot', n: 'Nerven aus Stahl', d: 'Behalte in der Zeitreise-Krise deine Aktien und beende das Jahr mit fast deinem ganzen Geld.', icon: 'shield-checkmark', color: '#EF5A45', coins: 60, prog: (c) => flag(yearDone(c) && survived(c.d as Depot)) },
+  // ---- Zeitreise (Missionen im Zeitraffer, nur ohne Konto) ----
+  { id: 'tt1', cat: 'depot', n: 'Erste Zeitreise', d: 'Schließe deine erste Zeitreise-Mission ab.', icon: 'hourglass', color: '#2F80ED', coins: 15, only: 'lokal', prog: (c) => [trips(c), 1] },
+  { id: 'tt3', cat: 'depot', n: 'Drei Sterne', d: 'Hole in einer Mission alle 3 Sterne.', icon: 'star', color: '#E8A100', coins: 20, only: 'lokal', prog: (c) => flag(MISSIONS.some((m) => best(c, m.id) >= 3)) },
+  { id: 'ttall', cat: 'depot', n: 'Zeitreise-Profi', d: 'Schließe alle ' + MISSIONS.length + ' Missionen ab.', icon: 'rocket', color: '#8B5CF6', coins: 40, only: 'lokal', prog: (c) => [trips(c), MISSIONS.length] },
+  { id: 'ttstars', cat: 'depot', n: 'Sternensammler', d: 'Sammle alle ' + MAX_STARS + ' Sterne in der Zeitreise.', icon: 'sparkles', color: '#D4A017', coins: 60, only: 'lokal', prog: (c) => [starSum(c), MAX_STARS] },
+  // Alte Abzeichen aus dem früheren freien Börsenjahr: Wer sie hat, behält sie. Neu bekommen kann man sie nicht mehr.
+  { id: 'buy1', cat: 'depot', n: 'Erste Aktie gekauft', d: 'Du hast deine erste Aktie gekauft.', icon: 'cart', color: '#1F9D6B', coins: 15, old: true, prog: never },
+  { id: 'spread3', cat: 'depot', n: 'Streuer', d: 'Du hattest Aktien von 3 Firmen gleichzeitig.', icon: 'pie-chart', color: '#8B5CF6', coins: 25, old: true, prog: never },
+  { id: 'div1', cat: 'depot', n: 'Dividenden-Kassierer', d: 'Du hast deine erste Dividende bekommen.', icon: 'gift', color: '#E8A100', coins: 20, old: true, prog: never },
+  { id: 'profit1', cat: 'depot', n: 'Gewinn mitgenommen', d: 'Du hast Aktien mit Gewinn verkauft.', icon: 'cash', color: '#1F9D6B', coins: 20, old: true, prog: never },
+  { id: 'year1', cat: 'depot', n: 'Jahr überstanden', d: 'Du hast ein ganzes Börsenjahr durchgespielt.', icon: 'calendar', color: '#2F80ED', coins: 40, old: true, prog: never },
+  { id: 'plus1', cat: 'depot', n: 'Im Plus', d: 'Du hast ein Börsenjahr im Plus beendet.', icon: 'trending-up', color: '#1F9D6B', coins: 50, old: true, prog: never },
+  { id: 'krise1', cat: 'depot', n: 'Nerven aus Stahl', d: 'Du hast in einer Krise die Nerven behalten.', icon: 'shield-checkmark', color: '#EF5A45', coins: 60, old: true, prog: never },
 
   // ---- Extras ----
   { id: 'savefox', cat: 'extras', n: 'Sparfuchs', d: 'Habe 100 Münzen gleichzeitig gespart.', icon: 'paw', color: '#F28C28', coins: 20, prog: (c) => [c.P.coins || 0, 100] },
@@ -69,6 +75,8 @@ export const ACH: Ach[] = [
 
 // Nur die Abzeichen, die man in dieser Version der App wirklich schaffen kann
 export const ACH_HERE = ACH.filter((a) => !a.only || a.only === (LOCAL_MODE ? 'lokal' : 'konto'));
+// Was die Erfolge-Seite zeigt: alte Abzeichen nur, wenn man sie schon hat
+export const achShown = (unlocked: string[]) => ACH_HERE.filter((a) => !a.old || unlocked.includes(a.id));
 
 // [aktuell, Ziel] mit aktuell höchstens beim Ziel (für Fortschrittsbalken)
 export const progress = (a: Ach, c: AchCtx): [number, number] => {

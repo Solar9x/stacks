@@ -9,7 +9,6 @@ import { CHAPTERS, unlocked } from './chapters';
 import { DRILL_XP, isDrillId } from './drills';
 import { GLOSSARY } from './glossary';
 import { LEVELS, levelOf } from './levels';
-import type { Depot } from './market';
 import { marketStats } from './marketLearn';
 import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, rollover, type Profile } from './profile';
 import { loadDepot, loadLearn } from './realMarket';
@@ -17,18 +16,19 @@ import { FREE, ITEMS, slotValue } from './shop';
 import { missionById, missionReward } from './timetravel';
 
 const PRACTICE_XP = 5, GOAL_BONUS_COINS = 5, STORY = { xp: 5, coins: 10 }, BOSS_COOLDOWN_MS = 90_000, BOSS_DAILY_REWARDS = 10;
-type Events = { levelUp: { lv: number; lines: string[] } | null; achievements: string[]; goalReached: boolean; xp: number; coins: number };
+type Events = { levelUp: { lv: number; lines: string[] } | null; achievements: string[]; goalReached: boolean; xp: number; coins: number; frozen: number };
 type Reward = { ts: number; day: number; source: string; ref: string | null };
-type DB = { profile: Profile; rewards: Reward[]; sim: Depot | null; created: number };
+// Den Stand des früheren freien Börsenjahrs (sim) lesen wir nicht mehr ein, beim nächsten Speichern fällt er weg.
+type DB = { profile: Profile; rewards: Reward[]; created: number };
 
 const KEY = 'divito:local:v1';
 let mem: DB | null = null;
-const fresh = (): DB => ({ profile: { ...emptyProfile }, rewards: [], sim: null, created: Date.now() });
+const fresh = (): DB => ({ profile: { ...emptyProfile }, rewards: [], created: Date.now() });
 async function db(): Promise<DB> {
   if (mem) return mem;
   let raw: any = null;
   try { const j = await AsyncStorage.getItem(KEY); raw = j ? JSON.parse(j) : null; } catch {}
-  mem = { profile: { ...emptyProfile, ...(raw?.profile || {}) }, rewards: raw?.rewards || [], sim: raw?.sim ?? null, created: raw?.created || Date.now() };
+  mem = { profile: { ...emptyProfile, ...(raw?.profile || {}) }, rewards: raw?.rewards || [], created: raw?.created || Date.now() };
   return mem;
 }
 const persist = () => { AsyncStorage.setItem(KEY, JSON.stringify(mem)).catch(() => {}); };
@@ -37,7 +37,7 @@ const err = (status: number, code: string, msg: string) => new ApiError(status, 
 const today = () => dayNumber(Date.now(), new Date().getTimezoneOffset());
 // Käufe und Aufgaben unter „Märkte“ zählen für die Abzeichen
 const trades = async (): Promise<TradeStats> => { const [d, l] = await Promise.all([loadDepot(), loadLearn()]); return marketStats(d, l.done); };
-const newEv = (): Events => ({ levelUp: null, achievements: [], goalReached: false, xp: 0, coins: 0 });
+const newEv = (): Events => ({ levelUp: null, achievements: [], goalReached: false, xp: 0, coins: 0, frozen: 0 });
 function note(d: DB, source: string, ref: string | null) {
   d.rewards.push({ ts: Date.now(), day: today(), source, ref });
   if (d.rewards.length > 400) d.rewards.splice(0, d.rewards.length - 400);
@@ -80,7 +80,7 @@ function levelUps(p: Profile, ev: Events): Profile {
 
 function achievements(d: DB, p: Profile, ev: Events, t: TradeStats): Profile {
   let n = p;
-  const base = { d: d.sim, lessonTotal: LESSONS.length, t };
+  const base = { lessonTotal: LESSONS.length, t };
   for (let round = 0; round < 4; round++) {
     const fr = ACH_HERE.filter((a) => !n.ach.includes(a.id) && achDone(a, { ...base, P: n, xp: n.xp }));
     if (!fr.length) break;
@@ -97,6 +97,7 @@ async function action(f: (d: DB, p: Profile, ev: Events) => Profile) {
   const [d, t] = await Promise.all([db(), trades()]); // ab hier ohne Warten, damit sich zwei Aktionen nie überschreiben
   const ev = newEv();
   let p = rollover(d.profile, today());
+  ev.frozen = Math.max(0, (d.profile.freezes || 0) - (p.freezes || 0)); // Streak-Freezes, die eben verpasste Tage gerettet haben
   p = f(d, p, ev);
   p = levelUps(p, ev);
   p = achievements(d, p, ev, t);
@@ -242,7 +243,7 @@ function patchProfile(patch: Record<string, unknown>) {
 const CONFIG = {
   devTools: true,
   marketData: { configured: false, providers: { quotes: null, fundamentals: null } },
-  trading: { currency: 'EUR', startingCash: '10000', fee: '0', minOrderValue: '1', maxQuoteAgeSec: 60, orderExpiryDays: 30, marketOrderReserveBuffer: '0' },
+  trading: { currency: 'EUR', startingCash: '250', fee: '0', minOrderValue: '1', maxQuoteAgeSec: 60, orderExpiryDays: 30, marketOrderReserveBuffer: '0' },
 };
 
 export async function localApi(method: string, rawPath: string, body?: any): Promise<any> {
@@ -265,14 +266,8 @@ export async function localApi(method: string, rawPath: string, body?: any): Pro
   if (method === 'POST' && path === '/api/dev/reset-all') { mem = fresh(); persist(); return action((_d, p) => p); }
   if (method === 'POST' && path === '/api/dev/unlock') return { ok: true };
   if (method === 'POST' && path === '/api/dev/grant') return action((d, p, ev) => grant(d, p, ev, 'dev', null, Number(body?.xp) || 0, Number(body?.coins) || 0));
-  if (method === 'GET' && path === '/api/sim') return { data: (await db()).sim };
-  if (method === 'PUT' && path === '/api/sim') {
-    const d = await db();
-    d.sim = body?.data ?? null;
-    return action((_d, p) => p);
-  }
-  if (method === 'GET' && path === '/api/me/export') { const d = await db(); return { exportedAt: Date.now(), profile: d.profile, sim: d.sim }; }
+  if (method === 'GET' && path === '/api/me/export') { const d = await db(); return { exportedAt: Date.now(), profile: d.profile }; }
   if (method === 'DELETE' && path === '/api/me') { mem = fresh(); persist(); return { ok: true }; }
   if (method === 'POST' && path === '/api/auth/logout') return { ok: true };
-  throw new ApiError(0, 'offline', 'Das gibt es nur mit Konto und Server. Ohne Konto kannst du lernen und im Depot mit den Übungs-Szenarien handeln.');
+  throw new ApiError(0, 'offline', 'Das gibt es nur mit Konto und Server. Ohne Konto kannst du lernen, Zeitreise-Missionen spielen und unter „Märkte“ mit Spielgeld üben.');
 }

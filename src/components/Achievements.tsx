@@ -4,12 +4,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Text, XPBar } from './Extras';
 import { PopIn, SpringPressable as Tap } from './Spring';
 import { C, onStyles } from '../lib/feedback';
-import { ACH_CATS, ACH_HERE, progress } from '../lib/achievements';
+import { ACH_CATS, achShown, progress } from '../lib/achievements';
 import type { Ach, AchCtx } from '../lib/achievements';
 
 // ---------- Die Erfolge-Seite (steht in MainApp wie eine Lektion im Scroll-Bereich) ----------
 export function AchievementsScreen({ onBack, ctx, unlocked }: { onBack: () => void; ctx: AchCtx; unlocked: string[] }) {
-  const have = ACH_HERE.filter((a) => unlocked.includes(a.id)).length;
+  const list = achShown(unlocked);
+  const have = list.filter((a) => unlocked.includes(a.id)).length;
   return (
     <View>
       <View style={A.top}>
@@ -22,16 +23,19 @@ export function AchievementsScreen({ onBack, ctx, unlocked }: { onBack: () => vo
 
       <View style={A.sum}>
         <Text style={A.sumL}>ABZEICHEN</Text>
-        <Text style={A.sumN}>{have} / {ACH_HERE.length}</Text>
-        <XPBar value={have} max={ACH_HERE.length} dark />
+        <Text style={A.sumN}>{have} / {list.length}</Text>
+        <XPBar value={have} max={list.length} dark />
       </View>
 
-      {ACH_CATS.map((cat) => (
-        <View key={cat.id}>
-          <Text style={A.sec}>{cat.n}</Text>
-          {ACH_HERE.filter((a) => a.cat === cat.id).map((a) => <Row key={a.id} a={a} ctx={ctx} got={unlocked.includes(a.id)} />)}
-        </View>
-      ))}
+      {ACH_CATS.map((cat) => {
+        const rows = list.filter((a) => a.cat === cat.id);
+        return rows.length ? (
+          <View key={cat.id}>
+            <Text style={A.sec}>{cat.n}</Text>
+            {rows.map((a) => <Row key={a.id} a={a} ctx={ctx} got={unlocked.includes(a.id)} />)}
+          </View>
+        ) : null;
+      })}
       <Text style={A.note}>Münzen gibt es automatisch, sobald du ein Abzeichen freischaltest.</Text>
     </View>
   );
