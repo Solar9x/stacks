@@ -63,7 +63,8 @@ export function useProfile(enabled: boolean) {
     setProfile((old) => (old ? { ...old, ...patch } : old));
     for (const [k, v] of Object.entries(patch)) if (PATCHABLE.has(k)) pending.current[k] = v;
     clearTimeout(timer.current);
-    timer.current = setTimeout(flush, 400);
+    // Avatar, Badge und Theme sofort speichern: Wer gleich danach neu lädt oder die App schließt, behält seine Wahl
+    timer.current = setTimeout(flush, 'avatar' in patch || 'badge' in patch || 'theme' in patch ? 0 : 400);
   }, [flush]);
 
   const run = useCallback(async (method: string, path: string, body?: unknown): Promise<LearnResult | null> => {

@@ -31,3 +31,16 @@ export const ITEMS: ShopItem[] = [
 export const slotValue = (it: ShopItem) => (it.k === 'theme' ? it.id : it.e);
 // Always available without buying: the default avatar and theme.
 export const FREE = new Set(['robot', 'wald']);
+
+// Rarity of a profile badge, by price: up to 50 coins Basis, up to 70 Selten, up to 100 Episch, above Legendär.
+// Rarer badges get visibly more shine in the shop (components/BadgeArt.tsx). Unknown badges count as Basis.
+export const RARITY = [
+  { n: 'Basis', c: '#9AA8BA' },
+  { n: 'Selten', c: '#4FB3FF' },
+  { n: 'Episch', c: '#B98CFF' },
+  { n: 'Legendär', c: '#FFC23A' },
+];
+export const badgeTier = (id: string) => {
+  const c = ITEMS.find((it) => it.k === 'badge' && it.e === id)?.c ?? 0;
+  return c > 100 ? 3 : c > 70 ? 2 : c > 50 ? 1 : 0;
+};

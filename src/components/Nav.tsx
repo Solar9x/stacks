@@ -6,7 +6,7 @@ import {
   Hourglass, Map as MapIcon, Menu, Receipt, Route, Settings, Sparkles, User, Wallet, X, type LucideIcon,
 } from 'lucide-react-native';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { Avatar, Text } from './Extras';
+import { Avatar, BadgeMedal, Text } from './Extras';
 import { Grad } from './ThemeArt';
 import { C, feedback, onStyles } from '../lib/feedback';
 import { LOCAL_MODE } from '../lib/localMode';
@@ -89,15 +89,19 @@ function Groups({ collapsed, active, onSelect, onTip }: { collapsed: boolean; ac
   );
 }
 
-function Foot({ collapsed, name, avatar, levelName, level, progress, xpLabel }: {
-  collapsed: boolean; name: string; avatar: string; levelName: string; level: number; progress: number; xpLabel: string;
+function Foot({ collapsed, name, avatar, badge, levelName, level, progress, xpLabel }: {
+  collapsed: boolean; name: string; avatar: string; badge?: string; levelName: string; level: number; progress: number; xpLabel: string;
 }) {
   return (
     <View style={[n.foot, collapsed && { alignItems: 'center', paddingHorizontal: 10 }]}>
       <Avatar id={avatar} size={collapsed ? 32 : 36} />
       {!collapsed && (
         <View style={{ flex: 1 }}>
-          <Text style={n.footN} numberOfLines={1}>{name}</Text>
+          {/* Aktives Profil-Badge klein neben dem Namen, nicht auf dem Avatar */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={[n.footN, { flexShrink: 1 }]} numberOfLines={1}>{name}</Text>
+            {badge ? <BadgeMedal id={badge} size={20} /> : null}
+          </View>
           <Text style={n.footS} numberOfLines={1}>Level {level} · {levelName}</Text>
           <View style={n.track}><View style={[n.fill, { width: `${Math.max(4, Math.min(100, progress))}%` }]} /></View>
           <Text style={n.footX}>{xpLabel}</Text>
@@ -107,9 +111,9 @@ function Foot({ collapsed, name, avatar, levelName, level, progress, xpLabel }: 
   );
 }
 
-export function Sidebar({ collapsed, onToggle, active, onSelect, name, avatar, levelName, level, progress, xpLabel }: {
+export function Sidebar({ collapsed, onToggle, active, onSelect, name, avatar, badge, levelName, level, progress, xpLabel }: {
   collapsed: boolean; onToggle: () => void; active: NavId | null; onSelect: (id: NavId) => void;
-  name: string; avatar: string; levelName: string; level: number; progress: number; xpLabel: string;
+  name: string; avatar: string; badge?: string; levelName: string; level: number; progress: number; xpLabel: string;
 }) {
   const w = useRef(new Animated.Value(collapsed ? RAIL : EXPANDED)).current;
   const sideRef = useRef<any>(null);
@@ -142,7 +146,7 @@ export function Sidebar({ collapsed, onToggle, active, onSelect, name, avatar, l
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
         <Groups collapsed={collapsed} active={active} onSelect={onSelect} onTip={onTip} />
       </ScrollView>
-      <Foot collapsed={collapsed} name={name} avatar={avatar} levelName={levelName} level={level} progress={progress} xpLabel={xpLabel} />
+      <Foot collapsed={collapsed} name={name} avatar={avatar} badge={badge} levelName={levelName} level={level} progress={progress} xpLabel={xpLabel} />
       {collapsed && tip && (
         <View pointerEvents="none" style={[n.tip, { top: tip.top }]}><Text style={n.tipT}>{tip.label}</Text></View>
       )}
@@ -196,9 +200,9 @@ export function MobileBar({ title, onOpen }: { title: string; onOpen: () => void
   );
 }
 
-export function Drawer({ open, onClose, active, onSelect, name, avatar, levelName, level, progress, xpLabel }: {
+export function Drawer({ open, onClose, active, onSelect, name, avatar, badge, levelName, level, progress, xpLabel }: {
   open: boolean; onClose: () => void; active: NavId | null; onSelect: (id: NavId) => void;
-  name: string; avatar: string; levelName: string; level: number; progress: number; xpLabel: string;
+  name: string; avatar: string; badge?: string; levelName: string; level: number; progress: number; xpLabel: string;
 }) {
   const v = useRef(new Animated.Value(0)).current;
   const closeRef = useRef<any>(null);
@@ -244,7 +248,7 @@ export function Drawer({ open, onClose, active, onSelect, name, avatar, levelNam
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
           <Groups collapsed={false} active={active} onSelect={onSelect} />
         </ScrollView>
-        <Foot collapsed={false} name={name} avatar={avatar} levelName={levelName} level={level} progress={progress} xpLabel={xpLabel} />
+        <Foot collapsed={false} name={name} avatar={avatar} badge={badge} levelName={levelName} level={level} progress={progress} xpLabel={xpLabel} />
       </Animated.View>
     </View>
   );

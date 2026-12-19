@@ -5,9 +5,9 @@ import Svg, { Circle, Path, Polygon, Rect, Text as SvgText } from 'react-native-
 import { Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { C, feedback, onStyles, prefs, setDark, setPref, sound, tryTheme } from '../lib/feedback';
-import { legible, mix, themeOf } from '../lib/themes';
+import { alpha, legible, mix, themeOf } from '../lib/themes';
 import { today } from '../lib/store';
-import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
+import { badgeTier, FREE, ITEMS, RARITY, slotValue, type ShopItem } from '../lib/shop';
 import { Hearts, MAX_HEARTS, useHearts, view as heartsView } from '../lib/hearts';
 import { LOCAL_MODE } from '../lib/localMode';
 import { checkDevPassword, devUnlocked, lockDev, markDevOpen } from '../lib/devLock';
@@ -20,8 +20,7 @@ import { confirm, inform } from '../lib/confirm';
 import { FadeUp, FeedbackFx, SpringPressable, useFlash } from './Spring';
 import { AV_INFO, AvatarArt } from './AvatarArt';
 import { Grad, Halo, SceneFill } from './ThemeArt';
-
-const ICON_BADGES: Record<string, [string, string]> = { bolt: ['flash', '#F2B01E'], flame: ['flame', '#F26B3A'], trophy: ['trophy', '#D4A017'], diamond: ['diamond', '#3B9AE1'], shield: ['shield-checkmark', '#1F9D6B'], leaf: ['leaf', '#16A34A'], sparkle: ['sparkles', '#EC4899'], bulb: ['bulb', '#EAB308'], medal: ['medal', '#F59E0B'], planet: ['planet', '#6366F1'] };
+import { BadgeEmblem, badgeInfo } from './BadgeArt';
 
 // Runde Schrift (Nunito) für die ganze App
 // Zahl und Einheit bleiben zusammen: „3.000 €“ bricht nie vor dem € um
@@ -130,9 +129,9 @@ return (
 </View>
 );
 }
+// Krone oder Stern als flaches Zeichen (Ränge). Profil-Badges zeichnet BadgeArt.tsx als Emblem.
 export function Badge({ id, size = 28 }: { id: string; size?: number }) {
 const b = norm(id);
-if (ICON_BADGES[b]) return <Ionicons name={ICON_BADGES[b][0] as any} size={size} color={ICON_BADGES[b][1]} />;
 return (
 <Svg width={size} height={size} viewBox="0 0 100 100">
 {b === 'crown' ? (
@@ -186,17 +185,38 @@ return (
 </View>
 );
 }
-// Profil-Badge als matte Medaille in der Farbe des Badges. ring = Rand in der Farbe des Untergrunds (am Avatar)
-export function BadgeMedal({ id, size = 40, ring, on }: { id: string; size?: number; ring?: string; on?: boolean }) {
-const b = norm(id), own = ICON_BADGES[b], s = ring ? size - 6 : size;
-const medal = own ? <Tile round size={s} color={own[1]} icon={own[0]} on={on} /> : <Tile round size={s} color="#F2B72C" on={on}><Badge id={b} size={s * 0.56} /></Tile>;
-return ring ? <View style={{ padding: 3, borderRadius: size / 2, backgroundColor: ring }}>{medal}</View> : medal;
+// Profil-Badge als Sammler-Emblem (gezeichnet in BadgeArt.tsx). shine: Steigt der Zähler, läuft ein Lichtschimmer darüber.
+export function BadgeMedal({ id, size = 40, shine }: { id: string; size?: number; shine?: number }) {
+return <BadgeEmblem id={norm(id)} size={size} shine={shine} />;
+}
+// Das aktive Badge als kleine Pille neben dem Namen (Übersicht, Profil). Sie steht neben dem Avatar, nie darauf.
+// label = Name des Badges daneben. Episch und Legendär leuchten zart in ihrer Farbe.
+export function BadgeChip({ id, label, size = 24, shine }: { id: string; label?: boolean; size?: number; shine?: number }) {
+const b = norm(id), info = badgeInfo(b);
+if (!info) return null;
+const c = prefs.dark ? info.glow : info.color;
+return (
+<View accessible accessibilityLabel={'Dein Profil-Badge: ' + info.n} style={[x.bChip, label && { paddingRight: 11 }, { borderColor: alpha(c, info.tier >= 2 ? 0.75 : 0.45), backgroundColor: alpha(c, prefs.dark ? 0.1 : 0.12) }, info.tier >= 2 && { boxShadow: '0 0 ' + (info.tier === 3 ? 12 : 8) + 'px ' + alpha(c, prefs.dark ? 0.45 : 0.35) }]}>
+<BadgeEmblem id={b} size={size} shine={shine} />
+{label ? <Text style={[x.bChipT, { color: legible(c, C.bg, 4.5) }]} numberOfLines={1}>{info.n}</Text> : null}
+</View>
+);
+}
+// Seltenheit eines Badges als kleine Marke im Shop: Basis, Selten, Episch, Legendär
+function Rarity({ id }: { id: string }) {
+const t = badgeTier(id), r = RARITY[t], ink = legible(r.c, C.card, 4.5);
+return (
+<View style={[x.rar, { backgroundColor: alpha(r.c, prefs.dark ? 0.14 : 0.12), borderColor: alpha(r.c, prefs.dark ? 0.5 : 0.6) }]}>
+{t === 3 ? <Ionicons name="sparkles" size={10} color={ink} /> : null}
+<Text style={[x.rarT, { color: ink }]}>{r.n.toUpperCase()}</Text>
+</View>
+);
 }
 // Bild eines Shop-Artikels (Themes haben ihre eigene Karte, siehe ThemeCard)
-function ShopArt({ it, size, on }: { it: ShopItem; size: number; on: boolean }) {
+function ShopArt({ it, size, on, shine }: { it: ShopItem; size: number; on: boolean; shine?: number }) {
 if (it.k === 'freeze') return <Tile size={size} color="#3B93F5" icon="snow" on={on} />;
 if (it.k === 'heart') return <Tile size={size} color="#EF5A45" icon="heart" on={on} />;
-if (it.k === 'badge') return <BadgeMedal id={it.e} size={size} on={on} />;
+if (it.k === 'badge') return <BadgeMedal id={it.e} size={size} shine={shine} />;
 return <AvatarRing id={it.e} size={size} color={on ? C.accent : undefined} />;
 }
 
@@ -282,6 +302,9 @@ const [hit, setHit] = useState<{ id: string; ok: boolean } | null>(null); // Rü
 const hitT = useRef<any>(null);
 const flash = (id: string, ok: boolean) => { clearTimeout(hitT.current); setHit({ id, ok }); hitT.current = setTimeout(() => setHit(null), ok ? 1400 : 800); };
 useEffect(() => () => clearTimeout(hitT.current), []);
+const [fx, setFx] = useState<Record<string, number>>({}); // Lichtschimmer der Badges: ein Zähler je Badge
+const shineOn = (id: string) => setFx((o) => ({ ...o, [id]: (o[id] || 0) + 1 }));
+const peek = (it: ShopItem) => { feedback.tap(); shineOn(it.id); }; // Bild eines noch nicht gekauften Badges: nur ansehen, Münzen kostet erst der Knopf
 const hv = useHearts(); // Leben im Kontostand oben
 const coinB = useBump(P.coins), frzB = useBump(P.freezes || 0), lifeB = useBump(hv.inf ? MAX_HEARTS : hv.hearts);
 const sw = useWindowDimensions().width, cols = sw >= 960 ? 6 : sw >= 640 ? 4 : sw >= 480 ? 3 : 2; // Spalten der Themes, bei 12 Themes gehen alle Reihen auf
@@ -292,7 +315,11 @@ useEffect(() => () => tryTheme(null), []); // Shop zu: wieder das eigene Theme
 const val = slotValue;
 const owns = (it: ShopItem) => !cons(it.k) && (P.owned.includes(it.id) || FREE.has(it.id));
 const tap = async (it: ShopItem) => {
-if (owns(it)) { upd({ [it.k]: val(it) }); if (look) wear(null); return; }
+if (owns(it)) {
+upd({ [it.k]: val(it) }); if (look) wear(null);
+if (it.k === 'badge') { feedback.tap(); shineOn(it.id); flash(it.id, true); } // Nutzen: Das Emblem sinkt kurz ein und leuchtet auf
+return;
+}
 if (it.k === 'heart' && heartsView().hearts >= MAX_HEARTS) { feedback.nope(); flash(it.id, false); return; } // Leben sind schon voll
 if (P.coins < it.c) { feedback.nope(); flash(it.id, false); return; }
 setBusy(it.id);
@@ -302,6 +329,7 @@ if (r && it.k === 'theme') wear(null); // gekauft: ab jetzt ist es das eigene Th
 if (r && it.k === 'heart') Hearts.fill();
 sound(r ? 'coin' : 'bad');
 flash(it.id, !!r);
+if (r && it.k === 'badge') shineOn(it.id);
 };
 // Knopf eines Artikels: Preis, „Nutzen“ oder „Aktiv“. Reichen die Münzen noch nicht, ist der Preis blass.
 const button = (it: ShopItem, on: boolean, style?: any) => {
@@ -319,13 +347,15 @@ accessibilityLabel={it.n + ', kaufen für ' + it.c + ' Münzen'}>
 </FeedbackFx>
 );
 }
-return (
+const btn = (
 <SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} style={[x.buy, has && { backgroundColor: on ? C.accent : C.tile2 }, poor && { backgroundColor: C.tile }, style, busy === it.id && { opacity: 0.5 }]}
 accessibilityLabel={it.n + (on ? ', aktiv' : has ? ', nutzen' : ', kaufen für ' + it.c + ' Münzen')}>
 {has ? (on ? <Ionicons name="checkmark" size={16} color={C.onAccent} /> : null) : <View style={[x.coin, poor && { opacity: 0.55 }]}><Ionicons name="cash" size={11} color="#3A2600" /></View>}
 <Text style={[x.buyT, has && { color: on ? C.onAccent : C.ink }, poor && { color: C.mute }]}>{has ? (on ? 'Aktiv' : 'Nutzen') : it.c}</Text>
 </SpringPressable>
 );
+// Badges: Kaufen und Nutzen lassen den Knopf kurz aufspringen, fehlen Münzen, wackelt er
+return it.k === 'badge' ? <FeedbackFx state={hit?.id === it.id ? (hit.ok ? 'ok' : 'bad') : ''} radius={14}>{btn}</FeedbackFx> : btn;
 };
 return (
 <View>
@@ -343,6 +373,7 @@ return (
 <View key={cat}>
 {[['freeze', 'Extras'], ['avatar', 'Avatare'], ['theme', 'Themes'], ['badge', 'Profil-Badges']].filter(([k]) => cat === 'all' || k === cat).map(([k, t]) => {
 const items = ITEMS.filter((it) => (k === 'freeze' ? cons(it.k) : it.k === k));
+if (k === 'badge') items.sort((a, b) => a.c - b.c); // Badges nach Preis: von schlicht bis legendär
 const active = (it: ShopItem) => !cons(it.k) && norm(P[it.k]) === val(it);
 return (
 <View key={k}>
@@ -364,9 +395,13 @@ return (
 ) : items.map((it, idx) => (
 <FadeUp key={it.id} i={idx}>
 <View style={[x.row, active(it) && { borderColor: C.accent }]}>
-{/* Antippen des Bildes wirkt wie der Knopf rechts und federt dabei */}
-<SpringPressable onPress={() => tap(it)} disabled={!!busy} haptic={false} accessibilityLabel={it.n}><ShopArt it={it} size={60} on={active(it)} /></SpringPressable>
-<View style={{ flex: 1 }}><Text style={x.rn}>{it.n}</Text><Text style={x.rd}>{it.d}</Text></View>
+{/* Antippen des Bildes wirkt wie der Knopf rechts und federt dabei. Bei Badges kostet erst der Knopf Münzen, das Bild zeigt den Lichtschimmer. */}
+<SpringPressable onPress={() => (it.k === 'badge' && !owns(it) ? peek(it) : tap(it))} disabled={!!busy} haptic={false} accessibilityLabel={it.k === 'badge' ? it.n + ', ' + RARITY[badgeTier(it.e)].n : it.n}><ShopArt it={it} size={60} on={active(it)} shine={fx[it.id]} /></SpringPressable>
+<View style={{ flex: 1 }}>
+<Text style={x.rn} numberOfLines={1}>{it.n}</Text>
+{/* Badges: Seltenheit statt „Profil-Badge“ (das steht schon in der Überschrift) */}
+{it.k === 'badge' ? <View style={x.rarRow}><Rarity id={it.e} /></View> : <Text style={x.rd}>{it.d}</Text>}
+</View>
 {button(it, active(it))}
 </View>
 </FadeUp>
@@ -651,13 +686,13 @@ function ProfileCard({ P, user }: any) {
   return (
     <View style={x.mCard}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View>
-          <Avatar id={P.avatar} size={64} />
-          {/* Profil-Badge unten rechts am Avatar */}
-          {P.badge ? <View style={{ position: 'absolute', right: -8, bottom: -6 }}><BadgeMedal id={P.badge} size={34} ring={C.card} /></View> : null}
-        </View>
+        <Avatar id={P.avatar} size={64} />
         <View style={{ flex: 1 }}>
-          <Text style={x.mHead} numberOfLines={1}>{name}</Text>
+          {/* Profil-Badge als Pille neben dem Namen, damit es den Avatar nicht verdeckt */}
+          <View style={x.rnRow}>
+            <Text style={[x.mHead, { flexShrink: 1 }]} numberOfLines={1}>{name}</Text>
+            {P.badge ? <BadgeChip id={P.badge} label size={22} /> : null}
+          </View>
           <Text style={[x.rd, { marginTop: 2 }]}>Level {xl} · {cur.n}</Text>
         </View>
       </View>
@@ -799,6 +834,9 @@ q: { fontSize: 24, fontWeight: '900', color: C.ink, letterSpacing: -0.5, marginB
 opt: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 16, marginTop: 10 }, optT: { fontSize: 17, fontWeight: '600', color: C.ink },
 row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
 rn: { fontSize: 16, fontWeight: '800', color: C.ink }, rd: { fontSize: 13, color: C.mute }, rank: { width: 26, fontWeight: '900', color: C.mute, fontSize: 16 },
+rnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rarRow: { flexDirection: 'row', marginTop: 4 },
+rar: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, borderWidth: 1 }, rarT: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+bChip: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 3, borderRadius: 999, borderWidth: 1, flexShrink: 0 }, bChipT: { fontSize: 13, fontWeight: '800', color: C.ink },
 buy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: C.tint, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 }, buyT: { color: C.green, fontWeight: '900', fontSize: 15 },
 coin: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFC94A', alignItems: 'center', justifyContent: 'center' },
 // Kontostand oben im Shop

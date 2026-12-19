@@ -4,7 +4,7 @@ import { router, usePathname } from 'expo-router';
 import { BackHandler, Animated, Dimensions, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Avatar, AvatarRing, Badge, BadgeMedal, Flame, XPBar, Hub, Text } from './Extras';
+import { Avatar, AvatarRing, BadgeChip, Flame, XPBar, Hub, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
@@ -290,6 +290,15 @@ if (sheetOpen) { setOverlayFree(false); return; }
 const t = setTimeout(() => setOverlayFree(true), 450);
 return () => clearTimeout(t);
 }, [sheetOpen]);
+// Neues Badge (im Shop gewählt): Auf der Übersicht läuft ein Lichtschimmer darüber, sobald kein Fenster mehr davor liegt
+const [badgeFx, setBadgeFx] = useState(0);
+const seenBadge = useRef(P.badge || '');
+useEffect(() => {
+const b = P.badge || '';
+if (!overlayFree || b === seenBadge.current) return;
+seenBadge.current = b;
+if (b) setBadgeFx((n) => n + 1);
+}, [overlayFree, P.badge]);
 const [chap, setChap] = useState<string | null>(null); // gewähltes Kapitel (null = Kapitel der aktuellen Lektion)
 const [toastMsg, setToastMsg] = useState(''); // kurzer Hinweis unten
 const toastT = useRef<any>(null);
@@ -536,7 +545,7 @@ body = [
 {wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>Divito</Text></View>}
 <Flame n={P.streak} coins={P.coins} />
 </Appear>,
-<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text><AvatarRing id={P.avatar} size={40} />{P.badge ? <BadgeMedal id={P.badge} size={34} /> : null}</View><Text style={s.sub}>{nextK >= 0 ? 'Bereit für die nächste Lektion?' : 'Du hast alle Lektionen geschafft. Stark!'}</Text></Appear>,
+<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text>{P.badge ? <BadgeChip id={P.badge} label={winW >= 390} size={26} shine={badgeFx} /> : null}<AvatarRing id={P.avatar} size={40} /></View><Text style={s.sub}>{nextK >= 0 ? 'Bereit für die nächste Lektion?' : 'Du hast alle Lektionen geschafft. Stark!'}</Text></Appear>,
 <Appear key="lv" i={2} style={{ marginTop: 20 }}>
 <LevelCard lvl={lvl} xp={xp} hearts={hearts} onPress={() => setLvOpen(true)} />
 {/* Tagesziel als eigene Karte (im selben Listen-Eintrag, damit die Kapitel-Tabs Index 7 behalten). Antippen öffnet „Mehr“, dort lässt sich das Ziel ändern. */}
@@ -748,6 +757,7 @@ active: (hubReq?.screen === 'story' ? 'story' : hubReq?.screen === 'profile' ? '
 onSelect: go,
 name: P.name || store.user?.displayName || store.user?.username || 'Konto',
 avatar: P.avatar || 'fox',
+badge: P.badge || '',
 levelName: LEVELS[lvl - 1].n,
 level: lvl,
 progress,
