@@ -11,7 +11,7 @@ import { btnLift, floatLift, lift } from '../lib/surface';
 import { chapterColor, legible, mix } from '../lib/themes';
 import { FadeUp, SpringPressable as Tap } from './Spring';
 import { ChestModal, RewardRow } from './Chest';
-import { Ranks } from './Ranks';
+import { RankPill, Ranks } from './Ranks';
 import { LESSONS, type MC } from './Lessons';
 import { GText, GlossaryScreen, TermSheetHost } from './Glossary';
 import { AchievementsScreen, AchPopup } from './Achievements';
@@ -238,7 +238,9 @@ const opened = navFromPath(pathname) ?? 'home';
 const [collapsed, setCollapsed] = useState(false);
 const [drawer, setDrawer] = useState(false);
 const [dest, setDest] = useState<NavId>(opened);
-const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' | 'shop' | 'more' } | null>(opened === 'story' ? { n: 1, screen: 'story' } : opened === 'profile' ? { n: 1, screen: 'profile' } : opened === 'settings' ? { n: 1, screen: 'set' } : null);
+const [hubReq, setHubReq] = useState<{ n: number; screen: 'story' | 'set' | 'profile' | 'shop' | 'more' | 'liga' } | null>(opened === 'story' ? { n: 1, screen: 'story' } : opened === 'profile' ? { n: 1, screen: 'profile' } : opened === 'settings' ? { n: 1, screen: 'set' } : null);
+// Rang-Pille oben: öffnet „Ränge und Woche“ im selben Fenster wie die Kachel „Ränge“
+const openRanks = () => setHubReq({ n: Date.now(), screen: 'liga' });
 const [tab, setTabRaw] = useState(opened === 'markets' || opened === 'watch' ? 'markets' : opened === 'depot' || opened === 'history' ? 'depot' : 'learn');
 const [inst, setInst] = useState<string | null>(null); // geöffnetes Wertpapier (Märkte/Depot)
 const [scr, setScr] = useState(opened === 'ach' ? 'ach' : 'home');
@@ -543,7 +545,8 @@ body = [
 <Appear key="top" i={0} style={s.top}>
 <TopGlow color={C.glow} a={C.glowA} inset={20} />
 {wide ? <View /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Logo /><Text style={s.word}>Divito</Text></View>}
-<Flame n={P.streak} coins={P.coins} />
+{/* Breite Ansicht: dein Rang neben Serie und Münzen. Auf dem Handy steht er oben rechts in der Leiste (zu wenig Platz neben „Divito“). */}
+<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{wide ? <RankPill P={P} onPress={openRanks} big /> : null}<Flame n={P.streak} coins={P.coins} /></View>
 </Appear>,
 <Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text>{P.badge ? <BadgeChip id={P.badge} label={winW >= 390} size={26} shine={badgeFx} /> : null}<AvatarRing id={P.avatar} size={40} /></View><Text style={s.sub}>{nextK >= 0 ? 'Bereit für die nächste Lektion?' : 'Du hast alle Lektionen geschafft. Stark!'}</Text></Appear>,
 <Appear key="lv" i={2} style={{ marginTop: 20 }}>
@@ -767,7 +770,7 @@ return (
 <SafeAreaView style={[s.page, { flexDirection: 'row' }]} edges={wide ? ['top', 'bottom'] : ['top', 'bottom']}>
 {wide && <Sidebar collapsed={collapsed} onToggle={() => setCollapsed((v) => !v)} {...navProps} />}
 <View style={{ flex: 1 }}>
-{!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'Divito'} onOpen={() => setDrawer(true)} />}
+{!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'Divito'} onOpen={() => setDrawer(true)} right={tab === 'learn' && scr === 'home' ? <RankPill P={P} onPress={openRanks} /> : null} />}
 <ScreenFade k={fadeKey}>
 <ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: !wide && scr === 'home' ? 112 : 56, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{Array.isArray(body) ? body : <><TopGlow color={C.glow} a={C.glowA} />{body}</>}</ScrollView>
 </ScreenFade>

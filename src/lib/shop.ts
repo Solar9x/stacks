@@ -19,12 +19,12 @@ export const ITEMS: ShopItem[] = [
   { id: 'berry', k: 'theme', e: 'berry', n: 'Beere', d: 'Violett und Himbeere', c: 60 }, { id: 'candy', k: 'theme', e: 'candy', n: 'Candy', d: 'Wie Zuckerwatte', c: 60 },
   { id: 'mint', k: 'theme', e: 'mint', n: 'Minze', d: 'Blätter im Licht', c: 70 }, { id: 'sky', k: 'theme', e: 'sky', n: 'Himmel', d: 'Über den Wolken', c: 70 },
   { id: 'lava', k: 'theme', e: 'lava', n: 'Lava', d: 'Glut im Gestein', c: 80 }, { id: 'gold', k: 'theme', e: 'gold', n: 'Gold', d: 'Feine Goldlinien', c: 100 },
-  { id: 'star', k: 'badge', e: 'star', n: 'Star', d: 'Profil-Badge', c: 40 }, { id: 'bolt', k: 'badge', e: 'bolt', n: 'Blitz', d: 'Profil-Badge', c: 50 },
-  { id: 'flame', k: 'badge', e: 'flame', n: 'Flamme', d: 'Profil-Badge', c: 60 }, { id: 'trophy', k: 'badge', e: 'trophy', n: 'Pokal', d: 'Profil-Badge', c: 80 },
-  { id: 'crown', k: 'badge', e: 'crown', n: 'Krone', d: 'Profil-Badge', c: 100 }, { id: 'diamond', k: 'badge', e: 'diamond', n: 'Diamant', d: 'Profil-Badge', c: 120 },
-  { id: 'shield', k: 'badge', e: 'shield', n: 'Schild', d: 'Profil-Badge', c: 60 }, { id: 'leaf', k: 'badge', e: 'leaf', n: 'Blatt', d: 'Profil-Badge', c: 60 },
-  { id: 'sparkle', k: 'badge', e: 'sparkle', n: 'Funke', d: 'Profil-Badge', c: 70 }, { id: 'bulb', k: 'badge', e: 'bulb', n: 'Idee', d: 'Profil-Badge', c: 70 },
-  { id: 'medal', k: 'badge', e: 'medal', n: 'Medaille', d: 'Profil-Badge', c: 90 }, { id: 'planet', k: 'badge', e: 'planet', n: 'Planet', d: 'Profil-Badge', c: 110 },
+  { id: 'star', k: 'badge', e: 'star', n: 'Star', d: 'Profil-Badge', c: 80 }, { id: 'bolt', k: 'badge', e: 'bolt', n: 'Blitz', d: 'Profil-Badge', c: 100 },
+  { id: 'flame', k: 'badge', e: 'flame', n: 'Flamme', d: 'Profil-Badge', c: 180 }, { id: 'trophy', k: 'badge', e: 'trophy', n: 'Pokal', d: 'Profil-Badge', c: 600 },
+  { id: 'crown', k: 'badge', e: 'crown', n: 'Krone', d: 'Profil-Badge', c: 700 }, { id: 'diamond', k: 'badge', e: 'diamond', n: 'Diamant', d: 'Profil-Badge', c: 1200 },
+  { id: 'shield', k: 'badge', e: 'shield', n: 'Schild', d: 'Profil-Badge', c: 180 }, { id: 'leaf', k: 'badge', e: 'leaf', n: 'Blatt', d: 'Profil-Badge', c: 200 },
+  { id: 'sparkle', k: 'badge', e: 'sparkle', n: 'Funke', d: 'Profil-Badge', c: 220 }, { id: 'bulb', k: 'badge', e: 'bulb', n: 'Idee', d: 'Profil-Badge', c: 240 },
+  { id: 'medal', k: 'badge', e: 'medal', n: 'Medaille', d: 'Profil-Badge', c: 650 }, { id: 'planet', k: 'badge', e: 'planet', n: 'Planet', d: 'Profil-Badge', c: 1000 },
 ];
 
 // Value stored in the profile slot when the item is equipped (themes store their id, the rest their artwork).
@@ -32,15 +32,11 @@ export const slotValue = (it: ShopItem) => (it.k === 'theme' ? it.id : it.e);
 // Always available without buying: the default avatar and theme.
 export const FREE = new Set(['robot', 'wald']);
 
-// Rarity of a profile badge, by price: up to 50 coins Basis, up to 70 Selten, up to 100 Episch, above Legendär.
-// Rarer badges get visibly more shine in the shop (components/BadgeArt.tsx). Unknown badges count as Basis.
-export const RARITY = [
-  { n: 'Basis', c: '#9AA8BA' },
-  { n: 'Selten', c: '#4FB3FF' },
-  { n: 'Episch', c: '#B98CFF' },
-  { n: 'Legendär', c: '#FFC23A' },
-];
+// Rarity of a profile badge (0 = plain, 3 = legendary), by price: below 150 coins plain, below 400 rare, below 900 epic, from 900 legendary.
+// The shop shows no label for it: rarer badges simply get more shine (components/BadgeArt.tsx). Unknown badges count as plain.
+// Prices follow the coins you earn by learning: after chapter 1 a plain badge is in reach, legendary ones take about half the path.
+// server/test/badges.test.ts checks this against the real rewards of lessons, chests, levels, missions and achievements.
 export const badgeTier = (id: string) => {
   const c = ITEMS.find((it) => it.k === 'badge' && it.e === id)?.c ?? 0;
-  return c > 100 ? 3 : c > 70 ? 2 : c > 50 ? 1 : 0;
+  return c >= 900 ? 3 : c >= 400 ? 2 : c >= 150 ? 1 : 0;
 };

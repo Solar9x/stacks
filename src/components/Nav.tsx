@@ -1,5 +1,5 @@
 'use no memo';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   Award, Bookmark, ChevronsLeft, ChevronsRight, LayoutDashboard, LineChart,
@@ -189,13 +189,15 @@ export function BottomTabs({ active, onSelect }: { active: 'learn' | 'markets' |
   );
 }
 
-export function MobileBar({ title, onOpen }: { title: string; onOpen: () => void }) {
+// right = was rechts in der Leiste steht (auf der Übersicht: dein Rang)
+export function MobileBar({ title, onOpen, right }: { title: string; onOpen: () => void; right?: ReactNode }) {
   return (
     <View style={n.mobile}>
       <Pressable onPress={onOpen} accessibilityLabel="Menü öffnen" style={n.iconBtn}>
         <Menu size={20} color={C.ink} strokeWidth={1.75} />
       </Pressable>
       <Text style={n.mobileT} numberOfLines={1}>{title}</Text>
+      {right}
     </View>
   );
 }

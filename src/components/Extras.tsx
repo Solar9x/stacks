@@ -1,13 +1,15 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { C, feedback, onStyles, prefs, setDark, setPref, sound, tryTheme } from '../lib/feedback';
 import { alpha, legible, mix, themeOf } from '../lib/themes';
 import { today } from '../lib/store';
-import { badgeTier, FREE, ITEMS, RARITY, slotValue, type ShopItem } from '../lib/shop';
+import { FREE, ITEMS, slotValue, type ShopItem } from '../lib/shop';
 import { Hearts, MAX_HEARTS, useHearts, view as heartsView } from '../lib/hearts';
 import { LOCAL_MODE } from '../lib/localMode';
 import { checkDevPassword, devUnlocked, lockDev, markDevOpen } from '../lib/devLock';
@@ -202,16 +204,6 @@ return (
 </View>
 );
 }
-// Seltenheit eines Badges als kleine Marke im Shop: Basis, Selten, Episch, Legendär
-function Rarity({ id }: { id: string }) {
-const t = badgeTier(id), r = RARITY[t], ink = legible(r.c, C.card, 4.5);
-return (
-<View style={[x.rar, { backgroundColor: alpha(r.c, prefs.dark ? 0.14 : 0.12), borderColor: alpha(r.c, prefs.dark ? 0.5 : 0.6) }]}>
-{t === 3 ? <Ionicons name="sparkles" size={10} color={ink} /> : null}
-<Text style={[x.rarT, { color: ink }]}>{r.n.toUpperCase()}</Text>
-</View>
-);
-}
 // Bild eines Shop-Artikels (Themes haben ihre eigene Karte, siehe ThemeCard)
 function ShopArt({ it, size, on, shine }: { it: ShopItem; size: number; on: boolean; shine?: number }) {
 if (it.k === 'freeze') return <Tile size={size} color="#3B93F5" icon="snow" on={on} />;
@@ -396,11 +388,11 @@ return (
 <FadeUp key={it.id} i={idx}>
 <View style={[x.row, active(it) && { borderColor: C.accent }]}>
 {/* Antippen des Bildes wirkt wie der Knopf rechts und federt dabei. Bei Badges kostet erst der Knopf Münzen, das Bild zeigt den Lichtschimmer. */}
-<SpringPressable onPress={() => (it.k === 'badge' && !owns(it) ? peek(it) : tap(it))} disabled={!!busy} haptic={false} accessibilityLabel={it.k === 'badge' ? it.n + ', ' + RARITY[badgeTier(it.e)].n : it.n}><ShopArt it={it} size={60} on={active(it)} shine={fx[it.id]} /></SpringPressable>
+<SpringPressable onPress={() => (it.k === 'badge' && !owns(it) ? peek(it) : tap(it))} disabled={!!busy} haptic={false} accessibilityLabel={it.n}><ShopArt it={it} size={60} on={active(it)} shine={fx[it.id]} /></SpringPressable>
 <View style={{ flex: 1 }}>
 <Text style={x.rn} numberOfLines={1}>{it.n}</Text>
-{/* Badges: Seltenheit statt „Profil-Badge“ (das steht schon in der Überschrift) */}
-{it.k === 'badge' ? <View style={x.rarRow}><Rarity id={it.e} /></View> : <Text style={x.rd}>{it.d}</Text>}
+{/* Badges: nur der Name. Wie selten ein Badge ist, zeigen das Emblem und der Preis („Profil-Badge“ steht schon in der Überschrift). */}
+{it.k === 'badge' ? null : <Text style={x.rd}>{it.d}</Text>}
 </View>
 {button(it, active(it))}
 </View>
@@ -756,6 +748,46 @@ const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Tex
 // story = die Daily-Story-Ansicht (kommt aus MainApp, damit Stories.tsx und Extras.tsx sich nicht gegenseitig laden)
 // ranks = die Ränge-Ansicht (aus Ranks.tsx, ebenfalls über MainApp)
 // bosses/onBoss = Boss-Fights für den Entwickler-Modus (direkt starten)
+// Fenster der Kacheln (Shop, Ränge, Story ...): Schließen mit dem X oder durch Ziehen nach unten, beides ruft dasselbe onClose.
+// iOS zieht selbst (allowSwipeDismissal am Modal): Das System folgt dem Finger und federt zurück, wenn man zu kurz zieht.
+// Web und Android (pull): Griff und Kopfzeile lassen sich ziehen. Weit oder schnell genug nach unten schließt, sonst federt das Fenster sanft zurück.
+const IOS = Platform.OS === 'ios';
+function SheetFrame({ pull, onClose, top, children }: { pull: boolean; onClose: () => void; top: ReactNode; children: ReactNode }) {
+if (!pull) return <View style={x.sheet}>{top}{children}</View>;
+return <PullSheet onClose={onClose} top={top}>{children}</PullSheet>;
+}
+function PullSheet({ onClose, top, children }: { onClose: () => void; top: ReactNode; children: ReactNode }) {
+const y = useSharedValue(0);
+const h = useWindowDimensions().height;
+const calm = useReducedMotion();
+const pan = usePanGesture({
+activeOffsetY: 6, // erst ab ein paar Pixeln nach unten, damit das X ein normaler Tipp bleibt
+failOffsetX: [-24, 24],
+onUpdate: (e) => { 'worklet'; y.value = Math.max(0, e.translationY); },
+onDeactivate: (e) => {
+'worklet';
+const v = e.velocityY;
+if (y.value > Math.min(160, h * 0.2) || v > 700) {
+if (calm) { scheduleOnRN(onClose); return; } // weniger Bewegung: gleich zu, ohne Wegrutschen
+y.value = withSpring(h, { duration: 300, dampingRatio: 1, velocity: v, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); });
+} else {
+y.value = withSpring(0, { duration: 400, dampingRatio: 0.9, velocity: v, overshootClamping: true }); // zu kurz gezogen: sanft zurück
+}
+},
+});
+const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+const dim = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, y.value / h) }));
+return (
+<GestureHandlerRootView style={{ flex: 1 }}>
+<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, x.pullDim, dim]} />
+<Animated.View style={[x.sheet, x.pullSheet, move]}>
+<GestureDetector gesture={pan}><View collapsable={false} style={x.pullZone}>{top}</View></GestureDetector>
+{children}
+</Animated.View>
+</GestureHandlerRootView>
+);
+}
+
 export function Hub({ P, upd, act, cfg, user, onLogout, settingsExtra, onReset, request, onCloseHub, onSheet, story, ranks, bosses, onBoss }: any) {
 const [sc, setSc] = useState<string | null>(null);
 // MainApp wissen lassen, ob dieses Fenster offen ist: Dann öffnet sie kein zweites Fenster darüber (Einfrieren auf dem iPhone)
@@ -768,6 +800,7 @@ setSc((c) => (c === 'story' || c === 'profile' || c === 'set' || c === 'more' ||
 }, [request]);
 const close = () => { setSc(null); onCloseHub?.(); };
 const wide = useWindowDimensions().width >= 960;
+const pull = !IOS && !wide; // Ziehen zum Schließen selbst gebaut (Web, Android). Breite Ansicht: kein Griff, nur das X
 // Kein Boss-Knopf: Boss-Fights gibt es nur im Lernpfad, am Ende jedes dritten Kapitels
 const T: [string, string, string][] = [['shop', 'storefront', 'Shop'], ['liga', 'trophy', 'Ränge'], ['story', 'phone-portrait', 'Story'], ['more', 'apps', 'Mehr']];
 const names: any = { shop: 'Shop', liga: 'Ränge und Woche', story: 'Daily Story', more: 'Mehr', set: 'Einstellungen', dev: 'Entwickler', profile: 'Profil' };
@@ -783,10 +816,8 @@ return (
 </View>
 ))}
 </View>
-<Modal visible={!!sc} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
-<View style={x.sheet}>
-{wide ? null : <View style={x.grab} />}
-<View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={close} style={x.close}><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View>
+<Modal visible={!!sc} animationType="slide" presentationStyle={IOS ? 'pageSheet' : undefined} transparent={pull} allowSwipeDismissal={IOS} onRequestClose={close}>
+<SheetFrame pull={pull} onClose={close} top={<>{wide ? null : <View style={x.grab} />}<View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={close} style={x.close} accessibilityLabel="Schließen"><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View></>}>
 <ScrollView showsVerticalScrollIndicator={false}>
 {sc === 'shop' && <Shop P={P} upd={upd} act={act} />}
 {sc === 'liga' && ranks}
@@ -797,7 +828,7 @@ return (
 {/* Boss aus dem Entwickler-Modus: erst dieses Fenster schließen, dann öffnet sich der Boss (nie zwei Fenster übereinander) */}
 {sc === 'dev' && <DevTools P={P} upd={upd} act={act} onReset={onReset} bosses={bosses} onBoss={onBoss ? (id: string) => { close(); setTimeout(() => onBoss(id), 500); } : undefined} />}
 </ScrollView>
-</View>
+</SheetFrame>
 </Modal>
 </>
 );
@@ -820,6 +851,8 @@ tl: { fontWeight: '800', color: C.ink, fontSize: 13 },
 newDot: { position: 'absolute', top: 9, right: 12, width: 11, height: 11, borderRadius: 6, backgroundColor: '#EF5A45', borderWidth: 2, borderColor: C.card },
 sheet: { flex: 1, backgroundColor: C.bg, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 20 },
 grab: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 22 },
+pullDim: { backgroundColor: 'rgba(0,0,0,0.5)' }, pullSheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, overflow: 'hidden' },
+pullZone: { marginTop: -12, paddingTop: 12, marginHorizontal: -22, paddingHorizontal: 22 }, // Griff und Kopfzeile, über die ganze Breite bis an den oberen Rand greifbar
 head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
 h: { fontSize: 28, fontWeight: '900', color: C.ink, letterSpacing: -0.8, textAlign: 'center' },
 close: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.tile2, alignItems: 'center', justifyContent: 'center' },
@@ -834,8 +867,7 @@ q: { fontSize: 24, fontWeight: '900', color: C.ink, letterSpacing: -0.5, marginB
 opt: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 16, marginTop: 10 }, optT: { fontSize: 17, fontWeight: '600', color: C.ink },
 row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
 rn: { fontSize: 16, fontWeight: '800', color: C.ink }, rd: { fontSize: 13, color: C.mute }, rank: { width: 26, fontWeight: '900', color: C.mute, fontSize: 16 },
-rnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rarRow: { flexDirection: 'row', marginTop: 4 },
-rar: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, borderWidth: 1 }, rarT: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+rnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 bChip: { flexDirection: 'row', alignItems: 'center', gap: 5, padding: 3, borderRadius: 999, borderWidth: 1, flexShrink: 0 }, bChipT: { fontSize: 13, fontWeight: '800', color: C.ink },
 buy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: C.tint, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14 }, buyT: { color: C.green, fontWeight: '900', fontSize: 15 },
 coin: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFC94A', alignItems: 'center', justifyContent: 'center' },

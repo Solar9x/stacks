@@ -4,8 +4,9 @@ import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Badge, Text, XPBar } from './Extras';
-import { FadeUp, PopIn } from './Spring';
+import { FadeUp, PopIn, SpringPressable } from './Spring';
 import { C, onStyles, prefs } from '../lib/feedback';
+import { alpha } from '../lib/themes';
 import { today } from '../lib/store';
 
 // Ränge: Du sammelst Punkte und steigst von Holz bis Meister auf. Bewusst ohne Rangliste mit anderen:
@@ -41,8 +42,9 @@ function RankIcon({ i, size, color = '#fff' }: { i: number; size: number; color?
 
 // Rang-Emblem für „Dein Weg“: glänzende Medaille in der Farbe des Rangs mit Rand und Lichtkante.
 // Gesperrt: dieselbe Medaille, aber gedimmt und mit kleinem Schloss, damit man schon sieht, worauf man hinarbeitet.
-function RankMedal({ i, size, locked }: { i: number; size: number; locked?: boolean }) {
-  const r = RANKS[i], id = 'rm' + i + (locked ? 'l' : '');
+// uid = Anfang der Verlaufs-IDs, damit sich zwei Medaillen auf einer Seite (Pille oben, Liste im Fenster) nicht in die Quere kommen.
+function RankMedal({ i, size, locked, uid = 'rm' }: { i: number; size: number; locked?: boolean; uid?: string }) {
+  const r = RANKS[i], id = uid + i + (locked ? 'l' : '');
   const lock = Math.round(size * 0.44);
   return (
     <View style={{ width: size, height: size }}>
@@ -93,6 +95,19 @@ function Grow({ p, color, h = 14, track }: { p: number; color: string; h?: numbe
     <View style={[R.track, { height: h, borderRadius: h / 2 }, track ? { backgroundColor: track } : null]}>
       <Animated.View style={{ height: '100%', borderRadius: h / 2, backgroundColor: color, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
     </View>
+  );
+}
+
+// Dein Rang als kleine Pille oben auf der Übersicht: Medaille und Name, der Rand in der Farbe des Rangs.
+// Antippen öffnet „Ränge und Woche“. big = so hoch wie Serie und Münzen daneben (breite Ansicht).
+export function RankPill({ P, onPress, big }: { P: any; onPress: () => void; big?: boolean }) {
+  const { i, pts } = rankOf(P), r = RANKS[i];
+  return (
+    <SpringPressable onPress={onPress} style={[R.pill, big && R.pillBig, { borderColor: alpha(r.c, prefs.dark ? 0.5 : 0.65) }]} accessibilityLabel={'Dein Rang: ' + r.n + ', ' + pts + ' Punkte. Ränge und Woche öffnen'}>
+      <RankMedal i={i} size={big ? 26 : 24} uid="rp" />
+      <Text style={R.pillT} numberOfLines={1}>{r.n}</Text>
+      <Ionicons name="chevron-forward" size={14} color={C.mute} />
+    </SpringPressable>
   );
 }
 
@@ -274,6 +289,9 @@ const mkR = () => StyleSheet.create({
   hereT: { color: '#fff', fontSize: 12.5, fontWeight: '900' },
   need: { color: C.mute, fontSize: 12.5, fontWeight: '800' },
   needTag: { borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9, backgroundColor: C.tile },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.card, paddingVertical: 4, paddingLeft: 4, paddingRight: 8, borderRadius: 99, borderWidth: 1.5 },
+  pillBig: { paddingVertical: 5, paddingLeft: 5, paddingRight: 10 },
+  pillT: { fontWeight: '800', color: C.ink, fontSize: 15 },
   lockBadge: { position: 'absolute', backgroundColor: C.card, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14 },
   days: { flexDirection: 'row', marginBottom: 14 },

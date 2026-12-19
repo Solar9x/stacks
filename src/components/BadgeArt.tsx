@@ -31,7 +31,7 @@ const MAT: Record<string, Mat> = {
   diamond: { hi: '#F2FEFF', light: '#8DE9FF', base: '#3CC8F0', deep: '#0C6890', core: '#082838' },
 };
 
-// Seltenheit nach Preis (badgeTier, RARITY): lib/shop.ts
+// Seltenheit nach Preis (badgeTier): lib/shop.ts
 const itemOf = (id: string) => ITEMS.find((it) => it.k === 'badge' && it.e === id);
 // Name, Seltenheit und Farben eines Badges (für Pillen und Beschriftungen). null = kein bekanntes Badge
 export function badgeInfo(id: string) {
