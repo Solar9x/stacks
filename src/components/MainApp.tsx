@@ -223,6 +223,16 @@ const BackBtn = ({ onPress }: any) => (
 <Tap onPress={onPress} style={s.back}><Ionicons name="chevron-back" size={28} color={C.ink} /></Tap>
 );
 
+// Breite der Begrüßung (Nunito ExtraBold): im Web genau gemessen, auf dem Handy geschätzt
+let measure: any = null;
+function textWidth(t: string, size: number) {
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    measure = measure || document.createElement('canvas').getContext('2d');
+    if (measure) { measure.font = '800 ' + size + 'px "Nunito_800ExtraBold"'; return measure.measureText(t).width - 0.6 * t.length + 4; }
+  }
+  return t.length * size * 0.57;
+}
+
 export default function MainApp({ store, cfg, onLogout }: { store: ProfileStore; cfg: ServerConfig; onLogout: () => void }) {
 const P: any = store.profile!;
 const upd = store.update, act = store.act;
@@ -230,6 +240,11 @@ const level = P.level || 1;
 const xp: number = P.xp || 0;
 const { width: winW } = useWindowDimensions();
 const wide = winW >= 960;
+// Begrüßung oben: Badge und Avatar bleiben ganz, ein langer Name bricht in eine zweite Zeile um.
+// Den Namen des Badges gibt es nur, wenn daneben noch Platz ist: hiRoom = was neben Name, Badge-Bild und Avatar frei bleibt.
+const hiText = 'Hi ' + (P.name || store.user?.displayName || store.user?.username || '');
+const hiSize = winW < 360 ? 24 : 28;
+const hiRoom = (wide ? Math.min(760, winW - 300) : winW) - 40 - 40 - 20 - 34 - textWidth(hiText, hiSize);
 const pathname = usePathname();
 const pathRef = useRef(pathname);
 pathRef.current = pathname;
@@ -548,7 +563,7 @@ body = [
 {/* Breite Ansicht: dein Rang neben Serie und Münzen. Auf dem Handy steht er oben rechts in der Leiste (zu wenig Platz neben „Divito“). */}
 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{wide ? <RankPill P={P} onPress={openRanks} big /> : null}<Flame n={P.streak} coins={P.coins} /></View>
 </Appear>,
-<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1 }]} numberOfLines={1}>Hi {P.name || store.user?.displayName || store.user?.username}</Text>{P.badge ? <BadgeChip id={P.badge} label={winW >= 390} size={26} shine={badgeFx} /> : null}<AvatarRing id={P.avatar} size={40} /></View><Text style={s.sub}>{nextK >= 0 ? 'Bereit für die nächste Lektion?' : 'Du hast alle Lektionen geschafft. Stark!'}</Text></Appear>,
+<Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1, fontSize: hiSize }]} numberOfLines={2}>{hiText}</Text><View style={s.hiSide}>{P.badge ? <BadgeChip id={P.badge} label={hiRoom} size={26} shine={badgeFx} /> : null}<AvatarRing id={P.avatar} size={40} /></View></View><Text style={s.sub}>{nextK >= 0 ? 'Bereit für die nächste Lektion?' : 'Du hast alle Lektionen geschafft. Stark!'}</Text></Appear>,
 <Appear key="lv" i={2} style={{ marginTop: 20 }}>
 <LevelCard lvl={lvl} xp={xp} hearts={hearts} onPress={() => setLvOpen(true)} />
 {/* Tagesziel als eigene Karte (im selben Listen-Eintrag, damit die Kapitel-Tabs Index 7 behalten). Antippen öffnet „Mehr“, dort lässt sich das Ziel ändern. */}
@@ -818,7 +833,7 @@ top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'cente
 word: { fontSize: 24, fontWeight: '800', letterSpacing: -0.6, color: C.ink },
 chip: { backgroundColor: C.card, paddingVertical: 7, paddingHorizontal: 13, borderRadius: 99, borderWidth: 1, borderColor: C.line },
 chipT: { fontWeight: '800', color: C.ink, fontSize: 14 },
-hi: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
+hi: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink }, hiSide: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 },
 sub: { fontSize: 14.5, color: C.mute, fontWeight: '600', marginTop: 2, lineHeight: 20 },
 secT: { fontSize: 20, fontWeight: '900', color: C.ink, letterSpacing: -0.4 },
 card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12, ...lift },

@@ -281,7 +281,7 @@ const mkN = () => StyleSheet.create({
   fill: { height: '100%', backgroundColor: C.accent, borderRadius: 2 },
   tip: { position: 'absolute', left: RAIL + 8, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10, zIndex: 40 },
   tipT: { color: C.ink, fontSize: 13, fontWeight: '600' },
-  mobile: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg },
+  mobile: { height: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: C.bg },
   bottomWrap: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10, backgroundColor: C.bg },
   bottom: { flexDirection: 'row', backgroundColor: C.pill, borderRadius: 99, padding: B_PAD, gap: B_GAP },
   bPill: { position: 'absolute', top: B_PAD, bottom: B_PAD, left: B_PAD, borderRadius: 99, overflow: 'hidden', backgroundColor: C.lime },

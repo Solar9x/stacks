@@ -5,8 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
+import { PullRoot, PullZone, usePullNative, usePullWeb } from './Pull';
 import { C, feedback, onStyles } from '../lib/feedback';
 import { money } from '../lib/format';
 import { pieces } from '../lib/marketLearn';
@@ -18,6 +20,7 @@ export type TradeAsk = { side: 'buy' | 'sell'; x: Starter; eur: number; sh: numb
 
 const SHEET_SPRING = { damping: 22, stiffness: 220, mass: 0.7 };
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const WEB = Platform.OS === 'web';
 const ONE: Record<string, string> = { stock: 'Eine ganze Aktie', etf: 'Ein ganzer Anteil', crypto: 'Ein ganzer Bitcoin' };
 const ONE1: Record<string, string> = { stock: 'Eine Aktie', etf: 'Ein Anteil', crypto: 'Ein Bitcoin' };
 const PART: Record<string, string> = { stock: 'einer Aktie', etf: 'eines Anteils', crypto: 'eines Bitcoins' };
@@ -71,7 +74,14 @@ export function TradeSheet({ ask, onConfirm, onClose, onOpen }: {
   // Verschwindet die Seite mit offenem Fenster, gilt das Fenster als zu
   useEffect(() => () => { clearTimeout(timer.current); if (shown) cb.current.onOpen?.(false); }, []);
 
-  const back = useAnimatedStyle(() => ({ opacity: fade.value }));
+  // Ziehen nach unten am Griff oder an der Kopfzeile heißt Abbrechen (Regeln in Pull.tsx). Während nach dem Kauf das Häkchen kommt, nicht.
+  const live = useRef({ done });
+  live.current.done = done;
+  const pullClose = () => { if (!live.current.done) cb.current.onClose(); };
+  const pullW = usePullWeb(pullClose, { on: !!shown && !done, key: shown });
+  const pan = usePullNative(y, pullClose, { on: !!shown && !done, key: shown });
+  const ins = useSafeAreaInsets();
+  const back = useAnimatedStyle(() => ({ opacity: fade.value * (1 - Math.min(1, Math.max(0, y.value) / 600)) })); // wird beim Ziehen heller
   const card = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }], opacity: reduced ? fade.value : 1 }));
   const okLayer = useAnimatedStyle(() => ({ opacity: ok.value > 0 ? Math.min(1, ok.value * 1.6) : 0 }));
   const okIc = useAnimatedStyle(() => ({ transform: [{ scale: reduced ? 1 : 0.6 + 0.4 * ok.value }] }));
@@ -96,11 +106,16 @@ export function TradeSheet({ ask, onConfirm, onClose, onOpen }: {
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
-      <Animated.View style={[S.back, back]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Abbrechen" />
-      </Animated.View>
+      <PullRoot style={{ flex: 1 }}>
+      <View ref={pullW.dim} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        <Animated.View style={[S.back, back]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Abbrechen" />
+        </Animated.View>
+      </View>
       <View style={S.wrap} pointerEvents="box-none">
-        <Animated.View style={[S.card, card]}>
+        <View ref={pullW.sheet}>
+        <Animated.View style={[S.card, card, WEB && { paddingBottom: 22 + ins.bottom }]}>
+          <PullZone pan={pan} zone={pullW.zone} style={S.zone}>
           <View style={S.grip} />
           <View style={S.head}>
             <View style={[S.ic, !buy && { backgroundColor: C.tile2 }]}><Ionicons name={(buy ? 'cart' : 'cash') as any} size={24} color={buy ? C.onAccent : C.ink} /></View>
@@ -109,6 +124,7 @@ export function TradeSheet({ ask, onConfirm, onClose, onOpen }: {
               <Text style={S.h} numberOfLines={2}>{buy ? a.x.name : 'Alles von ' + a.x.name + ' verkaufen?'}</Text>
             </View>
           </View>
+          </PullZone>
 
           <View style={S.sum}>
             <View style={{ flex: 1 }}>
@@ -150,12 +166,15 @@ export function TradeSheet({ ask, onConfirm, onClose, onOpen }: {
             <Text style={S.okP}>{okText}</Text>
           </Animated.View>
         </Animated.View>
+        </View>
       </View>
+      </PullRoot>
     </Modal>
   );
 }
 
 const mk = () => StyleSheet.create({
+  zone: { marginTop: -10, paddingTop: 10, marginHorizontal: -20, paddingHorizontal: 20 }, // bis an den Rand der Karte greifbar
   back: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
   wrap: { flex: 1, justifyContent: 'flex-end' },
   card: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 20, paddingTop: 10, paddingBottom: Platform.OS === 'ios' ? 34 : 22, width: '100%', maxWidth: 560, alignSelf: 'center', borderWidth: 1, borderColor: C.line, overflow: 'hidden' },

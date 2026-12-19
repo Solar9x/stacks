@@ -4,8 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { Image, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text as RNText, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
-import { scheduleOnRN } from 'react-native-worklets';
+import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, prefs, setDark, setPref, sound, tryTheme } from '../lib/feedback';
 import { alpha, legible, mix, themeOf } from '../lib/themes';
 import { today } from '../lib/store';
@@ -23,6 +23,7 @@ import { FadeUp, FeedbackFx, SpringPressable, useFlash } from './Spring';
 import { AV_INFO, AvatarArt } from './AvatarArt';
 import { Grad, Halo, SceneFill } from './ThemeArt';
 import { BadgeEmblem, badgeInfo } from './BadgeArt';
+import { usePullNative, usePullWeb } from './Pull';
 
 // Runde Schrift (Nunito) für die ganze App
 // Zahl und Einheit bleiben zusammen: „3.000 €“ bricht nie vor dem € um
@@ -193,9 +194,11 @@ return <BadgeEmblem id={norm(id)} size={size} shine={shine} />;
 }
 // Das aktive Badge als kleine Pille neben dem Namen (Übersicht, Profil). Sie steht neben dem Avatar, nie darauf.
 // label = Name des Badges daneben. Episch und Legendär leuchten zart in ihrer Farbe.
-export function BadgeChip({ id, label, size = 24, shine }: { id: string; label?: boolean; size?: number; shine?: number }) {
+// label: true = Name immer zeigen, eine Zahl = so viele Pixel sind frei (dann nur, wenn der Name hineinpasst)
+export function BadgeChip({ id, label: room, size = 24, shine }: { id: string; label?: boolean | number; size?: number; shine?: number }) {
 const b = norm(id), info = badgeInfo(b);
 if (!info) return null;
+const label = typeof room === 'number' ? room >= info.n.length * 8 + 20 : !!room;
 const c = prefs.dark ? info.glow : info.color;
 return (
 <View accessible accessibilityLabel={'Dein Profil-Badge: ' + info.n} style={[x.bChip, label && { paddingRight: 11 }, { borderColor: alpha(c, info.tier >= 2 ? 0.75 : 0.45), backgroundColor: alpha(c, prefs.dark ? 0.1 : 0.12) }, info.tier >= 2 && { boxShadow: '0 0 ' + (info.tier === 3 ? 12 : 8) + 'px ' + alpha(c, prefs.dark ? 0.45 : 0.35) }]}>
@@ -748,33 +751,34 @@ const Btn = ({ t, go }: any) => <SpringPressable onPress={go} style={x.btn}><Tex
 // story = die Daily-Story-Ansicht (kommt aus MainApp, damit Stories.tsx und Extras.tsx sich nicht gegenseitig laden)
 // ranks = die Ränge-Ansicht (aus Ranks.tsx, ebenfalls über MainApp)
 // bosses/onBoss = Boss-Fights für den Entwickler-Modus (direkt starten)
-// Fenster der Kacheln (Shop, Ränge, Story ...): Schließen mit dem X oder durch Ziehen nach unten, beides ruft dasselbe onClose.
+// Fenster der Kacheln (Shop, Ränge, Story ...): Schließen mit dem X oder durch Ziehen nach unten, beides ruft dasselbe onClose (es darf auch zweimal kommen, es setzt nur zurück).
 // iOS zieht selbst (allowSwipeDismissal am Modal): Das System folgt dem Finger und federt zurück, wenn man zu kurz zieht.
-// Web und Android (pull): Griff und Kopfzeile lassen sich ziehen. Weit oder schnell genug nach unten schließt, sonst federt das Fenster sanft zurück.
-const IOS = Platform.OS === 'ios';
-function SheetFrame({ pull, onClose, top, children }: { pull: boolean; onClose: () => void; top: ReactNode; children: ReactNode }) {
+// Web und Android (pull): Griff und Kopfzeile lassen sich ziehen, Regeln und Kurve in Pull.tsx.
+const IOS = Platform.OS === 'ios', WEB = Platform.OS === 'web';
+function SheetFrame({ pull, open, onClose, top, children }: { pull: boolean; open: boolean; onClose: () => void; top: ReactNode; children: ReactNode }) {
 if (!pull) return <View style={x.sheet}>{top}{children}</View>;
-return <PullSheet onClose={onClose} top={top}>{children}</PullSheet>;
+return WEB ? <PullSheetWeb open={open} onClose={onClose} top={top}>{children}</PullSheetWeb> : <PullSheet onClose={onClose} top={top}>{children}</PullSheet>;
 }
+// Web, auch als App vom Home-Bildschirm: oben und unten Platz für Statusleiste und Home-Balken (env(safe-area-inset-*))
+// open: Geht dasselbe Fenster wieder auf, während es noch ausblendet (schnell wieder auf die Kachel getippt), steht es wieder oben statt unsichtbar unten.
+function PullSheetWeb({ open, onClose, top, children }: { open: boolean; onClose: () => void; top: ReactNode; children: ReactNode }) {
+const ins = useSafeAreaInsets();
+const p = usePullWeb(onClose, { slide: true, on: open });
+return (
+<View style={{ flex: 1 }}>
+<View ref={p.dim} pointerEvents="none" style={[StyleSheet.absoluteFill, x.pullDim]} />
+<View ref={p.sheet} style={[x.sheet, x.pullSheet, { paddingTop: 12 + ins.top, paddingBottom: 20 + ins.bottom }]}>
+<View ref={p.zone} style={x.pullZone}>{top}</View>
+{children}
+</View>
+</View>
+);
+}
+// Android
 function PullSheet({ onClose, top, children }: { onClose: () => void; top: ReactNode; children: ReactNode }) {
 const y = useSharedValue(0);
 const h = useWindowDimensions().height;
-const calm = useReducedMotion();
-const pan = usePanGesture({
-activeOffsetY: 6, // erst ab ein paar Pixeln nach unten, damit das X ein normaler Tipp bleibt
-failOffsetX: [-24, 24],
-onUpdate: (e) => { 'worklet'; y.value = Math.max(0, e.translationY); },
-onDeactivate: (e) => {
-'worklet';
-const v = e.velocityY;
-if (y.value > Math.min(160, h * 0.2) || v > 700) {
-if (calm) { scheduleOnRN(onClose); return; } // weniger Bewegung: gleich zu, ohne Wegrutschen
-y.value = withSpring(h, { duration: 300, dampingRatio: 1, velocity: v, overshootClamping: true }, (done) => { if (done) scheduleOnRN(onClose); });
-} else {
-y.value = withSpring(0, { duration: 400, dampingRatio: 0.9, velocity: v, overshootClamping: true }); // zu kurz gezogen: sanft zurück
-}
-},
-});
+const pan = usePullNative(y, onClose, { slide: true });
 const move = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
 const dim = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, y.value / h) }));
 return (
@@ -817,7 +821,7 @@ return (
 ))}
 </View>
 <Modal visible={!!sc} animationType="slide" presentationStyle={IOS ? 'pageSheet' : undefined} transparent={pull} allowSwipeDismissal={IOS} onRequestClose={close}>
-<SheetFrame pull={pull} onClose={close} top={<>{wide ? null : <View style={x.grab} />}<View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={close} style={x.close} accessibilityLabel="Schließen"><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View></>}>
+<SheetFrame pull={pull} open={!!sc} onClose={close} top={<>{wide ? null : <View style={x.grab} />}<View style={x.head}><Text style={x.h}>{sc ? names[sc] : ''}</Text><SpringPressable onPress={close} style={x.close} accessibilityLabel="Schließen"><Ionicons name="close" size={22} color={C.ink} /></SpringPressable></View></>}>
 <ScrollView showsVerticalScrollIndicator={false}>
 {sc === 'shop' && <Shop P={P} upd={upd} act={act} />}
 {sc === 'liga' && ranks}

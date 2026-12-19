@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <!-- viewport-fit=cover: env(safe-area-inset-*) liefert echte Werte für Statusleiste und Home-Balken (die App rückt selbst ein, SafeAreaView) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
     <!-- App-Icon und Name für „Zum Home-Bildschirm“ (iOS) und als installierbare Web-App (Android, Desktop) -->
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
@@ -27,6 +28,11 @@
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
         overflow: hidden;
+      }
+      /* Kein Zurückfedern der ganzen Seite (iPhone, App vom Home-Bildschirm): Ziehen und Wischen gehören der App */
+      html,
+      body {
+        overscroll-behavior: none;
       }
       /* These styles make the root element full-height */
       #root {

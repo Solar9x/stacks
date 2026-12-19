@@ -5,12 +5,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated as RNAnimated, Easing as RNEasing, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { Text } from './Extras';
 import { FadeUp, SpringPressable as Tap } from './Spring';
 import { Segmented } from './ui';
+import { PullRoot, PullZone, usePullNative, usePullWeb } from './Pull';
 import { C, feedback, onStyles } from '../lib/feedback';
 import * as Dr from '../lib/drills';
 
@@ -35,20 +36,33 @@ export function DrillOffer({ id, solved, onStart, onLater }: { id: string | null
       return () => clearTimeout(t);
     }
   }, [meta?.id]);
-  const back = useAnimatedStyle(() => ({ opacity: fade.value }));
+  // Ziehen nach unten am Griff heißt „Später“ (Regeln in Pull.tsx)
+  const later = useRef(onLater);
+  later.current = onLater;
+  const pullClose = () => later.current();
+  const pullW = usePullWeb(pullClose, { on: !!shown, key: shown });
+  const pan = usePullNative(y, pullClose, { on: !!shown, key: shown });
+  const ins = useSafeAreaInsets();
+  const back = useAnimatedStyle(() => ({ opacity: fade.value * (1 - Math.min(1, Math.max(0, y.value) / 560)) })); // wird beim Ziehen heller
   const card = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   if (!shown) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onLater} statusBarTranslucent>
-      <Animated.View style={[O.back, back]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onLater} accessibilityLabel="Später" />
-      </Animated.View>
+      <PullRoot style={{ flex: 1 }}>
+      <View ref={pullW.dim} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        <Animated.View style={[O.back, back]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onLater} accessibilityLabel="Später" />
+        </Animated.View>
+      </View>
       <View style={O.wrap} pointerEvents="box-none">
-        <Animated.View style={[O.card, card]}>
+        <View ref={pullW.sheet}>
+        <Animated.View style={[O.card, card, Platform.OS === 'web' && { paddingBottom: 22 + ins.bottom }]}>
+          <PullZone pan={pan} zone={pullW.zone} style={O.zone}>
           <View style={O.grip} />
           <View style={O.ic}><Ionicons name={shown.icon as any} size={30} color={C.onAccent} /></View>
           <Text style={O.k}>DAS KANNST DU GLEICH AUSPROBIEREN</Text>
           <Text style={O.h}>Direkt in einer Mini-Simulation testen?</Text>
+          </PullZone>
           <Text style={O.p}>{shown.teaser}</Text>
           <View style={O.chips}>
             <Chip icon="time-outline" t="1 Minute" />
@@ -65,7 +79,9 @@ export function DrillOffer({ id, solved, onStart, onLater }: { id: string | null
             </Tap>
           </View>
         </Animated.View>
+        </View>
       </View>
+      </PullRoot>
     </Modal>
   );
 }
@@ -675,6 +691,7 @@ const mkO = () => StyleSheet.create({
   wrap: { flex: 1, justifyContent: 'flex-end' },
   card: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 22, paddingTop: 10, paddingBottom: Platform.OS === 'ios' ? 34 : 22, alignItems: 'center', width: '100%', maxWidth: 560, alignSelf: 'center', borderWidth: 1, borderColor: C.line },
   grip: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 18 },
+  zone: { alignSelf: 'stretch', alignItems: 'center', marginTop: -10, paddingTop: 10, marginHorizontal: -22, paddingHorizontal: 22 }, // Griff und Überschrift: hier zieht man
   ic: { width: 64, height: 64, borderRadius: 22, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   k: { color: C.mute, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16 },
   h: { color: C.ink, fontSize: 24, fontWeight: '900', letterSpacing: -0.5, textAlign: 'center', marginTop: 6 },
