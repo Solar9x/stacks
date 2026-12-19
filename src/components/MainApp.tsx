@@ -772,7 +772,7 @@ return (
 <View style={{ flex: 1 }}>
 {!wide && <MobileBar title={navProps.active ? NAV_LABEL[navProps.active] : 'Divito'} onOpen={() => setDrawer(true)} right={tab === 'learn' && scr === 'home' ? <RankPill P={P} onPress={openRanks} /> : null} />}
 <ScreenFade k={fadeKey}>
-<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: !wide && scr === 'home' ? 112 : 56, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">{Array.isArray(body) ? body : <><TopGlow color={C.glow} a={C.glowA} />{body}</>}</ScrollView>
+<ScrollView key={fadeKey} ref={scrollRef} scrollEnabled={!drawer} stickyHeaderIndices={tab === 'learn' && scr === 'home' ? [7] : undefined} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={64} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: !wide && scr === 'home' ? 112 : 56, width: '100%', maxWidth: 760, alignSelf: 'center' }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{Array.isArray(body) ? body : <><TopGlow color={C.glow} a={C.glowA} />{body}</>}</ScrollView>
 </ScreenFade>
 {!wide && scr === 'home' && <BottomTabs active={tab === 'depot' ? 'depot' : tab === 'markets' ? 'markets' : 'learn'} onSelect={go} />}
 {!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}

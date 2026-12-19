@@ -1,7 +1,7 @@
 'use no memo';
 // Echte Kurse ohne Konto: 15 bekannte Werte, eine einfache Aktienseite und ein Spielgeld-Depot auf dem Gerät.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Image, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SvgXml } from 'react-native-svg';
 import { Text } from './Extras';
@@ -36,6 +36,10 @@ type Props = {
 const lessonTitle = (id: string) => LESSONS.find((l) => l.id === id)?.title ?? 'Lektion';
 const chapterNo = (id: string) => CHAPTERS.findIndex((c) => c.lessons.includes(id)) + 1;
 const AMOUNTS = [50, 100, 250, 500];
+// Eigener Betrag: nur Ziffern und ein Komma (oder Punkt), höchstens zwei Stellen dahinter
+const cleanAmt = (t: string) => { const m = t.replace(/[^0-9.,]/g, '').match(/^(\d{0,6})([.,]\d{0,2})?/); return m ? m[1] + (m[2] ?? '') : ''; };
+const amtOf = (t: string) => { const v = Number(t.replace(',', '.')); return t && Number.isFinite(v) ? Math.round(v * 100) / 100 : null; };
+const deAmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2)).replace('.', ',');
 const KINDS: [R.Starter['kind'], string, string][] = [
   ['stock', 'Aktien', 'Jede ist ein Stück von einer einzelnen Firma.'],
   ['etf', 'ETFs', 'Jeder ist ein Paket aus vielen Firmen.'],
@@ -284,6 +288,8 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
   const [tries, setTries] = useState(0);
   const [msg, setMsg] = useState<{ title: string; text: string; bad?: boolean } | null>(null);
   const [ask, setAsk] = useState<TradeAsk | null>(null); // offenes Kauf- oder Verkaufs-Fenster
+  const [amt, setAmt] = useState(''); // eigener Betrag, so wie getippt
+  const [typing, setTyping] = useState(false);
   useEffect(() => {
     let on = true;
     setH(null);
@@ -310,11 +316,17 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
   const isOpen = r?.ok ? r.quote.isMarketOpen : null;
   // Kaufen und Verkaufen laufen über das Fenster unten (TradeSheet): erst erklären, dann bestätigen
   const doBuy = (eur: number) => { if (!tradeOk) return; setMsg(null); setAsk({ side: 'buy', x, eur, sh: eur / px!, px: px!, have: own?.sh || 0 }); };
+  const typed = amtOf(amt);
+  const typedErr = typed === null ? null : typed < R.MIN_ORDER ? 'Mindestens 1 €.' : typed > dep.cash + 0.001 ? 'So viel Spielgeld hast du nicht frei.' : null;
+  const typedOk = typed !== null && !typedErr;
+  const maxEur = Math.floor(dep.cash * 100 + 1e-6) / 100; // alles Freie, auf den Cent abgerundet
+  const buyTyped = () => { if (typedOk) doBuy(typed); };
   const doSell = () => { if (!tradeOk || !own || worth === null) return; setMsg(null); setAsk({ side: 'sell', x, eur: worth, sh: own.sh, px: px!, cost: own.cost }); };
   const confirmTrade = (a: TradeAsk): string | null => {
     const res = a.side === 'buy' ? R.buy(dep, k, a.eur, a.px) : R.sell(dep, k, 'all', a.px);
     if (!res.ok) return res.err;
     onDepot(res.d);
+    if (a.side === 'buy') setAmt('');
     setMsg(a.side === 'buy' ? L.buyNote(x, a.eur, a.eur / a.px, isOpen) : L.sellNote(x, a.cost ?? a.eur, a.eur));
     return null;
   };
@@ -395,6 +407,22 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
               </View>
             ))}
           </View>
+          {/* Eigener Betrag, z. B. der Rest von 76,94 €. Max trägt alles Freie ein, Kaufen öffnet dasselbe Fenster wie die Knöpfe oben. */}
+          <View style={s.ownRow}>
+            <View style={[s.field, typing && { borderColor: C.accent }, !!typedErr && { borderColor: C.coral }]}>
+              <TextInput value={amt} onChangeText={(t) => setAmt(cleanAmt(t))} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} onSubmitEditing={buyTyped}
+                placeholder="Eigener Betrag" placeholderTextColor={C.mute} keyboardType="decimal-pad" inputMode="decimal" returnKeyType="done" maxLength={9}
+                style={s.input} accessibilityLabel="Eigener Betrag in Euro" />
+              <Text style={s.eur}>€</Text>
+            </View>
+            <View style={maxEur < R.MIN_ORDER ? { opacity: 0.4 } : undefined}>
+              <Tap onPress={() => setAmt(deAmt(maxEur))} disabled={maxEur < R.MIN_ORDER} style={s.chip} accessibilityLabel={'Alles Freie eintragen: ' + money(maxEur)}><Text style={s.chipT}>Max</Text></Tap>
+            </View>
+            <View style={typedOk ? undefined : { opacity: 0.4 }}>
+              <Tap onPress={buyTyped} disabled={!typedOk} style={[s.chip, s.buyChip]} accessibilityLabel={typedOk ? 'Für ' + money(typed) + ' kaufen' : 'Kaufen, erst einen Betrag eintragen'}><Text style={[s.chipT, { color: C.onAccent }]}>Kaufen</Text></Tap>
+            </View>
+          </View>
+          {typedErr ? <Text style={s.fieldErr}>{typedErr}</Text> : null}
           {own ? <Btn t="Alles verkaufen" alt go={doSell} /> : null}
         </>
       )}
@@ -472,6 +500,12 @@ const mk = () => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { backgroundColor: C.tile, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 10, minWidth: 68, alignItems: 'center', borderWidth: 1, borderColor: C.line }, // vier passen auch auf schmale Handys in eine Zeile
   chipT: { fontSize: 16, fontWeight: '800', color: C.ink },
+  ownRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: C.tile, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12 },
+  input: { flex: 1, minWidth: 0, paddingVertical: 10, fontSize: 16, fontFamily: 'Nunito_800ExtraBold', color: C.ink, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) }, // Fokus zeigt der Rand des Felds
+  eur: { fontSize: 16, fontWeight: '800', color: C.mute, marginLeft: 4 },
+  buyChip: { backgroundColor: C.accent, borderColor: C.accent },
+  fieldErr: { color: C.coral, fontSize: 13, fontWeight: '700', marginTop: 6 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingVertical: 6 },
   backT: { fontSize: 15, fontWeight: '700', color: C.ink },
   lock: { width: 84, height: 84, borderRadius: 28, backgroundColor: C.deep, alignItems: 'center', justifyContent: 'center' },
