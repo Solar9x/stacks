@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
 import { Animated as RN, AppState, Dimensions, Easing, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, GoldMedal, Icon, onGlass, TONES } from './Icon';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Choice, Text } from './Extras';
 import { PopIn, SpringPressable } from './Spring';
@@ -34,7 +34,6 @@ const untilMidnight = () => {
   const min = Math.max(1, Math.round((m.getTime() - n.getTime()) / 60000)), h = Math.floor(min / 60);
   return h > 0 ? h + ' Std. ' + (min % 60) + ' Min.' : min + ' Min.';
 };
-const RAYS = Array.from({ length: 12 }, (_, i) => i * 15);
 
 // Farbverlauf als Hintergrund (mit react-native-svg, ohne Zusatzpaket)
 function Grad({ c }: { c: [string, string] }) {
@@ -79,28 +78,24 @@ function Blobs() {
   );
 }
 
-// Großes Symbol, das schwebt, mit einem Ring, der pulsiert
-function Bubble({ icon, size = 120 }: { icon: string; size?: number }) {
+// Großes Symbol auf einer Glaskachel in der Farbe der Story. Es schwebt ganz leicht.
+function Bubble({ icon, color }: { icon: string; color: string }) {
   const v = useRef(new RN.Value(0)).current;
   useEffect(() => {
-    const t = (to: number) => RN.timing(v, { toValue: to, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND });
+    const t = (to: number) => RN.timing(v, { toValue: to, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: ND });
     const loop = RN.loop(RN.sequence([t(1), t(0)]));
     loop.start();
     return () => loop.stop();
   }, []);
-  const box = size * 1.4;
   return (
-    <View style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}>
-      <RN.View style={{ position: 'absolute', width: box, height: box, borderRadius: box / 2, borderWidth: 2, borderColor: 'rgba(255,255,255,0.4)', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0.1] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.78, 1.02] }) }] }} />
-      <RN.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [4, -8] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] }) }] }}>
-        <View style={[S.bubble, { width: size, height: size, borderRadius: size / 2 }]}><Ionicons name={icon as any} size={Math.round(size * 0.5)} color="#fff" /></View>
-      </RN.View>
-    </View>
+    <RN.View style={{ marginVertical: 26, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [2, -4] }) }] }}>
+      <GlassTile icon={icon} tone={onGlass(color)} size={112} style={S.bubble} />
+    </RN.View>
   );
 }
 
 const Chip = ({ k }: { k: string }) => (
-  <Rise><View style={S.chip}><Ionicons name={KIND[k][0] as any} size={15} color="#fff" /><Text style={S.chipT}>{KIND[k][1]}</Text></View></Rise>
+  <Rise><View style={S.chip}><Icon name={KIND[k][0]} size={15} color="#fff" /><Text style={S.chipT}>{KIND[k][1]}</Text></View></Rise>
 );
 
 // „Mythos“ oder „Fakt“ knallt wie ein Stempel auf die Karte
@@ -109,7 +104,7 @@ function Stamp({ myth }: { myth: boolean }) {
   useEffect(() => { RN.spring(v, { toValue: 1, friction: 5, tension: 160, useNativeDriver: ND }).start(); }, []);
   return (
     <RN.View style={[S.stamp, { backgroundColor: myth ? '#EF5A45' : '#1F9D6B', opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [2.4, 1] }) }, { rotate: '-7deg' }] }]}>
-      <Ionicons name={myth ? 'close-circle' : 'checkmark-circle'} size={28} color="#fff" />
+      <Icon name={myth ? 'close-circle' : 'checkmark-circle'} size={28} color="#fff" />
       <Text style={S.stampT}>{myth ? 'Mythos' : 'Fakt'}</Text>
     </RN.View>
   );
@@ -121,7 +116,7 @@ function Myth({ s }: { s: Extract<StorySlide, { k: 'myth' }> }) {
     <View style={S.body}>
       <Chip k="myth" />
       <Rise d={120} style={S.claim}>
-        <Ionicons name="chatbubble-ellipses" size={26} color="rgba(255,255,255,0.8)" />
+        <Icon name="chatbubble-ellipses" size={26} color="rgba(255,255,255,0.8)" />
         <Text style={S.claimT}>„{s.claim}“</Text>
       </Rise>
       {shown ? <Stamp myth={s.myth} /> : <Rise d={400}><Text style={S.think}>Was meinst du?</Text></Rise>}
@@ -154,12 +149,12 @@ function Count({ to, dec = 0, pre = '', post = '' }: { to: number; dec?: number;
   );
 }
 
-function Slide({ s }: { s: StorySlide }) {
+function Slide({ s, color }: { s: StorySlide; color: string }) {
   if (s.k === 'myth') return <Myth s={s} />;
   if (s.k === 'fact') return (
     <View style={S.body}>
       <Chip k="fact" />
-      <PopIn><Bubble icon={s.icon} /></PopIn>
+      <PopIn><Bubble icon={s.icon} color={color} /></PopIn>
       <Rise d={180}><Text style={S.h}>{s.t}</Text></Rise>
       <Rise d={340}><Text style={S.p}>{s.x}</Text></Rise>
     </View>
@@ -169,7 +164,7 @@ function Slide({ s }: { s: StorySlide }) {
       <Chip k="calc" />
       <Rise d={100}><Text style={S.h2}>{s.t}</Text></Rise>
       <Rise d={220} style={S.calcFrom}><Text style={S.calcFromT}>{s.a}</Text></Rise>
-      <Rise d={340}><Ionicons name="arrow-down" size={30} color="rgba(255,255,255,0.85)" style={{ marginVertical: 6 }} /></Rise>
+      <Rise d={340}><Icon name="arrow-down" size={30} color="rgba(255,255,255,0.85)" style={{ marginVertical: 6 }} /></Rise>
       <PopIn><Count to={s.b} dec={s.dec} pre={s.pre} post={s.post} /></PopIn>
       <Rise d={900}><Text style={S.p}>{s.x}</Text></Rise>
     </View>
@@ -181,7 +176,7 @@ function Slide({ s }: { s: StorySlide }) {
       <View style={{ alignSelf: 'stretch', marginTop: 6 }}>
         {s.items.map((t, k) => (
           <Rise key={k} d={350 + k * 320} style={S.tipRow}>
-            <View style={S.tipIc}><Ionicons name="checkmark" size={18} color="#10201A" /></View>
+            <View style={S.tipIc}><Icon name="checkmark" size={18} color="#fff" /></View>
             <Text style={S.tipT}>{t}</Text>
           </Rise>
         ))}
@@ -204,32 +199,24 @@ function Seg({ st, ms }: { st: number; ms: number }) {
   return <View style={S.seg}><RN.View style={[S.segF, { width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} /></View>;
 }
 
-// Ende: Pokal mit Strahlen, Bonus und wann die nächste Story kommt
+// Ende: Medaille, Bonus und wann die nächste Story kommt
 function Done({ earned, next, onAgain }: { earned: { xp: number; coins: number } | null; next: string; onAgain: () => void }) {
-  const rays = useRef(new RN.Value(0)).current;
   const [, tick] = useState(0);
   useEffect(() => {
-    const loop = RN.loop(RN.timing(rays, { toValue: 1, duration: 9000, easing: Easing.linear, useNativeDriver: ND }));
-    loop.start();
     const id = setInterval(() => tick((n) => n + 1), 30000); // Countdown bis Mitternacht aktuell halten
-    return () => { loop.stop(); clearInterval(id); };
+    return () => clearInterval(id);
   }, []);
   const got = !!earned && (earned.xp > 0 || earned.coins > 0);
   return (
     <View style={S.body}>
-      <View style={S.trophyBox}>
-        <RN.View pointerEvents="none" style={[S.rays, { transform: [{ rotate: rays.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}>
-          {RAYS.map((r) => <View key={r} style={[S.ray, { transform: [{ rotate: r + 'deg' }] }]} />)}
-        </RN.View>
-        <PopIn><View style={S.trophy}><Ionicons name="trophy" size={56} color="#fff" /></View></PopIn>
-      </View>
+      <PopIn><GoldMedal size={108} /></PopIn>
       <Rise d={150}><Text style={S.h}>Story geschafft!</Text></Rise>
       {got && earned ? (
-        <PopIn style={S.gain}><Ionicons name="sparkles" size={18} color="#3A1C00" /><Text style={S.gainT}>+{earned.xp} XP und +{earned.coins} Münzen</Text></PopIn>
+        <PopIn style={S.gain}><Icon name="flash" size={18} color={TONES.gold} /><Text style={S.gainT}>+{earned.xp} XP und +{earned.coins} Münzen</Text></PopIn>
       ) : (
         <Rise d={250}><Text style={S.p}>Den Tagesbonus hast du heute schon bekommen.</Text></Rise>
       )}
-      <Rise d={380} style={S.nextBox}><Ionicons name="time" size={17} color="#fff" /><Text style={S.nextT}>Neue Story in {untilMidnight()}</Text></Rise>
+      <Rise d={380} style={S.nextBox}><Icon name="time" size={17} color="#fff" /><Text style={S.nextT}>Neue Story in {untilMidnight()}</Text></Rise>
       <Rise d={480}><Text style={S.teaser}>Morgen: {next}</Text></Rise>
       <Rise d={560} style={{ alignSelf: 'stretch' }}>
         <SpringPressable onPress={onAgain} style={S.wbtn}><Text style={S.wbtnT}>Nochmal ansehen</Text></SpringPressable>
@@ -273,7 +260,7 @@ export function Stories({ act, P }: { act: any; P?: any }) {
     setI(0); setPick(keptPick(day)); setEarned(null); setPrev(null);
   }, [day]);
 
-  const colsFor = (k: number): [string, string] => (k < N ? (k % 2 ? [story.c[1], story.c[0]] : story.c) : k === Q ? ['#10201A', story.c[1]] : ['#E8A100', '#EF5A45']);
+  const colsFor = (k: number): [string, string] => (k < N ? (k % 2 ? [story.c[1], story.c[0]] : story.c) : k === Q ? ['#10201A', story.c[1]] : ['#5C3E05', '#8A2D1E']);
 
   // Kartenwechsel: Inhalt gleitet raus, die Farbe blendet über, der neue Inhalt gleitet von der Gegenseite rein
   const go = (n: number, dir: number) => {
@@ -359,22 +346,22 @@ export function Stories({ act, P }: { act: any; P?: any }) {
       </View>
       <View style={S.top}>
         {i === Q ? (
-          <Pressable onPress={() => nav(N - 1)} hitSlop={12} style={S.topIc} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={20} color="#fff" /></Pressable>
+          <Pressable onPress={() => nav(N - 1)} hitSlop={12} style={S.topIc} accessibilityLabel="Zurück"><Icon name="chevron-back" size={20} color="#fff" /></Pressable>
         ) : (
-          <View style={S.topIc}><Ionicons name={story.icon as any} size={18} color="#fff" /></View>
+          <View style={[S.topIc, { borderRadius: 11 }]}><Icon name={story.icon} size={18} color="#fff" /></View>
         )}
         <View style={{ flex: 1 }}>
           <Text style={S.topT} numberOfLines={1}>{story.title}</Text>
           <Text style={S.topD} numberOfLines={1}>{dateLabel()}</Text>
         </View>
-        {doneToday ? <View style={S.doneTag} accessibilityLabel="Tagesbonus geholt"><Ionicons name="checkmark" size={13} color="#fff" /><Text style={S.doneTagT}>Bonus</Text></View> : null}
+        {doneToday ? <View style={S.doneTag} accessibilityLabel="Tagesbonus geholt"><Icon name="checkmark" size={13} color="#fff" /><Text style={S.doneTagT}>Bonus</Text></View> : null}
       </View>
 
       {/* Die äußere Ebene bleibt stehen (an ihr hängen drag und fade, sonst würde React Native die Animation anhalten),
           die innere wird pro Karte neu aufgebaut, damit die Einblend-Effekte jedes Mal neu starten. */}
       <RN.View style={[S.slide, { opacity: fade, transform: [{ translateX: drag }] }]}>
         <View key={day + '-' + i} style={{ flex: 1 }}>
-        {i < N ? <Slide s={story.slides[i]} /> : null}
+        {i < N ? <Slide s={story.slides[i]} color={story.c[0]} /> : null}
         {i === Q ? (
           <ScrollView ref={qScroll} contentContainerStyle={S.qbody} showsVerticalScrollIndicator={false}>
             <Chip k="q" />
@@ -390,13 +377,13 @@ export function Stories({ act, P }: { act: any; P?: any }) {
             ))}
             {over ? (
               <PopIn style={S.okBox}>
-                <View style={S.okRow}><Ionicons name={solved ? 'checkmark-circle' : 'heart-dislike'} size={22} color={solved ? '#fff' : '#FFD1CA'} /><Text style={S.okH}>{solved ? 'Richtig!' : 'Leider falsch.' + (hv.inf ? '' : ' -1 Leben')}</Text></View>
+                <View style={S.okRow}><Icon name={solved ? 'checkmark-circle' : 'heart-dislike'} size={22} color={solved ? '#fff' : '#FFD1CA'} /><Text style={S.okH}>{solved ? 'Richtig!' : 'Leider falsch.' + (hv.inf ? '' : ' -1 Leben')}</Text></View>
                 <Text style={S.okP}>{solved ? q.why : whyAfterMiss(q.why)}</Text>
                 <SpringPressable onPress={finish} style={S.wbtn}><Text style={S.wbtnT}>Story abschließen</Text></SpringPressable>
               </PopIn>
             ) : blocked ? (
               <PopIn style={S.noLives}>
-                <Ionicons name="heart-dislike" size={22} color="#fff" />
+                <Icon name="heart-dislike" size={22} color="#fff" />
                 <Text style={S.noLivesT}>Keine Leben mehr. Die Frage ist gerade gesperrt. Alle 15 Minuten kommt ein Leben zurück, oder du füllst sie im Shop mit Münzen auf.</Text>
               </PopIn>
             ) : null}
@@ -438,27 +425,27 @@ const mkS = () => StyleSheet.create({
   body: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 34 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.22)', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, alignSelf: 'center' },
   chipT: { color: '#fff', fontWeight: '800', fontSize: 13.5 },
-  bubble: { backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center' },
+  bubble: { shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
   h: { color: '#fff', fontSize: 30, fontWeight: '900', letterSpacing: -0.8, textAlign: 'center', marginTop: 4 },
   h2: { color: '#fff', fontSize: 24, fontWeight: '900', letterSpacing: -0.5, lineHeight: 30, textAlign: 'center', marginTop: 14 },
   p: { color: 'rgba(255,255,255,0.95)', fontSize: 18, lineHeight: 26, textAlign: 'center', marginTop: 10, fontWeight: '600' },
-  claim: { alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 24, padding: 18, marginTop: 18, alignItems: 'center', gap: 8 },
+  claim: { alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 18, marginTop: 18, alignItems: 'center', gap: 8 },
   claimT: { color: '#fff', fontSize: 22, fontWeight: '900', lineHeight: 29, textAlign: 'center' },
   think: { color: 'rgba(255,255,255,0.82)', fontSize: 15.5, fontWeight: '800', marginTop: 20 },
-  stamp: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 18, marginTop: 18, borderWidth: 3, borderColor: 'rgba(255,255,255,0.85)' },
+  stamp: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 18, marginTop: 18, marginBottom: 8, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' },
   stampT: { color: '#fff', fontSize: 24, fontWeight: '900', letterSpacing: 0.3 },
   calcFrom: { backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 16, marginTop: 14 },
   calcFromT: { color: '#fff', fontSize: 17.5, fontWeight: '800', textAlign: 'center' },
   unit: { color: '#fff', fontSize: 24, fontWeight: '900', marginTop: -4 },
   big: { color: '#fff', fontSize: 54, fontWeight: '900', letterSpacing: -2, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.25)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 4 } },
   tipRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 18, padding: 12, marginTop: 10 },
-  tipIc: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  tipIc: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.28)', alignItems: 'center', justifyContent: 'center' },
   tipT: { flex: 1, color: '#fff', fontSize: 16.5, fontWeight: '800', lineHeight: 22 },
   zones: { position: 'absolute', top: 76, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
   hint: { position: 'absolute', bottom: 12, left: 0, right: 0, textAlign: 'center', color: 'rgba(255,255,255,0.65)', fontSize: 12.5, fontWeight: '700' },
   qbody: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingTop: 6, paddingBottom: 22 },
   qh: { color: '#fff', fontSize: 21, fontWeight: '900', lineHeight: 27, letterSpacing: -0.4, textAlign: 'center', marginTop: 10, marginBottom: 2 },
-  okBox: { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 20, padding: 14, marginTop: 14 },
+  okBox: { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 22, padding: 14, marginTop: 14 },
   okRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   okH: { color: '#fff', fontSize: 18, fontWeight: '900' },
   okP: { color: 'rgba(255,255,255,0.92)', fontSize: 15.5, lineHeight: 21, marginTop: 4, fontWeight: '600' },
@@ -466,12 +453,8 @@ const mkS = () => StyleSheet.create({
   noLivesT: { flex: 1, color: '#fff', fontSize: 14.5, fontWeight: '800', lineHeight: 20 },
   wbtn: { backgroundColor: '#fff', borderRadius: 18, paddingVertical: 14, alignItems: 'center', marginTop: 14 },
   wbtnT: { color: '#10201A', fontWeight: '900', fontSize: 17 },
-  trophyBox: { width: 200, height: 150, alignItems: 'center', justifyContent: 'center' },
-  rays: { position: 'absolute', width: 220, height: 220, alignItems: 'center', justifyContent: 'center' },
-  ray: { position: 'absolute', width: 9, height: 220, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.16)' },
-  trophy: { width: 108, height: 108, borderRadius: 54, backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 3, borderColor: 'rgba(255,255,255,0.5)', alignItems: 'center', justifyContent: 'center' },
-  gain: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFE38A', borderRadius: 99, paddingVertical: 9, paddingHorizontal: 16, marginTop: 12 },
-  gainT: { color: '#3A1C00', fontWeight: '900', fontSize: 15.5 },
+  gain: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 99, paddingVertical: 9, paddingHorizontal: 16, marginTop: 12 },
+  gainT: { color: '#fff', fontWeight: '900', fontSize: 15.5 },
   nextBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.2)', borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14, marginTop: 14 },
   nextT: { color: '#fff', fontWeight: '800', fontSize: 14.5 },
   teaser: { color: 'rgba(255,255,255,0.85)', fontSize: 14.5, fontWeight: '700', marginTop: 8, textAlign: 'center' },

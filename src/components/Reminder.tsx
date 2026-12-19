@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { Text, Toggle } from './Extras';
 import { SpringPressable as Tap } from './Spring';
 import { C, onStyles } from '../lib/feedback';
@@ -40,7 +40,7 @@ export function ReminderRow({ streak }: { streak: number }) {
   return (
     <View>
       <View style={R.row}>
-        <Ionicons name="notifications" size={24} color={C.green} />
+        <Icon name="notifications" size={24} color={C.green} />
         <View style={{ flex: 1 }}>
           <Text style={R.rn}>Streak-Erinnerung</Text>
           <Text style={R.rd}>Eine Nachricht, bevor deine Serie reißt</Text>
@@ -50,7 +50,7 @@ export function ReminderRow({ streak }: { streak: number }) {
 
       {blocked ? (
         <View style={R.warn}>
-          <Ionicons name="alert-circle" size={22} color={C.coral} />
+          <Icon name="alert-circle" size={22} color={C.coral} />
           <View style={{ flex: 1 }}>
             <Text style={R.warnT}>Benachrichtigungen sind für Divito ausgeschaltet.  Erlaube sie in den Einstellungen deines Handys.</Text>
             <Tap onPress={() => Linking.openSettings()} style={R.warnBtn}><Text style={R.warnBtnT}>Einstellungen öffnen</Text></Tap>
@@ -62,9 +62,9 @@ export function ReminderRow({ streak }: { streak: number }) {
         <View style={R.card}>
           <Text style={R.cl}>UHRZEIT</Text>
           <View style={R.step}>
-            <Tap onPress={() => shift(-15)} style={R.sq}><Ionicons name="remove" size={24} color={C.ink} /></Tap>
+            <Tap onPress={() => shift(-15)} style={R.sq}><Icon name="remove" size={24} color={C.ink} /></Tap>
             <Text style={R.time}>{timeLabel(r)}</Text>
-            <Tap onPress={() => shift(15)} style={R.sq}><Ionicons name="add" size={24} color={C.ink} /></Tap>
+            <Tap onPress={() => shift(15)} style={R.sq}><Icon name="add" size={24} color={C.ink} /></Tap>
           </View>
           <View style={R.chips}>
             {QUICK.map(([h, m]) => {

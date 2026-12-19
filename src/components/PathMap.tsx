@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Dot, Emblem, GlassTile, Icon, matOf, onGlass } from './Icon';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
@@ -25,7 +25,7 @@ export function ChapterTabs({ chapters, stats, activeId, onSelect }: { chapters:
         return (
           <Tap key={c.id} onPress={() => onSelect(c.id)} style={[PM.tab, on && { backgroundColor: c.color, borderColor: c.edge }, !st.open && !on && { opacity: 0.55 }]}>
             <View style={PM.tabTop}>
-              <Ionicons name={(fin ? 'checkmark-circle' : !st.open ? 'lock-closed' : c.icon) as any} size={16} color={on ? ink : fin ? C.mint : C.mute} />
+              <Icon name={fin ? 'checkmark-circle' : !st.open ? 'lock-closed' : c.icon} size={16} color={on ? ink : fin ? C.green : C.mute} />
               <Text style={[PM.tabT, on && { color: ink }]} numberOfLines={1}>Kapitel {i + 1}</Text>
             </View>
             <Text style={[PM.tabS, on && { color: alpha(ink, 0.88) }]} numberOfLines={1}>{st.done} von {st.total}</Text>
@@ -41,13 +41,13 @@ export function NextBanner({ icon, label, title, sub, onPress }: { icon: string;
   return (
     <Tap onPress={onPress} style={PM.next}>
       <Grad colors={C.cta} dir="xy" radius={20} />
-      <View style={PM.nextIc}><Ionicons name={icon as any} size={28} color={C.lime} /></View>
+      <GlassTile icon={icon} size={54} />
       <View style={{ flex: 1 }}>
         <Text style={PM.nextL}>{label}</Text>
         <Text style={PM.nextT} numberOfLines={2}>{title}</Text>
         <Text style={PM.nextS} numberOfLines={2}>{sub}</Text>
       </View>
-      <View style={PM.nextGo}><Ionicons name="arrow-forward" size={22} color={C.lime} /></View>
+      <GlassTile round icon="arrow-forward" size={42} />
     </Tap>
   );
 }
@@ -60,7 +60,7 @@ export function ChapterBanner({ ch, n, stat }: { ch: Chapter; n: number; stat: C
     <View style={[PM.banner, { backgroundColor: ch.color }]}>
       <Grad colors={[ch.color, ch.color, ch.edge]} dir="xy" radius={22} />
       <View style={PM.bnRow}>
-        <View style={[PM.bnIc, soft]}><Ionicons name={ch.icon as any} size={26} color={ink} /></View>
+        <GlassTile icon={ch.icon} tone={onGlass(ch.color)} size={52} />
         <View style={{ flex: 1 }}>
           <Text style={[PM.bnK, { color: alpha(ink, 0.88) }]}>KAPITEL {n}</Text>
           <Text style={[PM.bnT, { color: ink }]}>{ch.n}</Text>
@@ -74,23 +74,20 @@ export function ChapterBanner({ ch, n, stat }: { ch: Chapter; n: number; stat: C
 }
 
 // ---------- Aussehen der Knoten ----------
-type Face = { bg: string; bc: string; edge: string; icon: string; ic: string; op: number; chip: number };
-// Farben des gerade gezeigten Kapitels (wird von PathMap gesetzt): c = Fläche, e = Kante, ink = Symbol darauf,
-// line = dieselbe Farbe, aber so hell oder dunkel, dass man Linien und Symbole auch auf der Seite gut sieht
-const PCOL = { c: '', e: '', ink: '', line: '' };
-function face(nd: PNode): Face {
-  const col = PCOL.c, ed = PCOL.e, ink = PCOL.ink, line = PCOL.line;
-  const dim: Face = { bg: C.tile, bc: C.tile3, edge: C.tile3, icon: 'lock-closed', ic: C.mute, op: 0.8, chip: 0.6 };
+// Farben des gerade gezeigten Kapitels (wird von PathMap gesetzt): glass = auf dem dunklen Glas der Knoten,
+// line = so hell oder dunkel, dass man Linien auch auf der Seite gut sieht
+const PCOL = { glass: '', line: '' };
+// Geschafft und gerade dran: Medaille in der Kapitelfarbe. Frei: dunkles Glas. Gesperrt: grau mit Schloss.
+// Eine Truhe, die wartet, ist aus Gold, ein wartender Boss rot.
+function Face({ nd, size }: { nd: PNode; size: number }) {
   switch (nd.state) {
-    case 'done': return { bg: col, bc: col, edge: ed, icon: 'checkmark', ic: ink, op: 1, chip: 1 };
-    case 'current': return { bg: col, bc: col, edge: ed, icon: nd.icon, ic: ink, op: 1, chip: 1 };
-    case 'open': return { bg: C.card, bc: line, edge: line, icon: nd.icon, ic: line, op: 1, chip: 1 };
-    case 'soon': return { ...dim, icon: 'hourglass' };
-    case 'ready': return nd.kind === 'boss'
-      ? { bg: '#EF5A45', bc: '#EF5A45', edge: '#B8402F', icon: 'skull', ic: '#fff', op: 1, chip: 1 }
-      : { bg: '#E8A100', bc: '#E8A100', edge: '#B07A00', icon: 'gift', ic: '#fff', op: 1, chip: 1 };
-    case 'claimed': return { bg: C.tile, bc: C.tile3, edge: C.tile3, icon: 'gift', ic: C.mute, op: 1, chip: 0.75 };
-    default: return dim; // locked
+    case 'done': return <Emblem round icon="checkmark" size={size} m={matOf(PCOL.glass)} d={0.4} fw={5} />;
+    case 'current': return <Emblem round icon={nd.icon} size={size} m={matOf(PCOL.glass)} d={0.9} fw={5} />;
+    case 'ready': return <Emblem round icon={nd.icon} size={size} m={matOf(nd.kind === 'boss' ? '#EF5A45' : '#EDBB40')} d={0.9} fw={6} />;
+    case 'open': return <GlassTile round icon={nd.icon} tone={PCOL.glass} size={size} />;
+    case 'claimed': return <View><GlassTile round icon={nd.icon} tone="off" size={size} /><Dot size={size} icon="checkmark" color={C.green} /></View>;
+    case 'soon': return <GlassTile round icon="hourglass" tone="off" size={size} />;
+    default: return <GlassTile round icon={nd.icon} lock size={size} />; // gesperrt
   }
 }
 
@@ -127,7 +124,7 @@ function Ring({ prog }: { prog: number }) {
 }
 
 function NodeView({ nd, onPress }: { nd: PNode; onPress: (n: PNode) => void }) {
-  const cur = nd.state === 'current', f = face(nd);
+  const cur = nd.state === 'current';
   const size = cur ? 80 : nd.kind === 'lesson' ? 72 : 60;
   const locked = nd.state === 'locked' || nd.state === 'soon';
   return (
@@ -135,16 +132,13 @@ function NodeView({ nd, onPress }: { nd: PNode; onPress: (n: PNode) => void }) {
       <View style={PM.box}>
         {cur ? <Pulse size={size} /> : null}
         {cur ? <Ring prog={nd.prog || 0} /> : null}
-        <View style={[PM.node, { width: size, height: size, borderRadius: size / 2, backgroundColor: f.bg, borderColor: f.bc, borderBottomColor: f.edge, opacity: f.op }]}>
-          <Ionicons name={f.icon as any} size={cur ? 36 : nd.kind === 'lesson' ? 32 : 28} color={f.ic} />
-        </View>
+        <Face nd={nd} size={size} />
         {cur ? <View style={PM.tag}><Text style={PM.tagT}>{nd.prog ? 'WEITER' : 'START'}</Text></View> : null}
-        {nd.state === 'claimed' ? <View style={PM.badge}><Ionicons name="checkmark" size={14} color="#fff" /></View> : null}
       </View>
       {/* Gesperrt = nur die Schrift ist blasser. Das Schild selbst bleibt deckend, sonst scheint die Pfad-Linie durch den Text */}
       <View style={[PM.chip, cur && PM.chipCur]}>
-        <Text style={[PM.chipT, { opacity: f.chip }]} numberOfLines={2}>{nd.title}</Text>
-        <Text style={[PM.chipS, cur && { color: C.green }, { opacity: f.chip }]} numberOfLines={nd.kind === 'lesson' ? 1 : 2}>{nd.short ?? nd.sub}</Text>
+        <Text style={[PM.chipT, locked && { opacity: 0.6 }]} numberOfLines={2}>{nd.title}</Text>
+        <Text style={[PM.chipS, cur && { color: C.green }, locked && { opacity: 0.6 }]} numberOfLines={nd.kind === 'lesson' ? 1 : 2}>{nd.short ?? nd.sub}</Text>
       </View>
     </Tap>
   );
@@ -153,7 +147,7 @@ function NodeView({ nd, onPress }: { nd: PNode; onPress: (n: PNode) => void }) {
 // ---------- Der Pfad: Knoten im Zickzack, verbunden durch Kurven ----------
 // In der Kapitelfarbe = schon erreicht, gepunktet = noch gesperrt
 export function PathMap({ nodes, onPress, ch }: { nodes: PNode[]; onPress: (n: PNode) => void; ch: Chapter }) {
-  PCOL.c = ch.color; PCOL.e = ch.edge; PCOL.ink = ch.ink || '#FFFFFF'; PCOL.line = legible(ch.color, C.card, 3.2);
+  PCOL.glass = onGlass(ch.color); PCOL.line = legible(ch.color, C.card, 3.2);
   const [w, setW] = useState(Math.max(260, Dimensions.get('window').width - 40));
   const pts = centers(nodes.length, w);
   return (
@@ -161,14 +155,14 @@ export function PathMap({ nodes, onPress, ch }: { nodes: PNode[]; onPress: (n: P
       <Svg width={w} height={nodes.length * GEO.ROW} style={StyleSheet.absoluteFill} pointerEvents="none">
         {/* Breite „Straße“ unter dem ganzen Pfad, damit man die Richtung auch bei gesperrten Stücken sieht */}
         {pts.slice(0, -1).map((a, i) => (
-          <Path key={'b' + i} d={curve(a, pts[i + 1])} fill="none" stroke={C.tile2} strokeWidth={22} strokeLinecap="round" />
+          <Path key={'b' + i} d={curve(a, pts[i + 1])} fill="none" stroke={C.tile2} strokeWidth={18} strokeLinecap="round" />
         ))}
         {/* Darauf: geschaffte Stücke in der Kapitelfarbe, gesperrte als gepunktete Markierung */}
         {pts.slice(0, -1).map((a, i) => {
           const nx = nodes[i + 1].state, reached = nx !== 'locked' && nx !== 'soon';
           return (
             <Path key={i} d={curve(a, pts[i + 1])} fill="none" stroke={reached ? PCOL.line : C.mute} strokeOpacity={reached ? 1 : 0.55}
-              strokeWidth={reached ? 10 : 5} strokeLinecap="round" strokeDasharray={reached ? undefined : '1 12'} />
+              strokeWidth={reached ? 6 : 4} strokeLinecap="round" strokeDasharray={reached ? undefined : '1 12'} />
           );
         })}
       </Svg>
@@ -190,16 +184,13 @@ const mkPM = () => StyleSheet.create({
   tabT: { color: C.ink, fontSize: 13, fontWeight: '700' },
   tabS: { color: C.mute, fontSize: 12, fontWeight: '700', marginTop: 2 },
   // "Weiter lernen"-Banner
-  next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 20, padding: 14, marginTop: 12, shadowColor: C.cta[1], shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  nextIc: { width: 54, height: 54, borderRadius: 18, backgroundColor: C.onLime, alignItems: 'center', justifyContent: 'center' },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 22, padding: 14, marginTop: 12, shadowColor: C.cta[1], shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   nextL: { color: C.onLime, opacity: 0.78, fontSize: 12, fontWeight: '800', letterSpacing: 1.3 },
   nextT: { color: C.onLime, fontSize: 19, fontWeight: '900', letterSpacing: -0.4, lineHeight: 23 },
   nextS: { color: C.onLime, opacity: 0.8, fontSize: 13.5, fontWeight: '700', marginTop: 1 },
-  nextGo: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.onLime, alignItems: 'center', justifyContent: 'center' },
   // Banner
   banner: { borderRadius: 22, padding: 18, marginTop: 4 },
   bnRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  bnIc: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   bnK: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
   bnT: { fontSize: 24, fontWeight: '900', letterSpacing: -0.6 },
   bnCount: { borderRadius: 99, paddingVertical: 5, paddingHorizontal: 11 },
@@ -210,10 +201,8 @@ const mkPM = () => StyleSheet.create({
   // Knoten
   item: { alignItems: 'center' },
   box: { width: GEO.BOX, height: GEO.BOX, alignItems: 'center', justifyContent: 'center' },
-  node: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5 },
   tag: { position: 'absolute', top: -2, backgroundColor: C.accent, borderRadius: 99, paddingVertical: 3, paddingHorizontal: 10 },
   tagT: { color: C.onAccent, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
-  badge: { position: 'absolute', right: 16, top: 18, width: 22, height: 22, borderRadius: 11, backgroundColor: C.mint, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   chip: { maxWidth: GEO.CHIP, backgroundColor: C.card, borderRadius: 14, borderWidth: 1, borderColor: C.line, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' },
   chipCur: { backgroundColor: C.tint, borderColor: C.green },
   chipT: { color: C.ink, fontSize: 14, fontWeight: '800', textAlign: 'center', lineHeight: 18 },

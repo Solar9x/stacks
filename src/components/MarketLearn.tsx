@@ -1,12 +1,13 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 // Kleine Lernkarten im Tab „Märkte“. Alle Texte und Rechnungen stehen in lib/marketLearn.ts, hier ist nur die Anzeige.
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, Icon } from './Icon';
 import { Text } from './Extras';
 import { GText } from './Glossary';
 import { SpringPressable as Tap } from './Spring';
 import { Btn } from './ui';
 import { C, onStyles } from '../lib/feedback';
+import { alpha } from '../lib/themes';
 import { SIZE_LABEL, TASKS, type DayNote, type DaySize, type Mood, type TaskId } from '../lib/marketLearn';
 
 // Kurze Anleitung beim ersten Besuch. Danach steckt sie hinter dem Fragezeichen.
@@ -21,7 +22,7 @@ export function HowTo({ onClose }: { onClose: () => void }) {
       <Text style={m.h}>So liest du diese Seite</Text>
       {HOW.map(([icon, t]) => (
         <View key={icon} style={m.row}>
-          <View style={m.rowIc}><Ionicons name={icon as any} size={18} color={C.onAccent} /></View>
+          <GlassTile icon={icon} size={34} />
           <Text style={m.rowT}>{t}</Text>
         </View>
       ))}
@@ -35,7 +36,7 @@ export function TaskCard({ done, onHide }: { done: TaskId[]; onHide: () => void 
   const task = TASKS.find((t) => !done.includes(t.id));
   return (
     <View style={[m.card, m.task]}>
-      <View style={m.taskIc}><Ionicons name={(task?.icon ?? 'checkmark-done') as any} size={22} color={C.onAccent} /></View>
+      <GlassTile icon={task?.icon ?? 'checkmark-done'} size={42} />
       <View style={{ flex: 1 }}>
         <Text style={m.k}>{task ? 'DEINE AUFGABE' : 'ALLE AUFGABEN GESCHAFFT'}</Text>
         <Text style={m.t}>{task?.t ?? 'Dein Trick für jeden Tag'}</Text>
@@ -46,7 +47,7 @@ export function TaskCard({ done, onHide }: { done: TaskId[]; onHide: () => void 
           </View>
         ) : null}
       </View>
-      {task ? null : <Tap onPress={onHide} style={m.close} accessibilityLabel="Ausblenden"><Ionicons name="close" size={20} color={C.mute} /></Tap>}
+      {task ? null : <Tap onPress={onHide} style={m.close} accessibilityLabel="Ausblenden"><Icon name="close" size={20} color={C.mute} /></Tap>}
     </View>
   );
 }
@@ -66,7 +67,7 @@ export function MoodCard({ mood, hint }: { mood: Mood; hint: { open: boolean; te
       <GText style={m.x}>{mood.text}</GText>
       {hint ? (
         <View style={m.foot}>
-          <Ionicons name={hint.open ? 'radio-button-on' : 'moon'} size={15} color={hint.open ? C.mint : C.mute} style={{ marginTop: 2 }} />
+          <Icon name={hint.open ? 'radio-button-on' : 'moon'} size={15} color={hint.open ? C.mint : C.mute} style={{ marginTop: 2 }} />
           <Text style={m.footT}>{hint.text}</Text>
         </View>
       ) : null}
@@ -102,16 +103,14 @@ export function DayCard({ note }: { note: DayNote }) {
 }
 
 const mk = () => StyleSheet.create({
-  card: { backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12 },
+  card: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12 },
   h: { color: C.ink, fontSize: 18, fontWeight: '900', letterSpacing: -0.3, marginBottom: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 10 },
-  rowIc: { width: 32, height: 32, borderRadius: 11, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   rowT: { flex: 1, color: C.ink, fontSize: 14.5, lineHeight: 20, fontWeight: '600' },
   k: { color: C.green, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   t: { color: C.ink, fontSize: 17, fontWeight: '900', letterSpacing: -0.3, marginTop: 2 },
   x: { color: C.ink, fontSize: 14.5, lineHeight: 20, fontWeight: '600', marginTop: 4, opacity: 0.85 },
-  task: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 2, borderColor: C.accent },
-  taskIc: { width: 42, height: 42, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  task: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderWidth: 1.5, borderColor: alpha(C.green, 0.5) },
   dots: { flexDirection: 'row', gap: 5, marginTop: 10 },
   dot: { flex: 1, height: 6, borderRadius: 3 },
   close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },

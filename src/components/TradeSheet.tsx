@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, Icon } from './Icon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
@@ -104,6 +104,10 @@ export function TradeSheet({ ask, onConfirm, onClose, onOpen }: {
   const what = of(a.sh);
   const okText = !buy ? money(a.eur) + ' Spielgeld sind wieder frei.' : a.have ? 'Jetzt hast du ' + of(a.have + a.sh) + '.' : 'Jetzt in deinem Depot: ' + what + '.';
 
+  // Lange Mengen wie „0,001234 Bitcoin“ etwas kleiner, denn im Browser verkleinert sich Schrift nicht von allein
+  const give = buy ? money(a.eur) : pieces(a.x, a.sh), get = buy ? pieces(a.x, a.sh) : money(a.eur);
+  const fit = (t: string) => (t.length > 12 ? { fontSize: 16, lineHeight: 27 } : null);
+
   return (
     <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
       <PullRoot style={{ flex: 1 }}>
@@ -118,7 +122,7 @@ export function TradeSheet({ ask, onConfirm, onClose, onOpen }: {
           <PullZone pan={pan} zone={pullW.zone} style={S.zone}>
           <View style={S.grip} />
           <View style={S.head}>
-            <View style={[S.ic, !buy && { backgroundColor: C.tile2 }]}><Ionicons name={(buy ? 'cart' : 'cash') as any} size={24} color={buy ? C.onAccent : C.ink} /></View>
+            <GlassTile icon={buy ? 'cart' : 'cash'} size={52} />
             <View style={{ flex: 1 }}>
               <Text style={S.k}>{buy ? 'KAUFEN MIT SPIELGELD' : 'VERKAUFEN'}</Text>
               <Text style={S.h} numberOfLines={2}>{buy ? a.x.name : 'Alles von ' + a.x.name + ' verkaufen?'}</Text>
@@ -129,27 +133,27 @@ export function TradeSheet({ ask, onConfirm, onClose, onOpen }: {
           <View style={S.sum}>
             <View style={{ flex: 1 }}>
               <Text style={S.sumL}>{buy ? 'DU ZAHLST' : 'DU GIBST AB'}</Text>
-              <Text style={S.sumN} numberOfLines={1} adjustsFontSizeToFit>{buy ? money(a.eur) : pieces(a.x, a.sh)}</Text>
+              <Text style={[S.sumN, fit(give)]} numberOfLines={1} adjustsFontSizeToFit>{give}</Text>
             </View>
-            <View style={S.arrow}><Ionicons name="arrow-forward" size={18} color={C.mute} /></View>
-            <View style={{ flex: 1, alignItems: 'flex-end' }}>
-              <Text style={S.sumL}>DU BEKOMMST ETWA</Text>
-              <Text style={[S.sumN, { textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit>{buy ? pieces(a.x, a.sh) : money(a.eur)}</Text>
+            <Icon name="arrow-forward" size={18} color={C.mute} />
+            <View style={{ flex: 1.25, alignItems: 'flex-end' }}>
+              <Text style={[S.sumL, { textAlign: 'right' }]}>DU BEKOMMST ETWA</Text>
+              <Text style={[S.sumN, { textAlign: 'right' }, fit(get)]} numberOfLines={1} adjustsFontSizeToFit>{get}</Text>
             </View>
           </View>
 
           <View style={S.line}>
-            <Ionicons name={buy ? 'pie-chart' : 'flag'} size={18} color={C.green} style={{ marginTop: 1 }} />
+            <Icon name={buy ? 'pie-chart' : 'flag'} size={18} color={C.green} style={{ marginTop: 1 }} />
             <Text style={S.lineT}>{buy ? pieceText(a.x, a.eur, a.sh, a.px) : sellText(a.cost ?? a.eur, a.eur)}</Text>
           </View>
           <View style={S.line}>
-            <Ionicons name="shield-checkmark" size={18} color={C.green} style={{ marginTop: 1 }} />
+            <Icon name="shield-checkmark" size={18} color={C.green} style={{ marginTop: 1 }} />
             <Text style={S.lineT}>Nur Spielgeld: Die Kurse sind echt, dein Geld nicht.</Text>
           </View>
           {err ? <Text style={S.err}>{err}</Text> : null}
 
           <Tap onPress={go} style={S.go} accessibilityLabel={buy ? 'Für ' + money(a.eur) + ' kaufen' : 'Verkaufen'}>
-            <Ionicons name={buy ? 'checkmark-circle' : 'swap-horizontal'} size={20} color={C.onAccent} />
+            <Icon name={buy ? 'checkmark-circle' : 'swap-horizontal'} size={20} color={C.onAccent} />
             <Text style={S.goT}>{buy ? 'Für ' + money(a.eur) + ' kaufen' : 'Verkaufen'}</Text>
           </Tap>
           <Tap onPress={close} style={S.later} haptic={false} accessibilityLabel="Abbrechen">
@@ -160,7 +164,7 @@ export function TradeSheet({ ask, onConfirm, onClose, onOpen }: {
           <Animated.View style={[S.okLayer, okLayer]} pointerEvents={done ? 'auto' : 'none'}>
             <View style={S.okWrap}>
               <Animated.View style={[S.okRing, okRing]} />
-              <Animated.View style={[S.okIc, okIc]}><Ionicons name="checkmark" size={42} color={C.onAccent} /></Animated.View>
+              <Animated.View style={okIc}><GlassTile icon="checkmark" size={84} round /></Animated.View>
             </View>
             <Text style={S.okH}>{buy ? 'Gekauft!' : 'Verkauft!'}</Text>
             <Text style={S.okP}>{okText}</Text>
@@ -180,13 +184,11 @@ const mk = () => StyleSheet.create({
   card: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 20, paddingTop: 10, paddingBottom: Platform.OS === 'ios' ? 34 : 22, width: '100%', maxWidth: 560, alignSelf: 'center', borderWidth: 1, borderColor: C.line, overflow: 'hidden' },
   grip: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, alignSelf: 'center', marginBottom: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  ic: { width: 52, height: 52, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   k: { color: C.mute, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 },
   h: { color: C.ink, fontSize: 21, fontWeight: '900', letterSpacing: -0.4, marginTop: 2 },
-  sum: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.tile, borderRadius: 20, borderWidth: 1, borderColor: C.line, paddingVertical: 14, paddingHorizontal: 16, marginTop: 16 },
+  sum: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.tile, borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingVertical: 14, paddingHorizontal: 16, marginTop: 16 },
   sumL: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   sumN: { color: C.ink, fontSize: 20, fontWeight: '900', letterSpacing: -0.4, marginTop: 2 },
-  arrow: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 12, paddingHorizontal: 2 },
   lineT: { flex: 1, color: C.ink, fontSize: 14.5, lineHeight: 20, fontWeight: '600' },
   err: { color: C.coral, fontSize: 14, fontWeight: '800', marginTop: 12 },
@@ -197,7 +199,6 @@ const mk = () => StyleSheet.create({
   okLayer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', padding: 24 },
   okWrap: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center' },
   okRing: { position: 'absolute', width: 96, height: 96, borderRadius: 48, backgroundColor: C.accent },
-  okIc: { width: 84, height: 84, borderRadius: 42, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   okH: { color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.6, marginTop: 14 },
   okP: { color: C.mute, fontSize: 15.5, lineHeight: 22, textAlign: 'center', marginTop: 6, maxWidth: 380 },
 });

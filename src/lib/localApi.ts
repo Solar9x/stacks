@@ -8,7 +8,7 @@ import { BOSS_HEARTS, loseReward, winReward } from './boss';
 import { CHAPTERS, unlocked } from './chapters';
 import { DRILL_XP, isDrillId } from './drills';
 import { GLOSSARY } from './glossary';
-import { LEVELS, levelOf } from './levels';
+import { levelOf, levelPay, withLevelItems } from './levels';
 import { marketStats } from './marketLearn';
 import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, rollover, type Profile } from './profile';
 import { loadDepot, loadLearn } from './realMarket';
@@ -62,20 +62,14 @@ function grant(d: DB, p: Profile, ev: Events, source: string, ref: string | null
   return n;
 }
 
+// Neue Level und ihre Belohnungen (Regeln: lib/levels.ts). Bezahlt wird jedes Level nur einmal, lvlPaid merkt sich das.
 function levelUps(p: Profile, ev: Events): Profile {
-  const xl = levelOf(p.xp);
-  if (xl <= (p.lvlPaid || 1)) return p;
-  let coins = 0;
-  const items: string[] = [], lines: string[] = [];
-  for (let k = p.lvlPaid || 1; k < xl; k++) {
-    const l = LEVELS[k];
-    coins += l.coins;
-    lines.push('+' + l.coins + ' Münzen' + (l.itemName ? ' und ' + l.itemName : ''));
-    if (l.item) items.push(l.item);
-  }
-  ev.levelUp = { lv: xl, lines };
-  ev.coins += coins;
-  return { ...p, lvlPaid: xl, coins: p.coins + coins, owned: [...new Set([...p.owned, ...items])] };
+  const paid = p.lvlPaid || 1, lv = levelOf(p), owned = withLevelItems(p.owned, paid);
+  if (lv <= paid) return owned === p.owned ? p : { ...p, owned };
+  const pay = levelPay(paid, lv, owned);
+  ev.levelUp = { lv, lines: pay.lines };
+  ev.coins += pay.coins;
+  return { ...p, lvlPaid: lv, coins: p.coins + pay.coins, owned: [...owned, ...pay.items] };
 }
 
 function achievements(d: DB, p: Profile, ev: Events, t: TradeStats): Profile {
@@ -191,6 +185,7 @@ function shop(itemId: string) {
   return action((d, p) => {
     const has = p.owned.includes(it.id) || FREE.has(it.id);
     if (it.k !== 'freeze' && it.k !== 'heart' && has) return { ...p, [it.k]: slotValue(it) };
+    if (it.lvl) throw err(403, 'level_only', 'Das gibt es nur als Belohnung für Level ' + it.lvl + '.');
     if (p.coins < it.c) throw err(409, 'no_coins', 'Nicht genug Münzen.');
     note(d, 'shop', it.id);
     if (it.k === 'heart') return { ...p, coins: p.coins - it.c };

@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
@@ -25,7 +25,7 @@ export function Mark({ symbol, etf, size = 44, category }: { symbol?: string; et
   const icon = t.length >= 2 ? null : etf || category === 'fund' ? 'layers' : category === 'crypto' ? 'ellipse' : category === 'fx' ? 'swap-horizontal' : category === 'index' ? 'stats-chart' : null;
   return (
     <View style={[u.mark, { width: size, height: size, borderRadius: size * 0.24, backgroundColor: bg }]}>
-      {icon ? <Ionicons name={icon as any} size={size * 0.46} color="#fff" /> : <Text style={[u.markT, { fontSize: size * (t.length > 3 ? 0.27 : 0.32) }]}>{t || '•'}</Text>}
+      {icon ? <Icon name={icon} size={size * 0.46} color="#fff" /> : <Text style={[u.markT, { fontSize: size * (t.length > 3 ? 0.27 : 0.32) }]}>{t || '•'}</Text>}
     </View>
   );
 }
@@ -74,8 +74,8 @@ export function Change({ v, size = 14, abs }: { v: string | null; size?: number;
   if (v === null) return <Text style={[u.chg, { fontSize: size, color: C.mute }]}>–</Text>;
   const sg = sign(v), col = sg > 0 ? C.mint : sg < 0 ? C.coral : C.mute;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      {sg !== 0 && <Ionicons name={sg > 0 ? 'caret-up' : 'caret-down'} size={size} color={col} />}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.28) }}>
+      {sg !== 0 && <Icon name={sg > 0 ? 'caret-up' : 'caret-down'} size={Math.round(size * 0.78)} color={col} />}
       <Text style={[u.chg, { fontSize: size, color: col }]}>{abs ? abs + ' (' : ''}{pct(v, { fromPercent: true, sign: false }).replace('-', '')}{abs ? ')' : ''}</Text>
     </View>
   );
@@ -107,7 +107,7 @@ export function Segmented<T extends string>({ items, value, onChange, small }: {
 export const Btn = ({ t, go, alt, off, icon, busy, danger }: { t: string; go: () => void; alt?: boolean; off?: boolean; icon?: any; busy?: boolean; danger?: boolean }) => (
   <Tap onPress={go} disabled={off || busy} style={[u.btn, alt && u.btnAlt, danger && u.btnDanger, (off || busy) && { opacity: 0.45 }]}>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-      {busy ? <ActivityIndicator color={danger ? '#fff' : alt ? C.green : C.onAccent} /> : icon ? <Ionicons name={icon} size={20} color={danger ? '#fff' : alt ? C.green : C.onAccent} /> : null}
+      {busy ? <ActivityIndicator color={danger ? '#fff' : alt ? C.green : C.onAccent} /> : icon ? <Icon name={icon} size={20} color={danger ? '#fff' : alt ? C.green : C.onAccent} /> : null}
       <Text style={[u.btnT, { color: danger ? '#fff' : alt ? C.green : C.onAccent }]}>{t}</Text>
     </View>
   </Tap>
@@ -118,7 +118,7 @@ export function Notice({ icon = 'information-circle', tone = 'info', title, chil
   const fg = tone === 'bad' ? C.coral : tone === 'ok' ? C.mint : tone === 'warn' ? C.sun : C.green;
   return (
     <View style={[u.notice, { backgroundColor: bg }]}>
-      <Ionicons name={icon} size={22} color={fg} />
+      <Icon name={icon} size={22} color={fg} />
       <View style={{ flex: 1 }}>
         {title ? <Text style={[u.noticeH, tone === 'warn' && { color: '#F3E6C4' }]}>{title}</Text> : null}
         {typeof children === 'string' ? <Text style={[u.noticeT, tone === 'warn' && { color: '#F3E6C4' }]}>{children}</Text> : children}
@@ -157,7 +157,7 @@ const mkU = () => StyleSheet.create({
   segI: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center', zIndex: 1 },
   segOn: { backgroundColor: C.accent, borderRadius: 9 },
   segT: { color: C.mute, fontWeight: '700', fontSize: 14 },
-  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 14, ...btnLift },
+  btn: { backgroundColor: C.accent, borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 14, ...btnLift },
   btnAlt: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, shadowOpacity: 0, elevation: 0 },
   btnDanger: { backgroundColor: C.coral, shadowColor: '#8E2E22' },
   btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },

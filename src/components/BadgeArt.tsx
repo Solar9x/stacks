@@ -3,12 +3,11 @@
 // Symbol mit Schrägen, Verläufen und Glanzlichtern. Keine Emojis, keine Schrift-Symbole.
 // Die Seltenheit hängt am Preis (badgeTier): Basis bleibt schlicht und sauber, Selten bekommt ein inneres Leuchten,
 // Episch einen Perlrand, einen Schein nach außen und einen Glanzpunkt, Legendär eine facettierte Fassung, einen Lichtring und mehr Glanz.
-// shine ist ein Zähler: Steigt er (Kauf, Nutzen, Antippen), sinkt das Emblem kurz ein, leuchtet auf, und ein Lichtstreif läuft darüber.
+// shine ist ein Zähler: Steigt er (Kauf, Nutzen, Antippen), läuft ein Lichtstreif über das Emblem (Shine.tsx).
 // Diese Datei darf Extras.tsx nicht importieren, denn Extras nutzt sie.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useState, type ReactNode } from 'react';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { Shine } from './Shine';
 import { prefs } from '../lib/feedback';
 import { mix } from '../lib/themes';
 import { badgeTier, ITEMS } from '../lib/shop';
@@ -29,6 +28,7 @@ const MAT: Record<string, Mat> = {
   crown: { hi: '#FFF7D4', light: '#FFE08A', base: '#FFC23A', deep: '#8C5A00', core: '#382708' },
   planet: { hi: '#E6E0FF', light: '#ADA2FF', base: '#7E6CF7', deep: '#34279A', core: '#1A1442' },
   diamond: { hi: '#F2FEFF', light: '#8DE9FF', base: '#3CC8F0', deep: '#0C6890', core: '#082838' },
+  laurel: { hi: '#FFF6CF', light: '#FFDF7E', base: '#E9B32E', deep: '#7A5206', core: '#0C3D2C' },
 };
 
 // Seltenheit nach Preis (badgeTier): lib/shop.ts
@@ -119,6 +119,17 @@ const LF_OUT = 'M32 69 C27 49 40 31.5 70 28.5 C71 53.5 56 70 32 69 Z', LF_UP = '
 const LF_VEINS = 'M42.6 56.1 L40.1 47.4 M51.9 45.9 L49.4 37.2 M61 36.8 L59.8 32.5 M42.6 56.1 L51.4 58 M51.9 45.9 L60.7 47.8 M61 36.8 L66.9 38.1';
 const FL_OUT = 'M50 22 C56 31 67 39 67 54 C67 67 59.5 76.5 50 76.5 C40 76.5 33 69 33 58.5 C33 50 37.5 44.5 41.5 40 C41.5 45 43.5 48.5 46.5 50 C46 41 47.5 31 50 22 Z';
 const FL_IN = 'M50.5 46 C54.5 52.5 59.5 56.5 59.5 63.5 C59.5 69.5 55.5 73.5 50 73.5 C44.5 73.5 40.5 69.5 40.5 64 C40.5 58.5 46 55 50.5 46 Z';
+// Lorbeerkranz: zwei gespiegelte Zweige aus spitzen Blättern, außen lang und innen kurz. Jedes Blatt hat eine Hälfte im Licht und eine im Schatten.
+const LAUREL = [1, -1].flatMap((s) => Array.from({ length: 7 }, (_, k) => {
+  const a = Math.PI / 2 - s * (0.3 + k * 0.385), cx = 50 + Math.cos(a) * 21.5, cy = 49.5 + Math.sin(a) * 21.5;
+  return [[0.5, 12.6 - k * 0.45, 3.3], [-0.62, 9.2 - k * 0.4, 2.7]].map(([turn, len, w]) => {
+    const t = Math.atan2(-Math.cos(a) * s, Math.sin(a) * s) + turn * s, dx = Math.cos(t), dy = Math.sin(t);
+    const at = (u: number, v: number) => f1(cx + dx * len * u - dy * v) + ' ' + f1(cy + dy * len * u + dx * v);
+    const half = (v: number) => `M${at(0, 0)} Q${at(0.45, v)} ${at(1, 0)} Z`;
+    return { a: half(w * 1.7), b: half(-w * 1.7), la: lit(-dy, dx), lb: lit(dy, -dx) };
+  });
+})).flat();
+const LAUREL_STAR = starGeo(50, 48.5, 5, 11.5, 4.8);
 const BULB = 'M50 23.5 C60.5 23.5 68 31 68 41 C68 48 64.5 52 61 55.5 C59 57.5 58 60 58 62.5 H42 C42 60 41 57.5 39 55.5 C35.5 52 32 48 32 41 C32 31 39.5 23.5 50 23.5 Z';
 
 const ICONS: Record<string, Draw> = {
@@ -329,6 +340,23 @@ const ICONS: Record<string, Draw> = {
       <Path d={spark(44.5, 30, 3.2)} fill="#FFFFFF" />
     </>
   ),
+  laurel: (m, g, sh) => (
+    <>
+      <Path d="M41.5 72.5 Q50 67.5 58.5 72.5 M58.5 72.5 Q50 77.5 41.5 72.5" fill="none" stroke={sh ? '#000' : m.base} strokeWidth={1.6} strokeLinecap="round" />
+      {LAUREL.map((l, k) => (
+        <G key={k}>
+          <Path d={l.a} fill={sh ? '#000' : shade(m, 0.16 + 0.78 * l.la)} />
+          <Path d={l.b} fill={sh ? '#000' : shade(m, 0.16 + 0.78 * l.lb)} />
+        </G>
+      ))}
+      {sh ? <Polygon points={pts(LAUREL_STAR.outline)} fill="#000" /> : (
+        <>
+          <Polygon points={pts(LAUREL_STAR.outline)} fill={m.base} />
+          {facets(LAUREL_STAR.facets, m)}
+        </>
+      )}
+    </>
+  ),
 };
 
 // ---------- Das Emblem ----------
@@ -419,62 +447,14 @@ function Art({ id, size, u }: { id: string; size: number; u: string }) {
 }
 
 let seq = 0;
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1), EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
 
 // Ein Profil-Badge als Emblem. id = Badge (star, crown, …), shine = Zähler für den Lichtschimmer
 export function BadgeEmblem({ id, size = 60, shine = 0 }: { id: string; size?: number; shine?: number }) {
   const [u] = useState(() => 'bd' + ++seq + '-');
-  const [armed, setArmed] = useState(false); // Licht-Ebenen erst nach dem ersten Schimmer zeichnen, das spart Arbeit in langen Listen
-  const calm = useReducedMotion();
-  const sink = useSharedValue(1), glow = useSharedValue(0), sweep = useSharedValue(0);
-  const seen = useRef(shine);
-  useEffect(() => {
-    if (shine === seen.current) return; // nur nach einer Aktion, nicht beim ersten Zeichnen
-    seen.current = shine;
-    setArmed(true);
-    glow.value = withSequence(withTiming(1, { duration: 140, easing: EASE_OUT }), withTiming(0, { duration: 720, easing: EASE_OUT }));
-    if (calm) return; // „Bewegung reduzieren“: nur das Aufleuchten, kein Einsinken und kein Streif
-    sink.value = withSequence(withTiming(0.9, { duration: 110, easing: EASE_OUT }), withSpring(1, { damping: 10, stiffness: 260, mass: 0.6 }));
-    sweep.value = 0;
-    sweep.value = withDelay(90, withTiming(1, { duration: 700, easing: EASE_IN_OUT }));
-  }, [shine]);
-  // Lage der Fassung im Bild (für den Lichtstreif) und Größe des Scheins
-  const vb = size < 34 ? 90 : 100, bz = (86 / vb) * size, off = ((size < 34 ? 2 : 7) / vb) * size, gs = size * 1.5;
-  const m = MAT[id] || MAT.star;
-  const body = useAnimatedStyle(() => ({ transform: [{ scale: sink.value }] }));
-  const halo = useAnimatedStyle(() => ({ opacity: glow.value, transform: [{ scale: calm ? 1 : 0.9 + glow.value * 0.18 }] }));
-  const band = useAnimatedStyle(() => ({ opacity: sweep.value > 0.001 && sweep.value < 0.999 ? 1 : 0, transform: [{ translateX: (sweep.value * 1.7 - 0.85) * bz }, { rotate: '22deg' }] }));
+  const inset = size * (size < 34 ? 2 / 90 : 0.07); // so weit sitzt die Fassung vom Rand des Bilds entfernt
   return (
-    <View style={{ width: size, height: size }}>
-      {armed ? (
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: (size - gs) / 2, top: (size - gs) / 2, width: gs, height: gs }, halo]}>
-          <Svg width={gs} height={gs} viewBox="0 0 100 100">
-            <Defs>
-              <RadialGradient id={u + 'f'} cx="0.5" cy="0.5" r="0.5">
-                <Stop offset="0.5" stopColor={m.light} stopOpacity={0.95} /><Stop offset="0.62" stopColor={m.light} stopOpacity={0.6} /><Stop offset="0.8" stopColor={m.light} stopOpacity={0.18} /><Stop offset="1" stopColor={m.light} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Circle cx={50} cy={50} r={50} fill={url(u + 'f')} />
-          </Svg>
-        </Animated.View>
-      ) : null}
-      <Animated.View style={body}>
-        <Art id={id} size={size} u={u} />
-        {armed && !calm ? (
-          <View pointerEvents="none" style={{ position: 'absolute', left: off, top: off, width: bz, height: bz, borderRadius: bz / 2, overflow: 'hidden' }}>
-            <Animated.View style={[{ position: 'absolute', top: -bz * 0.35, left: bz * 0.32, width: bz * 0.36, height: bz * 1.7 }, band]}>
-              <Svg width="100%" height="100%">
-                <Defs>
-                  <LinearGradient id={u + 'b'} x1="0" y1="0" x2="1" y2="0">
-                    <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0} /><Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.62} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
-                  </LinearGradient>
-                </Defs>
-                <Rect width="100%" height="100%" fill={url(u + 'b')} />
-              </Svg>
-            </Animated.View>
-          </View>
-        ) : null}
-      </Animated.View>
-    </View>
+    <Shine size={size} shine={shine} light={(MAT[id] || MAT.star).light} inset={inset} radius={size / 2 - inset}>
+      <Art id={id} size={size} u={u} />
+    </Shine>
   );
 }

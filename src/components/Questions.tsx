@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { Text } from './Extras';
 import { FeedbackFx, SpringPressable as Tap, useFlash } from './Spring';
 import { FLASH, KeyShell, RiseIn, StateFx, STEP, TfTile, XpFloat, useAnswerFx, type FxState, type Hit } from './QuizFx';
@@ -57,7 +57,7 @@ function TrueFalse({ q, onWrong, onSolved, lesson, lost }: Props<TF>) {
       <FeedbackFx key={String(v)} state={good ? 'ok' : bad ? 'bad' : over ? 'dim' : ''} radius={18} style={{ flex: 1 }}>
         <Tap onPress={() => choose(v)} disabled={over} style={[Q.tf, good && Q.tfOk, bad && Q.tfBad]}>
           {/* Vor der Antwort neutral, Grün und Rot erst als Ergebnis */}
-          <Ionicons name={(over ? good : v) ? 'checkmark-circle' : 'close-circle'} size={36} color={good || bad ? '#fff' : C.ink} />
+          <Icon name={(over ? good : v) ? 'checkmark-circle' : 'close-circle'} size={36} color={good || bad ? '#fff' : C.ink} />
           <Text style={[Q.tfT, (good || bad) && { color: '#fff' }]}>{v ? 'Wahr' : 'Falsch'}</Text>
         </Tap>
       </FeedbackFx>
@@ -203,7 +203,7 @@ function MatchPairs({ q, onWrong, onSolved, lesson, lost }: Props<Match>) {
           <Key state={st} radius={16} okColor={[col, col]} disabled={ok || over} label={label} onPress={() => { if (side === 'r' && sel !== null) return pickR(p); feedback.tap(); if (side === 'l') pickL(p); }}
             base={isSel ? C.tint : C.card} border={isSel ? C.green : C.line} edge={isSel ? C.green : C.tile3} face={Q.cellKey}>
             <Text style={[Q.cellT, side === 'l' && { fontWeight: '800' }, (ok || bad) && { color: '#fff' }]}>{label}</Text>
-            {ok && <Ionicons name="checkmark-circle" size={18} color="#fff" />}
+            {ok && <Icon name="checkmark-circle" size={18} color="#fff" />}
           </Key>
         </RiseIn>
       );
@@ -213,7 +213,7 @@ function MatchPairs({ q, onWrong, onSolved, lesson, lost }: Props<Match>) {
         <Tap onPress={() => (side === 'l' ? pickL(p) : pickR(p))} disabled={ok || over} haptic={!ok}
           style={[Q.cell, isSel && Q.cellSel, bad && Q.cellBad, ok && { backgroundColor: col + '26', borderColor: col, borderBottomColor: col }]}>
           <Text style={[Q.cellT, side === 'l' && { fontWeight: '800' }]}>{label}</Text>
-          {ok && <Ionicons name="checkmark-circle" size={18} color={col} />}
+          {ok && <Icon name="checkmark-circle" size={18} color={col} />}
         </Tap>
       </View>
     );
@@ -252,7 +252,7 @@ const mkQ = () => StyleSheet.create({
   chip: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderBottomWidth: 2, borderBottomColor: C.tile3, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 16 },
   chipKey: { paddingVertical: 10, paddingHorizontal: 16 },
   chipT: { color: C.ink, fontSize: 17, fontWeight: '800' },
-  btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 18, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
+  btn: { backgroundColor: C.accent, borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 18, shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
   // Zuordnen
   help: { color: C.mute, fontSize: 13.5, fontWeight: '600', marginTop: 4 },

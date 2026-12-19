@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, Icon } from './Icon';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
 import { MarketChart } from './MarketChart';
@@ -122,10 +122,10 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
   return (
     <>
       <View style={i.top}>
-        <Tap onPress={onBack} style={i.back} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={26} color={C.ink} /></Tap>
+        <Tap onPress={onBack} style={i.back} accessibilityLabel="Zurück"><Icon name="chevron-back" size={26} color={C.ink} /></Tap>
         <View style={{ flex: 1 }} />
         <Tap onPress={toggleWatch} style={i.back} accessibilityLabel={watched ? 'Von Merkliste entfernen' : 'Auf Merkliste setzen'}>
-          <Ionicons name={watched ? 'bookmark' : 'bookmark-outline'} size={22} color={watched ? C.green : C.ink} />
+          <Icon name={watched ? 'bookmark' : 'bookmark-outline'} size={22} color={watched ? C.green : C.ink} />
         </Tap>
       </View>
 
@@ -177,7 +177,7 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
             <View style={{ flex: 1 }}><Segmented small items={INTERVALS} value={interval} onChange={(r) => { feedback.tap(); setCandleInterval(r); }} /></View>
             <Pressable onPress={() => setMode(mode === 'line' ? 'candles' : 'line')} style={i.modeBtn} accessibilityLabel={mode === 'line' ? 'Kerzen-Chart' : 'Linien-Chart'}>
-              <Ionicons name={mode === 'line' ? 'stats-chart' : 'analytics'} size={18} color={C.ink} />
+              <Icon name={mode === 'line' ? 'stats-chart' : 'analytics'} size={18} color={C.ink} />
             </Pressable>
           </View>
           {hist?.h?.fallback ? <Text style={[i.fine, { color: C.coral }]}>Anbieter gerade nicht erreichbar: zuletzt geladene Daten.</Text> : null}
@@ -282,9 +282,9 @@ export function InstrumentScreen({ k, cfg, portfolio, onBack, onTraded, onLearn,
       <Section t="Dazu lernen" />
       {lessonsFor(type).map((l) => (
         <Tap key={l.id} onPress={() => onLearn(l.id)} style={i.learn}>
-          <View style={i.learnIc}><Ionicons name={l.icon as any} size={20} color={C.onLime} /></View>
+          <GlassTile icon={l.icon} size={40} />
           <View style={{ flex: 1 }}><Text style={i.learnT}>{l.title}</Text><Text style={i.sub}>{l.min} Min · Lektion</Text></View>
-          <Ionicons name="chevron-forward" size={18} color={C.mute} />
+          <Icon name="chevron-forward" size={18} color={C.mute} />
         </Tap>
       ))}
 
@@ -393,11 +393,10 @@ const mkI = () => StyleSheet.create({
   statL: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 },
   statV: { color: C.ink, fontSize: 16.5, fontWeight: '900', marginTop: 3, fontVariant: ['tabular-nums'] },
   statH: { color: C.mute, fontSize: 11.5, fontWeight: '600', marginTop: 3, lineHeight: 15 },
-  box: { backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 10 },
+  box: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 10 },
   p: { color: C.ink, fontSize: 15.5, lineHeight: 22, fontWeight: '600' },
   link: { color: C.green, fontWeight: '800', marginTop: 8 },
   learn: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10, ...lift },
-  learnIc: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   learnT: { color: C.ink, fontSize: 15.5, fontWeight: '800' },
   news: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
   newsT: { color: C.ink, fontWeight: '800', fontSize: 15, lineHeight: 20 },

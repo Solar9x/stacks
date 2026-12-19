@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, Icon } from './Icon';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -38,12 +38,12 @@ export default function Onboarding({ onDone }: { onDone: (name: string, goal: nu
       <SafeAreaView style={st.page}>
         <ScrollView contentContainerStyle={st.scroll} showsVerticalScrollIndicator={false}>
           <View style={st.top}>
-            <SpringPressable onPress={() => setStep('name')} style={st.back} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={24} color={C.ink} /></SpringPressable>
+            <SpringPressable onPress={() => setStep('name')} style={st.back} accessibilityLabel="Zurück"><Icon name="chevron-back" size={24} color={C.ink} /></SpringPressable>
             {dots}
             <View style={{ width: 44 }} />
           </View>
           <Animated.View entering={FadeInRight.duration(380)}>
-            <View style={st.flag}><Ionicons name="flag" size={44} color={C.onAccent} /></View>
+            <GlassTile icon="flag" size={84} style={{ alignSelf: 'center', marginBottom: 14 }} />
             <Text style={st.h1}>Hi {clean}! Wie viel willst du am Tag lernen?</Text>
             <Text style={st.p}>Dein Tagesziel zählt die XP, die du an einem Tag sammelst. Schaffst du es, gibt es 5 Münzen extra.</Text>
           </Animated.View>
@@ -53,7 +53,7 @@ export default function Onboarding({ onDone }: { onDone: (name: string, goal: nu
             return (
               <FadeUp key={g} i={3 + i * 2}>
                 <SpringPressable onPress={() => { feedback.tap(); setGoal(g); }} style={[st.goal, on && st.goalOn]} accessibilityLabel={t + ', ' + g + ' XP pro Tag'}>
-                  <View style={[st.goalIc, on && { backgroundColor: C.accent }]}><Ionicons name={ic as any} size={24} color={on ? C.onAccent : C.green} /></View>
+                  <GlassTile icon={ic} size={46} />
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <Text style={st.goalT}>{t}</Text>
@@ -62,7 +62,7 @@ export default function Onboarding({ onDone }: { onDone: (name: string, goal: nu
                     <Text style={st.goalS}>{sub}</Text>
                   </View>
                   <View style={st.xp}><Text style={st.xpN}>{g}</Text><Text style={st.xpL}>XP</Text></View>
-                  <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? C.green : C.line} />
+                  <Icon name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? C.green : C.line} />
                 </SpringPressable>
               </FadeUp>
             );
@@ -79,7 +79,7 @@ export default function Onboarding({ onDone }: { onDone: (name: string, goal: nu
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <Animated.View entering={FadeInDown.duration(420)} style={st.body}>
           <View style={{ alignItems: 'center', marginBottom: 18 }}>{dots}</View>
-          <Ionicons name="person-circle" size={88} color={C.green} style={{ alignSelf: 'center', marginBottom: 12 }} />
+          <GlassTile icon="person" size={84} style={{ alignSelf: 'center', marginBottom: 14 }} />
           <Text style={st.h1}>Wie sollen wir dich nennen?</Text>
           <Text style={st.p}>Nimm einen Spitznamen, deinen echten Namen brauchst du nicht. Du kannst ihn später unter „Mehr“ ändern.</Text>
           <TextInput
@@ -113,13 +113,11 @@ const mkSt = () => StyleSheet.create({
   dots: { flexDirection: 'row', gap: 8 },
   dot: { width: 26, height: 7, borderRadius: 4, backgroundColor: C.line },
   dotOn: { backgroundColor: C.accent },
-  flag: { width: 84, height: 84, borderRadius: 42, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: 14 },
   h1: { fontSize: 29, fontWeight: '900', letterSpacing: -0.9, color: C.ink, textAlign: 'center', lineHeight: 35 },
   p: { fontSize: 16.5, lineHeight: 24, color: C.ink, opacity: 0.75, textAlign: 'center', marginTop: 10, marginBottom: 16 },
   input: { backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 16, fontSize: 20, color: C.ink, fontFamily: 'Nunito_800ExtraBold', textAlign: 'center' },
   goal: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 2, borderColor: C.line, padding: 14, marginTop: 10 },
   goalOn: { borderColor: C.accent, backgroundColor: C.tint },
-  goalIc: { width: 46, height: 46, borderRadius: 15, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   goalT: { color: C.ink, fontSize: 18, fontWeight: '900' },
   goalS: { color: C.mute, fontSize: 14, fontWeight: '600', marginTop: 1 },
   tag: { backgroundColor: C.accent, borderRadius: 99, paddingVertical: 2, paddingHorizontal: 8 },
@@ -127,7 +125,7 @@ const mkSt = () => StyleSheet.create({
   xp: { alignItems: 'center', minWidth: 40 },
   xpN: { color: C.ink, fontSize: 20, fontWeight: '900', lineHeight: 22 },
   xpL: { color: C.mute, fontSize: 11, fontWeight: '800' },
-  btn: { backgroundColor: C.accent, borderRadius: 16, paddingVertical: 16, alignItems: 'center', marginTop: 18 },
+  btn: { backgroundColor: C.accent, borderRadius: 18, paddingVertical: 16, alignItems: 'center', marginTop: 18 },
   btnT: { color: C.onAccent, fontSize: 17, fontWeight: '900' },
   note: { color: C.mute, fontSize: 13, textAlign: 'center', marginTop: 12 },
 });

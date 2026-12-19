@@ -324,7 +324,7 @@ const GEBUEHREN: Mission = {
     id: 'fund', at: 0, title: 'Welchen Fonds nimmst du?', text: 'In beiden stecken dieselben Firmen.', icon: 'documents',
     why: 'Wenn beide dasselbe kaufen, zählen die Kosten. Weniger Kosten heißt: Jedes Jahr bleibt mehr von deinem Geld übrig.',
     choices: [
-      { id: 'pricey', t: 'Fonds A: 2 % Kosten pro Jahr', sub: 'Mit schicker Werbung', icon: 'sparkles' },
+      { id: 'pricey', t: 'Fonds A: 2 % Kosten pro Jahr', sub: 'Mit schicker Werbung', icon: 'megaphone' },
       { id: 'cheap', t: 'Fonds B: 0,2 % Kosten pro Jahr', sub: 'Ein schlichter ETF', icon: 'leaf' },
     ],
   }],

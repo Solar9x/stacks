@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, type SharedValue, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { Text } from './Extras';
 import { Grad } from './ThemeArt';
 import { C, prefs } from '../lib/feedback';
@@ -175,8 +175,8 @@ function Morph({ fx, size, children, tile }: { fx: Fx; size: number; children: a
     <View style={{ width: size, height: size }}>
       <Animated.View style={[st.mid, { borderRadius: size / 3, backgroundColor: tile }, before]}>{children}</Animated.View>
       <Animated.View style={[st.mid, { borderRadius: size / 2, backgroundColor: '#fff' }, after]}>
-        <Animated.View style={[st.mid, okI]}><Ionicons name="checkmark-sharp" size={size * 0.68} color={OK[0]} /></Animated.View>
-        <Animated.View style={[st.mid, badI]}><Ionicons name="close-sharp" size={size * 0.68} color={BAD[0]} /></Animated.View>
+        <Animated.View style={[st.mid, okI]}><Icon name="checkmark-sharp" size={size * 0.68} color={OK[0]} /></Animated.View>
+        <Animated.View style={[st.mid, badI]}><Icon name="close-sharp" size={size * 0.68} color={BAD[0]} /></Animated.View>
       </Animated.View>
     </View>
   );
@@ -193,7 +193,7 @@ export function XpFloat({ text }: { text: string }) {
   const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: y.value }, { scale: s.value }] }));
   return (
     <Animated.View pointerEvents="none" style={[st.xp, { backgroundColor: C.lime }, a]}>
-      <Ionicons name="flash" size={14} color={C.onLime} /><Text style={[st.xpT, { color: C.onLime }]}>{text}</Text>
+      <Icon name="flash" size={14} color={C.onLime} /><Text style={[st.xpT, { color: C.onLime }]}>{text}</Text>
     </Animated.View>
   );
 }
@@ -222,7 +222,7 @@ export function TfTile({ v, state, xp, disabled, onPress }: { v: boolean; state:
       <KeyShell fx={fx} base={C.tile} edge={prefs.dark ? '#0E1311' : C.tile3} border={C.line} radius={20} disabled={disabled} onPress={onPress} face={st.tf}
         label={(v ? 'Wahr' : 'Falsch') + (state === 'ok' ? ', richtig gewählt' : state === 'bad' ? ', falsch gewählt' : state === 'sol' ? ', das ist die Lösung' : '')}>
         {/* Die Farbe gehört zum Symbol (Wahr/Falsch) und verrät nicht die Lösung */}
-        <Morph fx={fx} size={44}><Ionicons name={v ? 'checkmark-circle' : 'close-circle'} size={42} color={v ? C.mint : C.coral} /></Morph>
+        <Morph fx={fx} size={44}><Icon name={v ? 'checkmark-circle' : 'close-circle'} size={42} color={v ? C.mint : C.coral} /></Morph>
         <Text style={[st.tfT, { color: on ? '#fff' : C.ink }]}>{v ? 'Wahr' : 'Falsch'}</Text>
       </KeyShell>
       {state === 'ok' ? <XpFloat text={xp} /> : null}
@@ -255,12 +255,12 @@ export function QuizHeart({ hearts, hits, inf, style }: { hearts: number; hits: 
       <View>
         <Animated.View pointerEvents="none" style={[st.wave, ring]} />
         <Animated.View style={heart}>
-          <Ionicons name="heart" size={20} color="#FF8A7A" />
-          <Animated.View style={[StyleSheet.absoluteFill, hot]}><Ionicons name="heart" size={20} color="#FF2D2D" /></Animated.View>
+          <Icon name="heart" size={20} color="#FF8A7A" />
+          <Animated.View style={[StyleSheet.absoluteFill, hot]}><Icon name="heart" size={20} color="#FF2D2D" /></Animated.View>
         </Animated.View>
         {lost ? <MinusOne key={lost} /> : null}
       </View>
-      {inf ? <Ionicons name="infinite" size={20} color="#FF8A7A" /> : <Text style={style}>{hearts}</Text>}
+      {inf ? <Icon name="infinite" size={20} color="#FF8A7A" /> : <Text style={style}>{hearts}</Text>}
     </View>
   );
 }

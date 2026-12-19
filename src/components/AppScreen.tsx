@@ -2,7 +2,7 @@
 import { Nunito_600SemiBold, Nunito_800ExtraBold, Nunito_900Black, useFonts } from '@expo-google-fonts/nunito';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StatusBar, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile } from './Icon';
 import Auth from './Auth';
 import { Text } from './Extras';
 import MainApp from './MainApp';
@@ -27,7 +27,7 @@ Platform.OS === 'web' ? (
 function Offline({ msg, retry }: { msg: string; retry: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center', padding: 28 }}>
-      <Ionicons name="cloud-offline" size={56} color={C.mute} style={{ alignSelf: 'center' }} />
+      <GlassTile icon="cloud-offline" tone="off" size={84} style={{ alignSelf: 'center' }} />
       <Text style={{ fontSize: 24, fontWeight: '900', color: C.ink, textAlign: 'center', marginTop: 14 }}>Keine Verbindung</Text>
       <Text style={{ fontSize: 15, color: C.mute, textAlign: 'center', marginTop: 8, lineHeight: 21 }}>{msg}</Text>
       <Text style={{ fontSize: 12, color: C.mute, textAlign: 'center', marginTop: 8 }}>Server: {API_URL}</Text>

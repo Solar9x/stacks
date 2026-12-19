@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, type SharedValue, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, type Tone } from './Icon';
 import { Text } from './Extras';
 import { PopIn, SpringPressable } from './Spring';
 import { BEAM_H, BEAM_W, BeamsArt, BODY_H, BodyArt, CoinArt, CW, GlowArt, HEAP_H, HeapArt, INNER_H, INNER_W, InnerArt, KeyholeArt, LID_H, LidArt, LOCK, LockArt, MOUTH_H, ShadowArt } from './ChestArt';
@@ -14,7 +14,7 @@ import { C, feedback, onStyles, prefs } from '../lib/feedback';
 // Alles läuft über transform und opacity auf dem UI-Thread. Ist „Bewegung reduzieren“ an, ist sie einfach sofort offen.
 // rewards = Belohnung steht schon fest (Lektion). load = Belohnung wird erst beim Öffnen abgeholt (Bonus-Truhe im Pfad).
 
-export type ChestReward = { icon: string; color: string; ink: string; value: number; label: string };
+export type ChestReward = { icon: string; tone: Tone; value: number; label: string };
 
 const SW = 300, SH = 250, RIM = 146; // Bühne: Breite, Höhe und Höhe der Öffnung
 const X0 = (SW - CW) / 2;
@@ -29,7 +29,7 @@ const COINS = [[-118, 400, 5, 0.9, 0], [96, 430, 6, 1, 0.02], [-62, 470, 7, 0.8,
 const SPARKS = Array.from({ length: 16 }, (_, i) => { const a = (-168 + (i * 156) / 15) * (Math.PI / 180), r = 78 + ((i * 37) % 64); return { x: Math.cos(a) * r, y: Math.sin(a) * r, s: 3 + (i % 3) * 1.5, d: ((i * 5) % 7) * 0.03 }; });
 
 // Zahl, die hochzählt
-function Count({ to, color }: { to: number; color: string }) {
+function Count({ to }: { to: number }) {
   const [n, setN] = useState(0);
   useEffect(() => {
     const t0 = Date.now() + 250, dur = 900;
@@ -40,7 +40,7 @@ function Count({ to, color }: { to: number; color: string }) {
     }, 33);
     return () => clearInterval(id);
   }, [to]);
-  return <Text style={[X.rewN, { color }]}>+{n}</Text>;
+  return <Text style={X.rewN}>+{n}</Text>;
 }
 
 function Coin({ t, c }: { t: SharedValue<number>; c: (typeof COINS)[number] }) {
@@ -71,9 +71,9 @@ function Loot({ i, r }: { i: number; r: ChestReward }) {
   }, []);
   const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: (1 - p.value) * -130 }, { scale: 0.45 + p.value * 0.55 }] }));
   return (
-    <Animated.View style={[X.rew, { backgroundColor: r.color }, a]}>
-      <Ionicons name={r.icon as any} size={22} color={r.ink} />
-      <View><Count to={r.value} color={r.ink} /><Text style={[X.rewL, { color: r.ink }]}>{r.label}</Text></View>
+    <Animated.View style={[X.rew, a]}>
+      <GlassTile icon={r.icon} tone={r.tone} size={42} />
+      <View><Count to={r.value} /><Text style={X.rewL}>{r.label}</Text></View>
     </Animated.View>
   );
 }
@@ -93,9 +93,9 @@ function RewardTile({ i, r }: { i: number; r: ChestReward }) {
   }, []);
   const a = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ translateY: (1 - p.value) * 16 }, { scale: 0.9 + p.value * 0.1 }] }));
   return (
-    <Animated.View style={[X.rew, { backgroundColor: r.color }, a]}>
-      <Ionicons name={r.icon as any} size={22} color={r.ink} />
-      <View><Count to={r.value} color={r.ink} /><Text style={[X.rewL, { color: r.ink }]}>{r.label}</Text></View>
+    <Animated.View style={[X.rew, a]}>
+      <GlassTile icon={r.icon} tone={r.tone} size={42} />
+      <View><Count to={r.value} /><Text style={X.rewL}>{r.label}</Text></View>
     </Animated.View>
   );
 }
@@ -253,10 +253,10 @@ export function ChestModal({ show, load, onClose }: { show: boolean; load: () =>
 
 const mkX = () => StyleSheet.create({
   back: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  card: { width: '100%', maxWidth: 420, backgroundColor: C.card, borderRadius: 30, padding: 20, alignItems: 'center' },
-  kick: { color: '#E8A100', fontSize: 13.5, fontWeight: '900' },
+  card: { width: '100%', maxWidth: 420, backgroundColor: C.card, borderRadius: 32, borderWidth: 1, borderColor: C.line, padding: 20, alignItems: 'center' },
+  kick: { color: C.sun, fontSize: 13.5, fontWeight: '900' },
   h: { color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.6, marginTop: 2 },
-  ok: { alignSelf: 'stretch', backgroundColor: C.accent, borderRadius: 16, paddingVertical: 15, alignItems: 'center', marginTop: 16 },
+  ok: { alignSelf: 'stretch', backgroundColor: C.accent, borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 16 },
   okT: { color: C.onAccent, fontSize: 16.5, fontWeight: '900' },
   later: { paddingVertical: 12, marginTop: 6 },
   laterT: { color: C.mute, fontSize: 15, fontWeight: '800' },
@@ -284,9 +284,9 @@ const mkX = () => StyleSheet.create({
   hint: { color: C.mute, fontSize: 15, fontWeight: '800' },
   foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 10, marginTop: 6, minHeight: 66 },
   rewRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 22 },
-  rew: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 20, paddingVertical: 10, paddingHorizontal: 16, minWidth: 130 },
-  rewN: { fontSize: 24, fontWeight: '900', letterSpacing: -0.5, lineHeight: 27 },
-  rewL: { fontSize: 13, fontWeight: '800' },
+  rew: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingVertical: 10, paddingLeft: 12, paddingRight: 18, minWidth: 132 },
+  rewN: { color: C.ink, fontSize: 24, fontWeight: '900', letterSpacing: -0.5, lineHeight: 27 },
+  rewL: { color: C.mute, fontSize: 13, fontWeight: '800' },
 });
 let X: any;
 onStyles(() => { X = mkX(); });

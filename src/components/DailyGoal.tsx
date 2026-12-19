@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Halo, Icon, toneInk } from './Icon';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
@@ -13,7 +13,7 @@ import { alpha } from '../lib/themes';
 
 const ND = Platform.OS !== 'web'; // nativer Animations-Treiber, den gibt es im Browser nicht
 const SIZE = 78, STROKE = 10, R = (SIZE - STROKE) / 2, LEN = 2 * Math.PI * R;
-const SPARKS = [[-44, -30], [44, -28], [-46, 22], [46, 26], [0, -50], [0, 50]]; // Funkel-Sterne rund um den Ring
+const GLOW = SIZE + 44; // ruhiges Leuchten hinter dem vollen Ring
 
 // Ein Satz, der zum Stand passt
 function cheer(xp: number, goal: number) {
@@ -26,7 +26,7 @@ function cheer(xp: number, goal: number) {
 export function DailyGoal({ xp, goal, onPress }: { xp: number; goal: number; onPress?: () => void }) {
   const done = xp >= goal;
   const p = Math.max(0, Math.min(1, xp / goal));
-  const beat = useRef(new Animated.Value(0)).current; // Symbol in der Mitte wippt
+  const beat = useRef(new Animated.Value(0)).current; // die Flamme in der Mitte atmet
   const pop = useRef(new Animated.Value(done ? 1 : 0)).current; // Feier, wenn das Ziel erreicht ist
   const first = useRef(true);
   // Ring füllt sich weich bis zum aktuellen Stand. Bewusst ohne animierte SVG-Komponente: die meldet im Browser Fehler.
@@ -46,27 +46,29 @@ export function DailyGoal({ xp, goal, onPress }: { xp: number; goal: number; onP
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [p]);
-  // Flamme flackert leicht, Pokal wippt: kleine Bewegung, damit die Karte lebendig wirkt
+  // Nur die Flamme bewegt sich ein wenig. Fahne und Pokal stehen still.
+  const burning = !done && xp > 0;
   useEffect(() => {
-    const t = (to: number) => Animated.timing(beat, { toValue: to, duration: done ? 900 : 650, easing: Easing.inOut(Easing.sin), useNativeDriver: ND });
+    if (!burning) { beat.setValue(0); return; }
+    const t = (to: number) => Animated.timing(beat, { toValue: to, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: ND });
     const loop = Animated.loop(Animated.sequence([t(1), t(0)]));
     loop.start();
     return () => loop.stop();
-  }, [done]);
+  }, [burning]);
   useEffect(() => {
     if (!done) { pop.setValue(0); return; }
     pop.setValue(0);
-    Animated.spring(pop, { toValue: 1, friction: 4, tension: 110, useNativeDriver: ND }).start();
+    Animated.spring(pop, { toValue: 1, friction: 7, tension: 110, useNativeDriver: ND }).start();
   }, [done]);
 
   const grad: [string, string] = C.ring;
   const icon = done ? 'trophy' : xp > 0 ? 'flame' : 'flag';
-  const iconC = done ? C.accent : xp > 0 ? '#FF8A3D' : C.mute;
+  const iconC = done ? C.green : xp > 0 ? toneInk('ember') : C.mute;
   return (
     <Tap onPress={onPress} style={[G.card, done && G.cardDone]} accessibilityLabel={'Tagesziel: ' + Math.min(xp, goal) + ' von ' + goal + ' XP'}>
       <View style={G.ringBox}>
         {/* Leuchten hinter dem Ring, wenn das Ziel erreicht ist */}
-        <Animated.View pointerEvents="none" style={[G.halo, { backgroundColor: grad[1], opacity: done ? beat.interpolate({ inputRange: [0, 1], outputRange: [0.14, 0.3] }) : 0, transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.06] }) }] }]} />
+        {done ? <View pointerEvents="none" style={G.halo}><Halo color={grad[1]} size={GLOW} /></View> : null}
         <Svg width={SIZE} height={SIZE}>
           <Defs><LinearGradient id="dgRing" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={grad[0]} /><Stop offset="1" stopColor={grad[1]} /></LinearGradient></Defs>
           <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={C.line} strokeWidth={STROKE} fill="none" />
@@ -78,25 +80,20 @@ export function DailyGoal({ xp, goal, onPress }: { xp: number; goal: number; onP
             />
           ) : null}
         </Svg>
-        <Animated.View style={[G.ringIc, { transform: [{ scale: done ? pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) : beat.interpolate({ inputRange: [0, 1], outputRange: [1, xp > 0 ? 1.1 : 1.03] }) }, { rotate: beat.interpolate({ inputRange: [0, 1], outputRange: done ? ['-6deg', '6deg'] : ['0deg', '0deg'] }) }] }]}>
-          <Ionicons name={icon as any} size={28} color={iconC} />
+        <Animated.View style={[G.ringIc, { transform: [{ scale: done ? pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) : beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
+          <Icon name={icon} size={28} color={iconC} />
         </Animated.View>
-        {done ? SPARKS.map(([x, y], i) => (
-          <Animated.View key={i} pointerEvents="none" style={[G.spark, { opacity: beat.interpolate({ inputRange: [0, 1], outputRange: i % 2 ? [0.2, 1] : [1, 0.2] }), transform: [{ translateX: x }, { translateY: y }, { scale: pop }] }]}>
-            <Ionicons name="sparkles" size={i % 3 ? 12 : 15} color={grad[0]} />
-          </Animated.View>
-        )) : null}
       </View>
 
       <View style={{ flex: 1 }}>
         <View style={G.labelRow}>
           <Text style={G.label}>Dein Tagesziel</Text>
-          {done ? <View style={G.doneTag}><Ionicons name="checkmark" size={13} color={C.onAccent} /><Text style={G.doneTagT}>Geschafft</Text></View> : null}
+          {done ? <View style={G.doneTag}><Icon name="checkmark" size={13} color={C.onAccent} /><Text style={G.doneTagT}>Geschafft</Text></View> : null}
         </View>
         <Text style={G.big}>{Math.min(xp, goal)}<Text style={G.of}> von {goal} XP</Text></Text>
         <Text style={G.line}>{cheer(xp, goal)}</Text>
         <View style={G.bonus}>
-          <Ionicons name="cash" size={14} color={C.accent} />
+          <Icon name="coins" size={15} color={C.sun} />
           <Text style={G.bonusT}>{done ? '+5 Münzen Tagesbonus' : 'Bonus: +5 Münzen'}</Text>
         </View>
       </View>
@@ -108,9 +105,8 @@ const mkG = () => StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: C.card, borderRadius: 26, borderWidth: 1, borderColor: C.line, paddingVertical: 18, paddingHorizontal: 18, marginTop: 14 },
   cardDone: { backgroundColor: C.tint, borderColor: alpha(C.accent, 0.35) },
   ringBox: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
-  halo: { position: 'absolute', width: SIZE + 22, height: SIZE + 22, borderRadius: (SIZE + 22) / 2 },
+  halo: { position: 'absolute', left: (SIZE - GLOW) / 2, top: (SIZE - GLOW) / 2, width: GLOW, height: GLOW },
   ringIc: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  spark: { position: 'absolute' },
   labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: { color: C.mute, fontSize: 14.5, fontWeight: '800' },
   doneTag: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.accent, borderRadius: 99, paddingVertical: 3, paddingHorizontal: 8 },

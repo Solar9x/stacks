@@ -4,12 +4,13 @@ import { LESSONS } from '../../src/components/Lessons';
 import { ACH_HERE, type TradeStats } from '../../src/lib/achievements';
 import { BOSS_HEARTS, winReward } from '../../src/lib/boss';
 import { CHAPTERS } from '../../src/lib/chapters';
-import { LEVELS, levelOf } from '../../src/lib/levels';
+import { levelOf, levelPay } from '../../src/lib/levels';
 import { badgeTier, ITEMS } from '../../src/lib/shop';
 import { MISSIONS, missionReward } from '../../src/lib/timetravel';
 
 // Profil-Badges: Die Seltenheit hängt am Preis, und jedes Badge im Shop hat ein eigenes Emblem (Material und Symbol).
-const badges = ITEMS.filter((it) => it.k === 'badge');
+// Was es nur für ein Level gibt (lvl), hat keinen Preis und zählt hier nicht mit.
+const badges = ITEMS.filter((it) => it.k === 'badge' && !it.lvl);
 const pricesOf = (tier: number) => badges.filter((b) => badgeTier(b.e) === tier).map((b) => b.c);
 
 describe('Seltenheit der Profil-Badges', () => {
@@ -22,6 +23,7 @@ describe('Seltenheit der Profil-Badges', () => {
     expect(badgeTier('crown')).toBe(2); // 700
     expect(badgeTier('planet')).toBe(3); // 1000: legendär
     expect(badgeTier('diamond')).toBe(3); // 1200
+    expect(badgeTier('laurel')).toBe(3); // nur für das höchste Level
   });
 
   it('ein teureres Badge ist nie weniger selten', () => {
@@ -57,11 +59,12 @@ function maxCoinsAfter(n: number) {
   for (const _ of missions) { const r = missionReward(0, 3); coins += r.coins; xp += r.xp; }
   coins += n * (STORY_COINS + GOAL_COINS);
   xp += n * STORY_XP;
-  const levels = LEVELS.slice(1, levelOf(xp));
-  coins += levels.reduce((t, l) => t + l.coins, 0);
+  const stars = Object.fromEntries(missions.map((m) => [m.id, 3]));
+  const pay = levelPay(1, levelOf({ xp, lessons, missions: stars }), []);
+  coins += pay.coins;
   const P = {
     lessons, perfect: lessons.length, streak: n, coins, terms: ['a', 'b', 'c', 'd', 'e'],
-    owned: levels.flatMap((l) => (l.item ? [l.item] : [])), missions: Object.fromEntries(missions.map((m) => [m.id, 3])),
+    owned: pay.items, missions: stars,
   };
   const t: TradeStats = { buys: 1, sells: 1, holdings: 4, limitFilled: 1, watchlist: 3, profitableSells: 1, hasEtf: true, tasks: 6 };
   const reached = ACH_HERE.filter((a) => !a.old && (([have, need]) => have >= need)(a.prog({ P, xp, lessonTotal: LESSONS.length, t })));
@@ -89,7 +92,7 @@ describe('Badge-Preise passen zu den Münzen aus dem Lernen', () => {
 describe('Embleme', () => {
   const art = readFileSync(new URL('../../src/components/BadgeArt.tsx', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   it('jedes Badge im Shop hat ein Material und ein selbst gezeichnetes Symbol', () => {
-    const missing = badges.filter((b) => !art.includes('\n  ' + b.e + ': { hi:') || !art.includes('\n  ' + b.e + ': (m, g, sh)'));
+    const missing = ITEMS.filter((it) => it.k === 'badge').filter((b) => !art.includes('\n  ' + b.e + ': { hi:') || !art.includes('\n  ' + b.e + ': (m, g, sh)'));
     expect(missing.map((b) => b.e)).toEqual([]);
   });
 });

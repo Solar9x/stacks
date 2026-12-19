@@ -1,10 +1,24 @@
 'use no memo';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import {
-  Award, Bookmark, ChevronsLeft, ChevronsRight, LayoutDashboard, LineChart,
-  Hourglass, Map as MapIcon, Menu, Receipt, Route, Settings, Sparkles, User, Wallet, X, type LucideIcon,
-} from 'lucide-react-native';
+// Jedes Symbol einzeln, sonst landen alle Lucide-Symbole im Web-Paket
+import type { LucideIcon } from 'lucide-react-native';
+import Award from 'lucide-react-native/icons/award';
+import Bookmark from 'lucide-react-native/icons/bookmark';
+import LineChart from 'lucide-react-native/icons/chart-line';
+import ChevronsLeft from 'lucide-react-native/icons/chevrons-left';
+import ChevronsRight from 'lucide-react-native/icons/chevrons-right';
+import Hourglass from 'lucide-react-native/icons/hourglass';
+import LayoutDashboard from 'lucide-react-native/icons/layout-dashboard';
+import MapIcon from 'lucide-react-native/icons/map';
+import Menu from 'lucide-react-native/icons/menu';
+import Receipt from 'lucide-react-native/icons/receipt';
+import Route from 'lucide-react-native/icons/route';
+import Settings from 'lucide-react-native/icons/settings';
+import Smartphone from 'lucide-react-native/icons/smartphone';
+import User from 'lucide-react-native/icons/user';
+import Wallet from 'lucide-react-native/icons/wallet';
+import X from 'lucide-react-native/icons/x';
 import Reanimated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Avatar, BadgeMedal, Text } from './Extras';
 import { Grad } from './ThemeArt';
@@ -20,7 +34,7 @@ const GROUPS: { label: string; items: { id: NavId; label: string; icon: LucideIc
   { label: 'Überblick', items: [{ id: 'home', label: 'Übersicht', icon: LayoutDashboard }] },
   { label: 'Lernen', items: [
     { id: 'path', label: 'Lernpfad', icon: Route },
-    { id: 'story', label: 'Daily Story', icon: Sparkles },
+    { id: 'story', label: 'Daily Story', icon: Smartphone },
     { id: 'ach', label: 'Erfolge', icon: Award },
   ] },
   { label: 'Investieren', items: [

@@ -7,7 +7,7 @@ import { Animated as RNAnimated, Easing as RNEasing, Modal, Platform, Pressable,
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, Icon, onGlass } from './Icon';
 import { Text } from './Extras';
 import { FadeUp, SpringPressable as Tap } from './Spring';
 import { Segmented } from './ui';
@@ -59,7 +59,7 @@ export function DrillOffer({ id, solved, onStart, onLater }: { id: string | null
         <Animated.View style={[O.card, card, Platform.OS === 'web' && { paddingBottom: 22 + ins.bottom }]}>
           <PullZone pan={pan} zone={pullW.zone} style={O.zone}>
           <View style={O.grip} />
-          <View style={O.ic}><Ionicons name={shown.icon as any} size={30} color={C.onAccent} /></View>
+          <GlassTile icon={shown.icon} size={64} />
           <Text style={O.k}>DAS KANNST DU GLEICH AUSPROBIEREN</Text>
           <Text style={O.h}>Direkt in einer Mini-Simulation testen?</Text>
           </PullZone>
@@ -72,7 +72,7 @@ export function DrillOffer({ id, solved, onStart, onLater }: { id: string | null
           <View style={{ alignSelf: 'stretch' }}>
             <Tap onPress={onStart} style={O.go} accessibilityLabel="Jetzt testen">
               <Text style={O.goT}>Jetzt testen</Text>
-              <Ionicons name="arrow-forward" size={20} color={C.onAccent} />
+              <Icon name="arrow-forward" size={20} color={C.onAccent} />
             </Tap>
             <Tap onPress={onLater} style={O.later} haptic={false} accessibilityLabel="Später">
               <Text style={O.laterT}>Später</Text>
@@ -88,9 +88,9 @@ export function DrillOffer({ id, solved, onStart, onLater }: { id: string | null
 
 function Chip({ icon, t, strong }: { icon: string; t: string; strong?: boolean }) {
   return (
-    <View style={[O.chip, strong && { backgroundColor: C.accent, borderColor: C.accent }]}>
-      <Ionicons name={icon as any} size={14} color={strong ? C.onAccent : C.mute} />
-      <Text style={[O.chipT, strong && { color: C.onAccent }]}>{t}</Text>
+    <View style={O.chip}>
+      <Icon name={icon} size={14} color={strong ? C.green : C.mute} />
+      <Text style={[O.chipT, strong && { color: C.green }]}>{t}</Text>
     </View>
   );
 }
@@ -136,13 +136,13 @@ export function DrillSheet({ id, solvedBefore, onClose, onSolved }: {
       <SafeAreaProvider>
         <Frame style={[D.page, ios && { paddingTop: 10 }]} {...(ios ? {} : { edges: ['top', 'bottom'] })}>
           <View style={D.head}>
-            <View style={D.label}><Ionicons name="flask" size={13} color={C.lime} /><Text style={D.labelT}>ÜBUNG · SIMULIERTES DEPOT</Text></View>
-            <Tap onPress={onClose} style={D.x} accessibilityLabel="Übung schließen"><Ionicons name="close" size={22} color={C.ink} /></Tap>
+            <View style={D.label}><Icon name="flask" size={13} color={C.lime} /><Text style={D.labelT}>ÜBUNG · SIMULIERTES DEPOT</Text></View>
+            <Tap onPress={onClose} style={D.x} accessibilityLabel="Übung schließen"><Icon name="close" size={22} color={C.ink} /></Tap>
           </View>
           <ScrollView ref={scroll} contentContainerStyle={D.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <FadeUp i={0}>
               <View style={D.titleRow}>
-                <View style={D.titleIc}><Ionicons name={meta.icon as any} size={22} color={C.onAccent} /></View>
+                <GlassTile icon={meta.icon} size={42} />
                 <Text style={D.title}>{meta.title}</Text>
               </View>
             </FadeUp>
@@ -163,7 +163,7 @@ export function DrillSheet({ id, solvedBefore, onClose, onSolved }: {
             </FadeUp>
             {hint ? (
               <RNAnimated.View style={[D.miss, { transform: [{ translateX: shake }] }]}>
-                <Ionicons name="bulb" size={20} color={C.coral} />
+                <Icon name="bulb" size={20} color={C.coral} />
                 <View style={{ flex: 1 }}>
                   <Text style={D.missK}>NOCH NICHT GANZ</Text>
                   <Text style={D.missT}>{hint}</Text>
@@ -174,7 +174,7 @@ export function DrillSheet({ id, solvedBefore, onClose, onSolved }: {
             {solved ? (
               <FadeUp i={4} style={D.win}>
                 <View style={D.winHead}>
-                  <View style={D.winIc}><Ionicons name="checkmark" size={22} color="#0B1A12" /></View>
+                  <GlassTile icon="checkmark" tone="mint" size={36} />
                   <Text style={D.winH}>Geschafft!</Text>
                   {xp !== undefined ? <XpPill xp={xp} before={solvedBefore} /> : null}
                 </View>
@@ -211,7 +211,7 @@ function PrimaryBtn({ t, go, off, icon }: { t: string; go: () => void; off?: boo
     <Dim off={off} to={0.45}>
       <Tap onPress={off ? undefined : go} disabled={off} style={D.primary} accessibilityLabel={t}>
         <Text style={D.primaryT}>{t}</Text>
-        {icon ? <Ionicons name={icon as any} size={19} color={C.onAccent} /> : null}
+        {icon ? <Icon name={icon} size={19} color={C.onAccent} /> : null}
       </Tap>
     </Dim>
   );
@@ -221,7 +221,7 @@ function RoundBtn({ icon, go, off, label }: { icon: string; go: () => void; off?
   return (
     <Dim off={off} to={0.3}>
       <Tap onPress={off ? undefined : go} disabled={off} style={D.round} accessibilityLabel={label}>
-        <Ionicons name={icon as any} size={20} color={C.ink} />
+        <Icon name={icon} size={20} color={C.ink} />
       </Tap>
     </Dim>
   );
@@ -317,7 +317,7 @@ function SpreadDrill({ solved, api }: BodyProps) {
       </View>
       {solved ? (
         <FadeUp i={1} style={D.news}>
-          <Ionicons name="newspaper" size={20} color={C.coral} />
+          <Icon name="newspaper" size={20} color={C.green} />
           <Text style={D.newsT}>{S.event}</Text>
         </FadeUp>
       ) : null}
@@ -325,7 +325,7 @@ function SpreadDrill({ solved, api }: BodyProps) {
         const v = alloc[f.id] || 0;
         return (
           <View key={f.id} style={D.firm}>
-            <View style={[D.firmIc, { backgroundColor: f.color }]}><Ionicons name={f.icon as any} size={18} color="#fff" /></View>
+            <GlassTile icon={f.icon} tone={onGlass(f.color)} size={38} />
             <View style={{ flex: 1 }}>
               <Text style={D.firmN}>{f.name}</Text>
               <Text style={D.firmS}>{solved ? (v ? eur(v) + ' → ' + eur(Math.round(v * (1 + f.move))) : 'nicht gekauft') : f.what}</Text>
@@ -420,7 +420,7 @@ function Option({ t, sub, on, ok, off, go }: { t: string; sub?: string; on?: boo
   return (
     <Dim off={off && !on} to={0.45}>
     <Tap onPress={off ? undefined : go} disabled={off} style={[D.opt, on && { borderColor: ok ? C.mint : C.accent, borderWidth: 2 }]} accessibilityLabel={t}>
-      <View style={[D.optDot, on && { backgroundColor: ok ? C.mint : C.accent, borderColor: ok ? C.mint : C.accent }]}>{on ? <Ionicons name={ok ? 'checkmark' : 'ellipse'} size={ok ? 14 : 8} color={C.onAccent} /> : null}</View>
+      <View style={[D.optDot, on && { backgroundColor: ok ? C.mint : C.accent, borderColor: ok ? C.mint : C.accent }]}>{on ? <Icon name={ok ? 'checkmark' : 'ellipse'} size={ok ? 14 : 8} color={C.onAccent} /> : null}</View>
       <View style={{ flex: 1 }}>
         <Text style={D.optT}>{t}</Text>
         {sub ? <Text style={D.optS}>{sub}</Text> : null}
@@ -463,7 +463,7 @@ function PanicDrill({ solved, api }: BodyProps) {
       </View>
       {!solved ? (
         <View style={D.news}>
-          <Ionicons name="newspaper" size={20} color={C.coral} />
+          <Icon name="newspaper" size={20} color={C.green} />
           <Text style={D.newsT}>Nachricht: Weltweite Krise, die Kurse fallen stark. Viele verkaufen gerade.</Text>
         </View>
       ) : null}
@@ -528,7 +528,7 @@ function LimitDrill({ solved, api }: BodyProps) {
               <View key={i} style={[D.dayBox, reached && { borderColor: C.line, opacity: 1 }, here && !fill && { borderColor: C.accent }, filled && (solved ? { borderColor: C.mint, backgroundColor: C.okBg } : { borderColor: C.coral, backgroundColor: C.badBg })]}>
                 <Text style={D.dayN}>{L.days[i]}</Text>
                 <Text style={[D.dayP, reached && under && { color: C.mint }]}>{reached ? eur(p, p % 1 ? 2 : 0) : '?'}</Text>
-                {filled ? <Ionicons name={solved ? 'checkmark-circle' : 'alert-circle'} size={16} color={solved ? C.mint : C.coral} /> : <View style={{ height: 16 }} />}
+                {filled ? <Icon name={solved ? 'checkmark-circle' : 'alert-circle'} size={16} color={solved ? C.mint : C.coral} /> : <View style={{ height: 16 }} />}
               </View>
             );
           })}
@@ -602,7 +602,7 @@ function SavingsDrill({ solved, api }: BodyProps) {
                 </FadeUp>
               ) : next ? (
                 <Tap onPress={buy} style={D.buy} accessibilityLabel={'Im ' + S.months[i] + ' kaufen'}>
-                  <Ionicons name="cart" size={16} color={C.onAccent} />
+                  <Icon name="cart" size={16} color={C.onAccent} />
                   <Text style={D.buyT}>Kaufen für {eur(S.rate)}</Text>
                 </Tap>
               ) : <Text style={D.firmS}>kommt noch</Text>}
@@ -658,14 +658,14 @@ function RebalanceDrill({ solved, api }: BodyProps) {
           <View style={D.moveRow}>
             <View style={{ flex: 1 }}><Dim off={fund >= total} to={0.35}>
               <Tap onPress={() => move(R.step)} disabled={fund >= total} style={D.moveBtn} accessibilityLabel="50 Euro in den ETF">
-                <Ionicons name="arrow-back" size={18} color={C.ink} />
+                <Icon name="arrow-back" size={18} color={C.ink} />
                 <Text style={D.moveT}>{eur(R.step)} in den ETF</Text>
               </Tap>
             </Dim></View>
             <View style={{ flex: 1 }}><Dim off={fund <= 0} to={0.35}>
               <Tap onPress={() => move(-R.step)} disabled={fund <= 0} style={D.moveBtn} accessibilityLabel="50 Euro aufs Tagesgeld">
                 <Text style={D.moveT}>{eur(R.step)} aufs Tagesgeld</Text>
-                <Ionicons name="arrow-forward" size={18} color={C.ink} />
+                <Icon name="arrow-forward" size={18} color={C.ink} />
               </Tap>
             </Dim></View>
           </View>
@@ -673,7 +673,7 @@ function RebalanceDrill({ solved, api }: BodyProps) {
         </>
       ) : (
         <FadeUp style={D.news}>
-          <Ionicons name="checkmark-circle" size={20} color={C.mint} />
+          <Icon name="checkmark-circle" size={20} color={C.mint} />
           <Text style={D.newsT}>Du hast {eur(R.fund - fund)} vom ETF aufs Tagesgeld geschoben. Jetzt passt die Mischung wieder zu deinem Plan.</Text>
         </FadeUp>
       )}
@@ -692,7 +692,6 @@ const mkO = () => StyleSheet.create({
   card: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 22, paddingTop: 10, paddingBottom: Platform.OS === 'ios' ? 34 : 22, alignItems: 'center', width: '100%', maxWidth: 560, alignSelf: 'center', borderWidth: 1, borderColor: C.line },
   grip: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 18 },
   zone: { alignSelf: 'stretch', alignItems: 'center', marginTop: -10, paddingTop: 10, marginHorizontal: -22, paddingHorizontal: 22 }, // Griff und Überschrift: hier zieht man
-  ic: { width: 64, height: 64, borderRadius: 22, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   k: { color: C.mute, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16 },
   h: { color: C.ink, fontSize: 24, fontWeight: '900', letterSpacing: -0.5, textAlign: 'center', marginTop: 6 },
   p: { color: C.mute, fontSize: 15.5, lineHeight: 22, textAlign: 'center', marginTop: 8, maxWidth: 420 },
@@ -713,7 +712,6 @@ const mkD = () => StyleSheet.create({
   x: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 40, width: '100%', maxWidth: 620, alignSelf: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  titleIc: { width: 42, height: 42, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.6 },
   task: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 16, marginTop: 16 },
   taskK: { color: C.accent, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 },
@@ -731,7 +729,6 @@ const mkD = () => StyleSheet.create({
   stack: { flexDirection: 'row', height: 14, borderRadius: 99, overflow: 'hidden', backgroundColor: C.tile, marginTop: 14 },
   track: { alignSelf: 'stretch', borderRadius: 99, backgroundColor: C.tile, overflow: 'hidden' },
   firm: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
-  firmIc: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   firmN: { color: C.ink, fontSize: 15.5, fontWeight: '800' },
   firmS: { color: C.mute, fontSize: 13, fontWeight: '600', marginTop: 1 },
   firmMove: { fontSize: 16, fontWeight: '900' },
@@ -782,13 +779,12 @@ const mkD = () => StyleSheet.create({
   missS: { color: C.mute, fontSize: 13, fontWeight: '600', marginTop: 6 },
   win: { backgroundColor: C.okBg, borderRadius: 22, borderWidth: 1, borderColor: C.mint, padding: 16, marginTop: 18 },
   winHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  winIc: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' },
   winH: { flex: 1, color: C.ink, fontSize: 21, fontWeight: '900', letterSpacing: -0.4 },
   winK: { color: C.mint, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 },
   winT: { color: C.ink, fontSize: 15.5, fontWeight: '600', lineHeight: 22, marginTop: 4 },
   xp: { backgroundColor: C.accent, borderRadius: 99, paddingVertical: 6, paddingHorizontal: 12 },
   xpT: { color: C.onAccent, fontSize: 14, fontWeight: '900' },
-  back: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.deep, borderRadius: 16, paddingVertical: 15, marginTop: 16 },
+  back: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.deep, borderRadius: 18, paddingVertical: 15, marginTop: 16 },
   backT: { color: '#fff', fontSize: 16.5, fontWeight: '900' },
   note: { color: C.mute, fontSize: 12, textAlign: 'center', marginTop: 22, lineHeight: 17 },
 });

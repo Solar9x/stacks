@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { router, usePathname } from 'expo-router';
 import { BackHandler, Animated, Dimensions, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, GoBadge, Icon, onGlass, toneInk } from './Icon';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Avatar, AvatarRing, BadgeChip, Flame, XPBar, Hub, Text } from './Extras';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, feedback, onStyles, sound } from '../lib/feedback';
 import { btnLift, floatLift, lift } from '../lib/surface';
-import { chapterColor, legible, mix } from '../lib/themes';
+import { alpha, chapterColor, legible, mix } from '../lib/themes';
 import { FadeUp, SpringPressable as Tap } from './Spring';
 import { ChestModal, RewardRow } from './Chest';
 import { RankPill, Ranks } from './Ranks';
@@ -46,7 +46,7 @@ import { CHAPTERS, GEO, bossScope as scopeOfBoss, buildChapters, buildNodes, cha
 import type { Chapter, PNode } from '../lib/chapters';
 import { LevelCard, LevelSheet, LevelUp } from './Levels';
 import { TopGlow } from './ThemeArt';
-import { LEVELS, levelOf } from '../lib/levels';
+import { LEVELS, levelNow, levelPct, progressText } from '../lib/levels';
 import { usePortfolio } from '../lib/portfolio';
 import { today, type ProfileStore } from '../lib/store';
 import type { LearnResult, ServerConfig } from '../lib/api';
@@ -193,8 +193,6 @@ loop.start();
 return () => loop.stop();
 }, []);
 const dot = { position: 'absolute' as const, backgroundColor: 'rgba(255,255,255,0.14)' };
-// Kleine Deko-Symbole, die gegenläufig zum großen Symbol schweben
-const drift = (a: number) => ({ transform: [{ translateY: fl.interpolate({ inputRange: [0, 1], outputRange: [-a, a] }) }] });
 const gid = 'hero' + color.replace('#', '');
 return (
 <View style={{ height: 176, borderRadius: 22, backgroundColor: color, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 8 }}>
@@ -205,22 +203,29 @@ return (
 </Svg>
 <View style={[dot, { width: 220, height: 220, borderRadius: 110, top: -90, right: -50 }]} />
 <View style={[dot, { width: 120, height: 120, borderRadius: 60, bottom: -50, left: -30 }]} />
-<View style={[dot, { width: 46, height: 46, borderRadius: 23, top: 22, left: 34, backgroundColor: 'transparent', borderWidth: 3, borderColor: 'rgba(255,255,255,0.3)' }]} />
-<Animated.View style={[{ position: 'absolute', top: 26, right: 44 }, drift(4)]}><Ionicons name="sparkles" size={22} color="rgba(255,255,255,0.75)" /></Animated.View>
-<Animated.View style={[{ position: 'absolute', bottom: 28, left: 52 }, drift(-5)]}><Ionicons name="star" size={16} color="rgba(255,255,255,0.6)" /></Animated.View>
-<Animated.View style={[{ position: 'absolute', bottom: 34, right: 70 }, drift(3)]}><Ionicons name="ellipse" size={10} color="rgba(255,255,255,0.55)" /></Animated.View>
 <Animated.View style={{ transform: [{ scale: pop }, { translateY: fl.interpolate({ inputRange: [0, 1], outputRange: [2, -3] }) }] }}>
-<View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 6, borderBottomColor: 'rgba(0,0,0,0.14)', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
-<Ionicons name={icon} size={64} color={color} />
-</View>
+<GlassTile icon={icon} tone={onGlass(color)} size={112} style={{ shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } }} />
 </Animated.View>
 </View>
 );
 }
 
+// Angebot nach einer Lektion (Truhe im Lernpfad, Spielgeld, passende Zeitreise-Mission): ein Farbton pro Karte, rechts ein ruhiger Knopf
+const Offer = ({ icon, tone = 'accent', k, t, d, go, onPress, label }: { icon: string; tone?: string; k: string; t: string; d: string; go?: string; onPress: () => void; label: string }) => (
+<Tap onPress={onPress} style={[s.ttOffer, { borderColor: alpha(toneInk(tone), 0.5) }]} accessibilityLabel={label}>
+<GlassTile icon={icon} tone={tone} size={50} />
+<View style={{ flex: 1 }}>
+<Text style={[s.ttOfferK, { color: toneInk(tone) }]}>{k}</Text>
+<Text style={s.ttOfferT}>{t}</Text>
+<Text style={s.ttOfferS}>{d}</Text>
+</View>
+<GoBadge icon={go} />
+</Tap>
+);
+
 // Zurück-Pfeil oben links: springt direkt zur Startseite. Der Stand der Lektion bleibt dabei gespeichert.
 const BackBtn = ({ onPress }: any) => (
-<Tap onPress={onPress} style={s.back}><Ionicons name="chevron-back" size={28} color={C.ink} /></Tap>
+<Tap onPress={onPress} style={s.back} accessibilityLabel="Zurück"><Icon name="chevron-back" size={28} color={C.ink} /></Tap>
 );
 
 // Breite der Begrüßung (Nunito ExtraBold): im Web genau gemessen, auf dem Handy geschätzt
@@ -236,7 +241,6 @@ function textWidth(t: string, size: number) {
 export default function MainApp({ store, cfg, onLogout }: { store: ProfileStore; cfg: ServerConfig; onLogout: () => void }) {
 const P: any = store.profile!;
 const upd = store.update, act = store.act;
-const level = P.level || 1;
 const xp: number = P.xp || 0;
 const { width: winW } = useWindowDimensions();
 const wide = winW >= 960;
@@ -323,8 +327,7 @@ const scrollRef = useRef<any>(null);
 const chipsY = useRef(0); // Höhe, bei der die Kapitel-Tabs beginnen
 const scrollY = useRef(0);
 
-const xl = levelOf(xp); // Level nach XP: 100 XP ergeben Level 4
-const lvl = Math.min(LEVELS.length, Math.max(level, xl));
+const lvl = levelNow(P); // aus XP und Lernschritten (lib/levels.ts)
 // Belohnungen rechnet der Server aus. Hier werden nur seine Ereignisse angezeigt: Level-Up, neue Erfolge, Tagesziel.
 useEffect(() => {
 const ev = store.events?.ev;
@@ -448,7 +451,7 @@ if ((P.chests || []).includes(mile.id)) return null;
 const r = await act.claimChest(mile.id);
 if (!r) return null;
 // Nur der Bonus der Truhe selbst. Münzen aus einem gleichzeitig freigeschalteten Abzeichen zeigt dessen eigenes Fenster.
-return [{ icon: 'cash', color: '#FFC94A', ink: '#3A2600', value: mile.coins || r.events.coins, label: 'Münzen' }];
+return [{ icon: 'coins', tone: 'gold', value: mile.coins || r.events.coins, label: 'Münzen' }];
 };
 // Aus Märkten oder Depot direkt zur passenden Lektion
 const learnLesson = (id: string) => {
@@ -565,7 +568,7 @@ body = [
 </Appear>,
 <Appear key="hi" i={1}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.hi, { flexShrink: 1, fontSize: hiSize }]} numberOfLines={2}>{hiText}</Text><View style={s.hiSide}>{P.badge ? <BadgeChip id={P.badge} label={hiRoom} size={26} shine={badgeFx} /> : null}<AvatarRing id={P.avatar} size={40} /></View></View><Text style={s.sub}>{nextK >= 0 ? 'Bereit für die nächste Lektion?' : 'Du hast alle Lektionen geschafft. Stark!'}</Text></Appear>,
 <Appear key="lv" i={2} style={{ marginTop: 20 }}>
-<LevelCard lvl={lvl} xp={xp} hearts={hearts} onPress={() => setLvOpen(true)} />
+<LevelCard lvl={lvl} P={P} hearts={hearts} onPress={() => setLvOpen(true)} />
 {/* Tagesziel als eigene Karte (im selben Listen-Eintrag, damit die Kapitel-Tabs Index 7 behalten). Antippen öffnet „Mehr“, dort lässt sich das Ziel ändern. */}
 <DailyGoal xp={dayXp} goal={goal} onPress={() => setHubReq({ n: Date.now(), screen: 'more' })} />
 </Appear>,
@@ -576,13 +579,13 @@ body = [
 <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('glossary')} style={s.quick}>
-<View style={[s.quickIc, { backgroundColor: '#2F80ED' }]}><Ionicons name="book" size={18} color="#fff" /></View>
+<GlassTile icon="book" size={40} />
 <View style={{ flex: 1 }}><Text style={s.quickT}>Glossar</Text><Text style={s.quickS}>{GLOSSARY.length} Begriffe</Text></View>
 </Tap>
 </View>
 <View style={{ flex: 1 }}>
 <Tap onPress={() => setScr('ach')} style={s.quick}>
-<View style={[s.quickIc, { backgroundColor: '#F59E0B' }]}><Ionicons name="ribbon" size={18} color="#fff" /></View>
+<GlassTile icon="ribbon" tone="gold" size={40} />
 <View style={{ flex: 1 }}><Text style={s.quickT}>Erfolge</Text><Text style={s.quickS}>{achShown(P.ach || []).filter((a) => (P.ach || []).includes(a.id)).length} von {achShown(P.ach || []).length}</Text></View>
 </Tap>
 </View>
@@ -627,9 +630,9 @@ body = (
 <GText style={[s.p, { marginTop: 0, opacity: 1, fontSize: 16.5, lineHeight: 25 }]}>{l.x}</GText>
 </View>
 </Appear>
-{/* Merke-Kasten: kräftiger Rahmen in der Kartenfarbe und ein Symbol-Kreis */}
-<Appear i={3} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pal.color + '1F', borderRadius: 20, borderWidth: 2, borderColor: pal.color, padding: 14, marginTop: 12 }}>
-<View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: pal.color, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="bulb" size={21} color={pal.ink} /></View>
+{/* Merke-Kasten: Rahmen und Symbol in der Kartenfarbe */}
+<Appear i={3} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pal.color + '1F', borderRadius: 22, borderWidth: 1.5, borderColor: alpha(pal.color, 0.6), padding: 14, marginTop: 12 }}>
+<GlassTile icon="bulb" tone={onGlass(pal.color)} size={40} />
 <View style={{ flex: 1 }}>
 <Text style={{ color: palT, fontWeight: '900', fontSize: 11.5, letterSpacing: 1.2 }}>MERKE</Text>
 <GText style={{ color: C.ink, fontWeight: '800', fontSize: 15.5, lineHeight: 21, marginTop: 1 }}>{l.fact}</GText>
@@ -657,7 +660,7 @@ body = (
 </View>
 {/* Nur der Teil unter dem Fortschritt wechselt mit der Frage, der Balken oben läuft durch */}
 <View key={qi}>
-<RiseIn style={{ backgroundColor: C.deep, borderRadius: 24, padding: 22, marginTop: 14, shadowColor: C.dark, shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
+<RiseIn style={{ backgroundColor: C.deep, borderRadius: 22, padding: 22, marginTop: 14, shadowColor: C.dark, shadowOpacity: 0.2, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }}>
 <Text style={{ color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.4 }}>{Q_LABEL[kind]}</Text>
 <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', lineHeight: 30, letterSpacing: -0.4, marginTop: 6 }}>{qq.q}</Text>
 </RiseIn>
@@ -679,13 +682,13 @@ const dm = drillMeta(qq.drill)!, solvedD = (P.drills || []).includes(dm.id);
 return (
 <Appear i={1}>
 <Tap onPress={() => { clearTimeout(offerT.current); setDrillOffer(null); setDrillOpen(dm.id); }} style={s.drillCard} accessibilityLabel="In einer kleinen Übung ausprobieren">
-<View style={s.drillIc}><Ionicons name={dm.icon as any} size={20} color={C.onAccent} /></View>
+<GlassTile icon={dm.icon} size={42} />
 <View style={{ flex: 1 }}>
 <Text style={s.drillK}>{solvedD ? 'ÜBUNG GELÖST' : 'JETZT SELBST AUSPROBIEREN'}</Text>
 <Text style={s.drillT}>{dm.title}</Text>
 </View>
-{solvedD ? <Ionicons name="checkmark-circle" size={22} color={C.mint} /> : <View style={s.drillXp}><Text style={s.drillXpT}>+{DRILL_XP} XP</Text></View>}
-<Ionicons name="chevron-forward" size={18} color={C.mute} />
+{solvedD ? <Icon name="checkmark-circle" size={22} color={C.green} /> : <View style={s.drillXp}><Text style={s.drillXpT}>+{DRILL_XP} XP</Text></View>}
+<Icon name="chevron-forward" size={18} color={C.mute} />
 </Tap>
 </Appear>
 );
@@ -713,47 +716,23 @@ body = (
 {loot ? (
 <RewardRow
 rewards={[
-...(gain > 0 ? [{ icon: 'flash', color: C.lime, ink: C.onLime, value: gain, label: 'XP' }] : []),
-...(gainCoins > 0 ? [{ icon: 'cash', color: '#FFC94A', ink: '#3A2600', value: gainCoins, label: 'Münzen' }] : []),
+...(gain > 0 ? [{ icon: 'flash', tone: 'accent', value: gain, label: 'XP' }] : []),
+...(gainCoins > 0 ? [{ icon: 'coins', tone: 'gold', value: gainCoins, label: 'Münzen' }] : []),
 ]}
 />
-) : <View style={s.emoji}><Ionicons name="checkmark-done-circle" size={72} color={C.mint} /></View>}
+) : <GlassTile icon="checkmark-done" size={96} style={{ alignSelf: 'center', marginVertical: 22 }} />}
 <FadeUp i={1}>
 {gain > 0 && isDone(cur.id) && gain < cur.xp && <Text style={[s.sub, { textAlign: 'center', marginTop: 10 }]}>Wiederholen bringt einmal am Tag Übungs-XP.</Text>}
 <View style={[s.card, { marginTop: 18, justifyContent: 'center' }]}><Text style={[s.p, { textAlign: 'center', marginTop: 0 }]}>{cur.reward}</Text></View>
 {mileHere ? (
-<Tap onPress={() => go('path')} style={s.ttOffer} accessibilityLabel="Zur Schatztruhe im Lernpfad">
-<View style={[s.ttOfferIc, { backgroundColor: '#FFC94A' }]}><Ionicons name="gift" size={24} color="#3A2600" /></View>
-<View style={{ flex: 1 }}>
-<Text style={s.ttOfferK}>Bonus im Lernpfad</Text>
-<Text style={s.ttOfferT}>Eine Schatztruhe wartet</Text>
-<Text style={s.ttOfferS}>Sie steht im Lernpfad direkt nach dieser Lektion.</Text>
-</View>
-<Ionicons name="chevron-forward" size={26} color={C.green} />
-</Tap>
+<Offer icon="gift" tone="gold" k="Bonus im Lernpfad" t="Eine Schatztruhe wartet" d="Sie steht im Lernpfad direkt nach dieser Lektion." onPress={() => go('path')} label="Zur Schatztruhe im Lernpfad" />
 ) : null}
 {chapterGift ? (
-<Tap onPress={() => openMarket(null)} style={s.ttOffer} accessibilityLabel="Spielgeld unter Märkte ansehen">
-<View style={[s.ttOfferIc, { backgroundColor: C.deep }]}><Ionicons name="wallet" size={24} color={C.lime} /></View>
-<View style={{ flex: 1 }}>
-<Text style={s.ttOfferK}>Kapitel geschafft</Text>
-<Text style={s.ttOfferT}>+{BUDGET_STEP} € Spielgeld</Text>
-<Text style={s.ttOfferS}>Liegt jetzt unter „Märkte“ für dich bereit.</Text>
-</View>
-<Ionicons name="chevron-forward" size={26} color={C.green} />
-</Tap>
+<Offer icon="wallet" k="Kapitel geschafft" t={'+' + BUDGET_STEP + ' € Spielgeld'} d="Liegt jetzt unter „Märkte“ für dich bereit." onPress={() => openMarket(null)} label="Spielgeld unter Märkte ansehen" />
 ) : null}
 {/* Lektion und Übung hängen zusammen: Passt eine Zeitreise-Mission zu dieser Lektion, wird sie hier angeboten */}
 {LOCAL_MODE && MISSIONS.filter((mi) => mi.lesson === cur.id).map((mi) => (
-<Tap key={mi.id} onPress={() => { setScr('home'); setTab('depot'); setTimeout(() => setTtReq({ n: Date.now(), id: mi.id }), 450); }} style={s.ttOffer} accessibilityLabel={'Zeitreise: ' + mi.n}>
-<View style={[s.ttOfferIc, { backgroundColor: mi.c[0] }]}><Ionicons name={mi.icon as any} size={24} color="#fff" /></View>
-<View style={{ flex: 1 }}>
-<Text style={s.ttOfferK}>{(P.missions || {})[mi.id] ? 'Zeitreise-Mission' : 'Neue Zeitreise-Mission frei!'}</Text>
-<Text style={s.ttOfferT}>{mi.n}</Text>
-<Text style={s.ttOfferS}>{mi.pitch}</Text>
-</View>
-<Ionicons name="play-circle" size={30} color={C.green} />
-</Tap>
+<Offer key={mi.id} icon={mi.icon} k={(P.missions || {})[mi.id] ? 'Zeitreise-Mission' : 'Neue Zeitreise-Mission frei!'} t={mi.n} d={mi.pitch} go="play" onPress={() => { setScr('home'); setTab('depot'); setTimeout(() => setTtReq({ n: Date.now(), id: mi.id }), 450); }} label={'Zeitreise: ' + mi.n} />
 ))}
 {/* Echte Kurse nur dort anbieten, wo sie zur Lektion passen (lib/starters.ts), und dann gleich beim richtigen Wert */}
 {(() => {
@@ -768,8 +747,6 @@ return real ? <Btn t={real.label} go={() => openMarket(real.key)} /> : null;
 }
 
 const fadeKey = tab + (inst || '') + scr;
-const prevAt = LEVELS[lvl - 1].at, nextAt = LEVELS[lvl]?.at;
-const progress = nextAt ? ((xp - prevAt) / (nextAt - prevAt)) * 100 : 100;
 const navProps = {
 active: (hubReq?.screen === 'story' ? 'story' : hubReq?.screen === 'profile' ? 'profile' : hubReq?.screen === 'set' ? 'settings' : tab === 'markets' ? (dest === 'watch' ? 'watch' : 'markets') : tab === 'depot' ? (dest === 'history' ? 'history' : 'depot') : scr === 'ach' ? 'ach' : scr === 'lesson' || scr === 'quiz' || scr === 'reward' || dest === 'path' ? 'path' : 'home') as NavId,
 onSelect: go,
@@ -778,8 +755,8 @@ avatar: P.avatar || 'fox',
 badge: P.badge || '',
 levelName: LEVELS[lvl - 1].n,
 level: lvl,
-progress,
-xpLabel: nextAt ? xp + ' / ' + nextAt + ' XP' : xp + ' XP',
+progress: levelPct(xp, lvl),
+xpLabel: progressText(P, lvl),
 };
 return (
 <SafeAreaView style={[s.page, { flexDirection: 'row' }]} edges={wide ? ['top', 'bottom'] : ['top', 'bottom']}>
@@ -791,7 +768,7 @@ return (
 </ScreenFade>
 {!wide && scr === 'home' && <BottomTabs active={tab === 'depot' ? 'depot' : tab === 'markets' ? 'markets' : 'learn'} onSelect={go} />}
 {!wide && <Drawer open={drawer} onClose={() => setDrawer(false)} {...navProps} />}
-<LevelSheet show={lvOpen} onClose={() => setLvOpen(false)} xp={xp} lvl={lvl} />
+<LevelSheet show={lvOpen} onClose={() => setLvOpen(false)} P={P} lvl={lvl} />
 {/* Diese Fenster erscheinen nacheinander und nie über einem anderen offenen Fenster (overlayFree) */}
 <LevelUp info={overlayFree ? up : null} onClose={() => setUp(null)} />
 <TermSheetHost onSeen={seenTerm} onOpen={onTerm} />
@@ -819,8 +796,6 @@ price={HEART_PRICE} onRefill={async () => { const r = await act.shop(HEART_ITEM)
 const mkS = () => StyleSheet.create({
 page: { flex: 1, backgroundColor: C.bg },
 quick: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, ...lift },
-depotQ: { marginTop: 10, borderWidth: 2, borderColor: '#8B5CF6' },
-quickIc: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
 goal: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10, marginBottom: 4, ...lift },
 goalIc: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
 quickT: { fontSize: 16, fontWeight: '800', color: C.ink, letterSpacing: -0.2 },
@@ -843,13 +818,12 @@ logo: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyCo
 logoT: { color: '#fff', fontWeight: '900', fontSize: 19 },
 buy: { backgroundColor: C.pill, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12 },
 buyT: { color: C.lime, fontWeight: '800' },
-btn: { backgroundColor: C.accent, borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginTop: 16, ...btnLift },
+btn: { backgroundColor: C.accent, borderRadius: 18, paddingVertical: 15, alignItems: 'center', marginTop: 16, ...btnLift },
 btnAlt: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, shadowOpacity: 0, elevation: 0 },
 btnT: { color: C.onAccent, fontSize: 16, fontWeight: '700' },
 note: { textAlign: 'center', color: C.mute, fontSize: 12.5, marginTop: 16 },
 bar: { height: 12, backgroundColor: C.line, borderRadius: 9, overflow: 'hidden', marginBottom: 6 },
 fill: { height: '100%', backgroundColor: C.deep, borderRadius: 9 },
-emoji: { alignSelf: 'center', width: 132, height: 132, borderRadius: 40, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', marginVertical: 22, ...lift },
 h2: { fontSize: 24, fontWeight: '800', color: C.ink, letterSpacing: -0.5, lineHeight: 30 },
 p: { fontSize: 17, lineHeight: 25, color: C.ink, marginTop: 12, opacity: 0.8 },
 opt: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderWidth: 2, borderColor: C.line, borderRadius: 18, padding: 14, marginTop: 10 },
@@ -858,20 +832,18 @@ letterT: { fontWeight: '900', color: C.ink },
 optT: { flex: 1, fontSize: 16.5, color: C.ink, fontWeight: '600' },
 fb: { fontWeight: '800', marginTop: 16, fontSize: 16 },
 drillCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1.5, borderColor: C.accent, padding: 12, marginTop: 14 },
-drillIc: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
 drillK: { color: C.mute, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
 drillT: { color: C.ink, fontSize: 16, fontWeight: '900', marginTop: 1 },
 drillXp: { backgroundColor: C.accent, borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9 },
 drillXpT: { color: C.onAccent, fontSize: 12.5, fontWeight: '900' },
 xp: { textAlign: 'center', fontSize: 30, fontWeight: '900', color: C.green, marginTop: 6 },
-total: { backgroundColor: C.deep, borderRadius: 24, padding: 18, marginTop: 16, ...lift },
+total: { backgroundColor: C.deep, borderRadius: 22, padding: 18, marginTop: 16, ...lift },
 totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
 totalN: { color: '#fff', fontSize: 42, fontWeight: '900', letterSpacing: -1.5, marginVertical: 2 },
 toast: { position: 'absolute', top: 56, left: 16, right: 16, backgroundColor: C.pill, borderRadius: 16, padding: 16, ...floatLift },
 // Angebot der passenden Zeitreise-Mission nach einer Lektion
-ttOffer: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 2, borderColor: C.accent, padding: 14, marginTop: 14 },
-ttOfferIc: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-ttOfferK: { color: C.green, fontSize: 12.5, fontWeight: '900' },
+ttOffer: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, padding: 14, marginTop: 14 },
+ttOfferK: { fontSize: 12.5, fontWeight: '900' },
 ttOfferT: { color: C.ink, fontSize: 17, fontWeight: '900', marginTop: 1 },
 ttOfferS: { color: C.mute, fontSize: 13.5, lineHeight: 18, marginTop: 2 },
 toastT: { color: '#fff', fontWeight: '700', fontSize: 15.5, lineHeight: 21 },

@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, Icon } from './Icon';
 import { Text } from './Extras';
 import { Btn, AssetLogo, Notice, Segmented } from './ui';
 import { useLogos } from '../lib/logos';
@@ -127,9 +127,9 @@ export function OrderSheet({ t, side: side0, cfg, available, held, onClose, onDo
                 <Text style={o.h} numberOfLines={1}>{t.name}</Text>
                 <Text style={o.sub}>{t.key.replace(':', ' · ')} · {t.currency}</Text>
               </View>
-              <Pressable onPress={onClose} hitSlop={12} style={o.close} accessibilityLabel="Schließen"><Ionicons name="close" size={20} color={C.ink} /></Pressable>
+              <Pressable onPress={onClose} hitSlop={12} style={o.close} accessibilityLabel="Schließen"><Icon name="close" size={20} color={C.ink} /></Pressable>
             </View>
-            <View style={o.sim}><Ionicons name="shield-checkmark" size={16} color={C.green} /><Text style={o.simT}>Übungsorder mit virtuellem Geld</Text></View>
+            <View style={o.sim}><Icon name="shield-checkmark" size={16} color={C.green} /><Text style={o.simT}>Übungsorder mit virtuellem Geld</Text></View>
 
             {step === 'edit' && (
               <>
@@ -190,9 +190,7 @@ export function OrderSheet({ t, side: side0, cfg, available, held, onClose, onDo
 
             {step === 'done' && res && (
               <View style={{ alignItems: 'center', paddingTop: 10 }}>
-                <View style={[o.doneIc, { backgroundColor: res.status === 'filled' ? C.mint : res.status === 'pending' ? C.sun : C.coral }]}>
-                  <Ionicons name={res.status === 'filled' ? 'checkmark' : res.status === 'pending' ? 'time' : 'close'} size={42} color="#fff" />
-                </View>
+                <GlassTile round size={84} style={{ marginBottom: 12 }} tone={res.status === 'filled' ? 'accent' : res.status === 'pending' ? 'gold' : 'coral'} icon={res.status === 'filled' ? 'checkmark' : res.status === 'pending' ? 'time' : 'close'} />
                 <Text style={[o.h, { fontSize: 24, textAlign: 'center' }]}>
                   {res.status === 'filled' ? (res.side === 'buy' ? 'Gekauft!' : 'Verkauft!') : res.status === 'pending' ? 'Order ist offen' : 'Order abgelehnt'}
                 </Text>
@@ -247,7 +245,6 @@ const mkO = () => StyleSheet.create({
   rowH: { color: C.mute, fontSize: 11.5, fontWeight: '600', marginTop: 1, lineHeight: 15 },
   rowV: { color: C.ink, fontWeight: '800', fontSize: 15, fontVariant: ['tabular-nums'] },
   fine: { color: C.mute, fontSize: 12, textAlign: 'center', marginTop: 12, lineHeight: 17 },
-  doneIc: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
 });
 let o: any;
 onStyles(() => { o = mkO(); });

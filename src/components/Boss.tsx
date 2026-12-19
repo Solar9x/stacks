@@ -1,13 +1,14 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Modal, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Emblem, GlassTile, GoldMedal, Halo, Icon, matOf, TONES } from './Icon';
+import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Choice, CoinChip, LifeHeart, Text } from './Extras';
 import { QuestionBody, qType } from './Questions';
 import { FadeUp, PopIn, SpringPressable as Tap } from './Spring';
 import { C, feedback, onStyles } from '../lib/feedback';
+import { alpha } from '../lib/themes';
 import { BOSS_HEARTS, BOSS_HP, MIN_BOSS_QS, POOL, buildPool, damage, multiplier, rightAnswer, timeFor } from '../lib/boss';
 import type { Learned } from '../lib/boss';
 import { Hearts, MAX_HEARTS, useHearts, view } from '../lib/hearts';
@@ -62,10 +63,10 @@ const KIND: Record<string, string> = { tf: 'Wahr oder falsch', fill: 'Lückentex
 // Stimmung des Bosses nach seinen Lebenspunkten: Farbe von Aura und Balken, Satz unter dem Balken
 const mood = (hp: number) => (hp > 60 ? { c: '#FF5A4A', t: 'Der Boss ist noch stark.' } : hp > 30 ? { c: '#FF9A3D', t: 'Der Boss wackelt!' } : { c: '#FF3D7F', t: 'Gleich geschafft!' });
 
-// Funken beim Treffer, Konfetti beim Sieg, Strahlen hinter dem Pokal, Striche im Lebensbalken
+// Funken beim Treffer, Konfetti beim Sieg, Striche im Lebensbalken
 const SPARKS = Array.from({ length: 12 }, (_, i) => ({ a: i * 30 + (i % 2 ? 9 : -9), d: [92, 74, 60][i % 3], w: i % 2 ? 14 : 9 }));
 const CONFETTI = Array.from({ length: 22 }, (_, i) => ({ x: (i * 37 + 7) % 96, s: (i % 7) * 0.05, w: i % 3 ? 8 : 12, h: i % 3 ? 14 : 8, r: i % 2 ? 1 : -1 }));
-const RAYS = Array.from({ length: 12 }, (_, i) => i * 15);
+const BOSS = matOf('#FF5A4A'); // Fassung und Symbol des Bosses, dieselbe Farbe wie auf dem Lernpfad
 const TICKS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 
 type Fight = {
@@ -87,22 +88,22 @@ function Bg({ id, a, b }: { id: string; a: string; b: string }) {
   );
 }
 
-// Der Boss: schwebt, die Aura pulsiert, der Schatten am Boden atmet mit.
+// Der Boss: schwebt, sein Schein atmet, der Schatten am Boden auch.
 // body = Bewegungen bei Treffern (kommen von außen), children = Effekte über dem Boss (Funken, Schlag)
 function BossBody({ size, aura, idle, body, flash, children }: { size: number; aura: string; idle: Animated.Value; body?: any; flash?: Animated.Value; children?: any }) {
   const box = Math.round(size * 1.55);
   return (
     <View style={{ width: box, height: box + 14, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={{ position: 'absolute', width: box, height: box, borderRadius: box / 2, backgroundColor: aura, opacity: ip(idle, [0, 1], [0.12, 0.3]), transform: [{ scale: ip(idle, [0, 1], [0.84, 1.04]) }] }} />
-      <Animated.View style={{ position: 'absolute', width: box * 0.82, height: box * 0.82, borderRadius: box, borderWidth: 2, borderColor: aura, opacity: ip(idle, [0, 1], [0.55, 0.1]), transform: [{ scale: ip(idle, [0, 1], [0.92, 1.18]) }] }} />
-      <Animated.View style={{ position: 'absolute', bottom: 0, width: size * 0.8, height: 12, borderRadius: 99, backgroundColor: 'rgba(0,0,0,0.45)', transform: [{ scaleX: ip(idle, [0, 1], [1, 0.7]) }] }} />
+      <Animated.View style={{ position: 'absolute', width: box, height: box, opacity: ip(idle, [0, 1], [0.6, 1]), transform: [{ scale: ip(idle, [0, 1], [0.94, 1.06]) }] }}><Halo color={aura} size={box} /></Animated.View>
+      <Animated.View style={{ position: 'absolute', bottom: 0, width: size, height: 16, transform: [{ scaleX: ip(idle, [0, 1], [1, 0.78]) }] }}>
+        <Svg width={size} height={16}>
+          <Defs><RadialGradient id="bossGround" cx="0.5" cy="0.5" r="0.5"><Stop offset="0" stopColor="#000" stopOpacity={0.6} /><Stop offset="1" stopColor="#000" stopOpacity={0} /></RadialGradient></Defs>
+          <Ellipse cx={size / 2} cy={8} rx={size / 2} ry={8} fill="url(#bossGround)" />
+        </Svg>
+      </Animated.View>
       <Animated.View style={{ transform: [{ translateY: ip(idle, [0, 1], [2, -8]) }] }}>
         <Animated.View style={body}>
-          <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: 'rgba(255,255,255,0.22)' }}>
-            <Bg id={'bossFace' + size} a="#FF7A5C" b="#8A1830" />
-            {/* Eigene Ebene über dem Verlauf, sonst landet das Symbol im Browser dahinter */}
-            <View style={{ alignItems: 'center', justifyContent: 'center' }}><Ionicons name="skull" size={Math.round(size * 0.54)} color="#fff" /></View>
-          </View>
+          <Emblem icon="skull" size={size} m={BOSS} d={0.85} fw={4.5} round glints={[[83, 17, 7]]} />
           {flash ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: size, height: size, borderRadius: size / 2, backgroundColor: '#fff', opacity: flash }} /> : null}
         </Animated.View>
       </Animated.View>
@@ -154,7 +155,6 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
     ghost: new Animated.Value(BOSS_HP), // heller Balken, der langsam nachzieht
     timer: new Animated.Value(1), // Zeitbalken
     conf: new Animated.Value(1), // Konfetti beim Sieg
-    rays: new Animated.Value(0), // Strahlen hinter dem Pokal
   }).current;
 
   // Beim Öffnen frisch beginnen, beim Schließen alles anhalten
@@ -182,11 +182,9 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
     if (!show) return;
     const loops = [Animated.loop(Animated.sequence([tm(A.idle, 1, 1500, Easing.inOut(Easing.sin)), tm(A.idle, 0, 1500, Easing.inOut(Easing.sin))]))];
     if (phase === 'win') {
-      // Sieg: Konfetti regnet einmal, die Strahlen drehen sich
+      // Sieg: Konfetti regnet einmal
       A.conf.setValue(0);
       tm(A.conf, 1, 2800, Easing.linear).start();
-      A.rays.setValue(0);
-      loops.push(Animated.loop(tm(A.rays, 1, 9000, Easing.linear)));
     }
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
@@ -370,9 +368,9 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
   const canPlay = now.inf || now.hearts > 0;
   const isReady = L.qs.length >= MIN_BOSS_QS;
 
-  const back = <Tap onPress={onClose} style={B.back} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={28} color={C.ink} /></Tap>;
+  const back = <Tap onPress={onClose} style={B.back} accessibilityLabel="Zurück"><Icon name="chevron-back" size={28} color={C.ink} /></Tap>;
   const heartsRow = now.inf
-    ? <Ionicons name="infinite" size={22} color="#FF6B5B" />
+    ? <Icon name="infinite" size={22} color={C.coral} />
     : Array.from({ length: MAX_HEARTS }).map((_, i) => <LifeHeart key={i} i={i} on={i < lives} />);
   const bubble = (
     <Animated.View pointerEvents="none" style={[B.bubble, { opacity: A.bubble, transform: [{ scale: A.bubble.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
@@ -392,12 +390,12 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
   const noLives = (
     <View style={{ alignSelf: 'stretch' }}>
       <View style={B.warn}>
-        <Ionicons name="heart-dislike" size={22} color={C.coral} />
+        <Icon name="heart-dislike" size={22} color={C.coral} />
         <Text style={B.warnT}>Deine Leben sind leer. Alle 15 Minuten kommt eins zurück{onRefill ? '.' : ', oder du füllst sie im Shop mit Münzen auf.'}</Text>
       </View>
       {onRefill ? (
         <Tap onPress={refill} disabled={buying || poor} style={[B.refill, (buying || poor) && { opacity: 0.5 }]} accessibilityLabel={'Leben für ' + price + ' Münzen auffüllen'}>
-          <Ionicons name="heart" size={18} color={C.onAccent} />
+          <Icon name="heart" size={18} color={C.onAccent} />
           <Text style={B.refillT}>{buying ? 'Wird aufgefüllt …' : 'Auffüllen für ' + price + ' Münzen'}</Text>
         </Tap>
       ) : null}
@@ -410,7 +408,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
     <Text style={B.p}>Belohnung wird gespeichert …</Text>
   ) : f.paid && (f.xp || f.coins) ? (
     <PopIn style={B.gain}>
-      <Ionicons name="sparkles" size={18} color={C.green} />
+      <Icon name="flash" size={18} color={C.green} />
       <Text style={B.gainT}>{f.xp ? '+' + f.xp + ' XP und ' : ''}+{f.coins} Münzen</Text>
     </PopIn>
   ) : f.paid ? (
@@ -420,7 +418,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
     <View style={B.stats}>
       {list.map(([n, l, ic], i) => (
         <FadeUp key={l} i={3 + i} style={B.stat}>
-          <Ionicons name={ic as any} size={18} color={C.green} />
+          <Icon name={ic} size={18} color={C.green} />
           <Text style={B.statN}>{n}</Text>
           <Text style={B.statL}>{l}</Text>
         </FadeUp>
@@ -448,9 +446,9 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
         </View>
         <FadeUp i={1}>
           <View style={B.chips}>
-            <View style={B.chip}><Ionicons name="book" size={16} color={C.green} /><Text style={B.chipT}>{L.lessons} {L.lessons === 1 ? 'Lektion' : 'Lektionen'}</Text></View>
-            <View style={B.chip}><Ionicons name="help-circle" size={16} color={C.green} /><Text style={B.chipT}>{L.qs.length} Fragen</Text></View>
-            <View style={B.chip}><Ionicons name="library" size={16} color={C.green} /><Text style={B.chipT}>{L.terms.length} Begriffe</Text></View>
+            <View style={B.chip}><Icon name="book" size={16} color={C.green} /><Text style={B.chipT}>{L.lessons} {L.lessons === 1 ? 'Lektion' : 'Lektionen'}</Text></View>
+            <View style={B.chip}><Icon name="help-circle" size={16} color={C.green} /><Text style={B.chipT}>{L.qs.length} Fragen</Text></View>
+            <View style={B.chip}><Icon name="library" size={16} color={C.green} /><Text style={B.chipT}>{L.terms.length} Begriffe</Text></View>
           </View>
           <Text style={B.note}>{scope
             ? 'Dieser Boss prüft ' + scope + ': Fragen aus diesen Lektionen und ihre wichtigsten Begriffe.'
@@ -459,7 +457,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
         {!isReady ? (
           <FadeUp i={2}>
             <View style={B.lock}>
-              <View style={B.lockIc}><Ionicons name="lock-closed" size={22} color="#fff" /></View>
+              <GlassTile icon="lock-closed" tone="off" size={42} />
               <View style={{ flex: 1 }}>
                 <Text style={B.lockH}>Noch zu wenig gelernt</Text>
                 <Text style={B.lockP}>Der Boss braucht mindestens {MIN_BOSS_QS} Fragen aus fertigen Lektionen. Du hast {L.qs.length}. Mach im Lernpfad weiter, dann kannst du kämpfen.</Text>
@@ -471,7 +469,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
         {RULES.map(([ic, t], i) => (
           <FadeUp key={ic} i={3 + i}>
             <View style={B.rule}>
-              <View style={B.ruleIc}><Ionicons name={ic as any} size={22} color={C.onAccent} /></View>
+              <GlassTile icon={ic} size={40} />
               <Text style={B.ruleT}>{t}</Text>
             </View>
           </FadeUp>
@@ -479,7 +477,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
         {record > 0 ? <Text style={B.rec}>Deine beste Combo: {record} in Folge</Text> : null}
         {isReady && !canPlay ? noLives : null}
         <Tap onPress={start} disabled={off} style={[B.btn, off && { opacity: 0.45 }]}>
-          <Ionicons name={(!isReady ? 'lock-closed' : !canPlay ? 'heart-dislike' : 'flash') as any} size={20} color={C.onAccent} />
+          <Icon name={!isReady ? 'lock-closed' : !canPlay ? 'heart-dislike' : 'flash'} size={20} color={C.onAccent} />
           <Text style={B.btnT}>{!isReady ? 'Noch gesperrt' : !canPlay ? 'Keine Leben mehr' : 'Kampf starten'}</Text>
         </Tap>
       </ScrollView>
@@ -496,12 +494,12 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
     body = (
       <ScrollView key={f.phase} contentContainerStyle={B.padF} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <View style={B.topRowF}>
-          <Tap onPress={onClose} style={B.backF} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={24} color={C.ink} /></Tap>
+          <Tap onPress={onClose} style={B.backF} accessibilityLabel="Zurück"><Icon name="chevron-back" size={24} color={C.ink} /></Tap>
           <View style={{ flex: 1 }} />
           <Animated.View style={[B.livesPill, { transform: [{ translateX: A.heartX }] }]}>
             {heartsRow}
             <Animated.View pointerEvents="none" style={[B.lifeLost, { opacity: ip(A.heartPop, [0, 0.08, 0.75, 1], [0, 1, 1, 0]), transform: [{ translateY: ip(A.heartPop, [0, 1], [0, 30]) }] }]}>
-              <Ionicons name="heart-dislike" size={14} color="#fff" />
+              <Icon name="heart-dislike" size={14} color="#fff" />
               <Text style={B.lifeLostT}>-1 Leben</Text>
             </Animated.View>
           </Animated.View>
@@ -533,7 +531,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
                     <Animated.View key={r} style={[B.slash, { backgroundColor: big ? C.lime : '#FFFFFF', opacity: ip(A.slash, [0, 0.05, 0.5, 1], [0, 1, 0.9, 0]), transform: [{ rotate: r + 'deg' }, { scaleX: ip(A.slash, [0, 0.35, 1], [0.05, 1, 1.05]) }] }]} />
                   ))}
                   {SPARKS.map((s, i) => (
-                    <Animated.View key={i} style={{ position: 'absolute', width: s.w, height: 4, borderRadius: 2, backgroundColor: [C.lime, '#FFC94A', '#FFFFFF'][i % 3], opacity: ip(A.burst, [0, 0.08, 0.7, 1], [0, 1, 1, 0]), transform: [{ rotate: s.a + 'deg' }, { translateX: ip(A.burst, [0, 1], [12, s.d]) }, { scaleX: ip(A.burst, [0, 1], [1.4, 0.4]) }] }} />
+                    <Animated.View key={i} style={{ position: 'absolute', width: s.w, height: 4, borderRadius: 2, backgroundColor: [C.lime, TONES.gold, '#FFFFFF'][i % 3], opacity: ip(A.burst, [0, 0.08, 0.7, 1], [0, 1, 1, 0]), transform: [{ rotate: s.a + 'deg' }, { translateX: ip(A.burst, [0, 1], [12, s.d]) }, { scaleX: ip(A.burst, [0, 1], [1.4, 0.4]) }] }} />
                   ))}
                 </View>
               </BossBody>
@@ -549,7 +547,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
               {f.res ? (
                 <View pointerEvents="none" style={B.fbWrap}>
                   <PopIn key={'fb' + f.asked} style={[B.fb, f.res === 'hit' ? B.fbOk : B.fbBad]}>
-                    <Ionicons name={(f.res === 'hit' ? 'flash' : 'heart-dislike') as any} size={16} color="#fff" />
+                    <Icon name={f.res === 'hit' ? 'flash' : 'heart-dislike'} size={16} color="#fff" />
                     <Text style={B.fbT} numberOfLines={2}>
                       {f.res === 'hit' ? (f.hp <= 0 ? 'Der Boss fällt!' : 'Treffer! ' + f.dmg + ' Schaden') : '-1 Leben · ' + f.note}
                     </Text>
@@ -560,15 +558,13 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
 
             {/* Combo-Leiste: 1 bis 2 richtige = x1, 3 bis 4 = x2, ab 5 = x3 */}
             <View style={B.comboRow}>
-              <Animated.View style={[B.comboIc, f.combo >= 2 && { backgroundColor: '#FFC94A' }, { transform: [{ scale: A.pulse }] }]}>
-                <Ionicons name="flame" size={17} color={f.combo >= 2 ? '#3A1C00' : 'rgba(255,255,255,0.45)'} />
-              </Animated.View>
+              <Animated.View style={{ transform: [{ scale: A.pulse }] }}><GlassTile icon="flame" tone={f.combo >= 2 ? 'ember' : 'off'} size={32} /></Animated.View>
               <Text style={[B.comboL, lost && { color: '#FF8A7A' }]} numberOfLines={1}>{lost ? 'Combo weg' : f.combo >= 2 ? f.combo + ' in Folge' : 'Combo'}</Text>
               <View style={[B.segs, { flex: 1, marginTop: 0 }]}>
-                {[1, 2, 3, 4, 5].map((i) => <View key={i} style={[B.seg, i <= Math.min(f.combo, 5) && { backgroundColor: i >= 5 ? C.lime : i >= 3 ? '#FFC94A' : '#FF9A3D' }]} />)}
+                {[1, 2, 3, 4, 5].map((i) => <View key={i} style={[B.seg, i <= Math.min(f.combo, 5) && { backgroundColor: TONES.ember }]} />)}
               </View>
-              <Animated.View style={[B.mult, cm >= 2 && { backgroundColor: cm >= 3 ? C.lime : '#FFC94A' }, { transform: [{ scale: A.pulse }] }]}>
-                <Text style={[B.multT, cm >= 2 && { color: '#1A1205' }]}>x{cm}</Text>
+              <Animated.View style={[B.mult, cm >= 2 && { backgroundColor: alpha(TONES.ember, 0.2) }, { transform: [{ scale: A.pulse }] }]}>
+                <Text style={[B.multT, cm >= 2 && { color: TONES.ember }]}>x{cm}</Text>
               </Animated.View>
             </View>
           </View>
@@ -576,7 +572,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
         </View>
 
         <View style={B.timerRow}>
-          <Ionicons name="time" size={18} color={C.mute} />
+          <Icon name="time" size={18} color={C.mute} />
           <View style={B.timerTrack}>
             <Animated.View style={{ height: '100%', borderRadius: 9, width: ip(A.timer, [0, 1], ['0%', '100%']), backgroundColor: A.timer.interpolate({ inputRange: [0, 0.3, 1], outputRange: ['#EF5A45', '#E8A100', '#1F9D6B'] }) }} />
           </View>
@@ -612,15 +608,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
       <View style={{ flex: 1 }}>
         <ScrollView key={f.phase} contentContainerStyle={B.pad} showsVerticalScrollIndicator={false}>
           <View style={B.center}>
-            <View style={B.trophyBox}>
-              <Animated.View pointerEvents="none" style={[B.rays, { transform: [{ rotate: ip(A.rays, [0, 1], ['0deg', '360deg']) }] }]}>
-                {RAYS.map((r) => <View key={r} style={[B.ray, { transform: [{ rotate: r + 'deg' }] }]} />)}
-              </Animated.View>
-              <PopIn style={B.trophy}>
-                <Bg id="bossTrophy" a="#E9FF8A" b="#7FB31A" />
-                <View style={{ alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trophy" size={58} color="#1A2A08" /></View>
-              </PopIn>
-            </View>
+            <PopIn><GoldMedal size={124} /></PopIn>
             <FadeUp i={1}><Text style={B.h1}>Boss besiegt!</Text></FadeUp>
             <FadeUp i={2}><Text style={B.p}>Stark gekämpft! Du hast den Börsen-Crash gestoppt.</Text></FadeUp>
             {stats([[String(f.hits), 'Treffer', 'flash'], [String(f.best), 'Beste Combo', 'flame'], [String(f.left), 'Leben übrig', 'heart']])}
@@ -630,7 +618,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
             {!canPlay ? noLives : null}
           </View>
           <Tap onPress={start} disabled={!canPlay} style={[B.btn, !canPlay && { opacity: 0.45 }]}>
-            <Ionicons name="refresh" size={20} color={C.onAccent} />
+            <Icon name="refresh" size={20} color={C.onAccent} />
             <Text style={B.btnT}>Nochmal kämpfen</Text>
           </Tap>
           <Tap onPress={onClose} style={[B.btn, B.btnAlt]}><Text style={[B.btnT, { color: C.ink }]}>Fertig</Text></Tap>
@@ -640,7 +628,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
             <Animated.View
               key={i}
               style={{
-                position: 'absolute', top: 0, left: (c.x + '%') as any, width: c.w, height: c.h, borderRadius: 2, backgroundColor: [C.lime, '#FFC94A', C.accent2, '#2F80ED', '#FF8A7A', '#FFFFFF'][i % 6],
+                position: 'absolute', top: 0, left: (c.x + '%') as any, width: c.w, height: c.h, borderRadius: 2, backgroundColor: [C.lime, TONES.gold, C.accent2, '#FFFFFF'][i % 4],
                 opacity: ip(A.conf, [0, c.s + 0.001, c.s + 0.03, 0.9, 1], [0, 0, 1, 1, 0]),
                 transform: [{ translateY: ip(A.conf, [c.s, c.s + 0.65], [-30, 560]) }, { translateX: ip(A.conf, [0, 0.5, 1], [0, c.r * 16, 0]) }, { rotate: ip(A.conf, [0, 1], ['0deg', c.r * 540 + 'deg']) }],
               }}
@@ -666,7 +654,7 @@ export default function BossFight({ show, onClose, getPool, P, onResult, onSeen,
           {!canPlay ? noLives : null}
         </View>
         <Tap onPress={start} disabled={!canPlay} style={[B.btn, !canPlay && { opacity: 0.45 }]}>
-          <Ionicons name="refresh" size={20} color={C.onAccent} />
+          <Icon name="refresh" size={20} color={C.onAccent} />
           <Text style={B.btnT}>Nochmal kämpfen</Text>
         </Tap>
         <Tap onPress={onClose} style={[B.btn, B.btnAlt]}><Text style={[B.btnT, { color: C.ink }]}>Fertig</Text></Tap>
@@ -696,7 +684,7 @@ const mkB = () => StyleSheet.create({
   lifeLostT: { color: '#fff', fontSize: 13, fontWeight: '900' },
   hurt: { backgroundColor: 'rgba(239,90,69,0.16)', borderWidth: 14, borderColor: 'rgba(239,90,69,0.55)' },
   // Arena
-  arena: { borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,90,74,0.3)' },
+  arena: { borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,90,74,0.3)' },
   arenaIn: { padding: 16 },
   bossHead: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   bossL: { color: '#FF8A7A', fontSize: 13, fontWeight: '800' },
@@ -716,13 +704,12 @@ const mkB = () => StyleSheet.create({
   bubbleT: { color: '#1A0C10', fontSize: 14, fontWeight: '800', lineHeight: 18 },
   bubbleTail: { position: 'absolute', right: 14, bottom: -5, width: 12, height: 12, backgroundColor: '#fff', transform: [{ rotate: '45deg' }] },
   dmg: { position: 'absolute', right: 4, top: 26, alignItems: 'center' },
-  dmgT: { color: '#FFC94A', fontSize: 42, fontWeight: '900', letterSpacing: -1.5, textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 10, textShadowOffset: { width: 0, height: 3 } },
-  dmgTag: { backgroundColor: '#FFC94A', borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, marginTop: -2 },
+  dmgT: { color: TONES.gold, fontSize: 42, fontWeight: '900', letterSpacing: -1.5, textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 10, textShadowOffset: { width: 0, height: 3 } },
+  dmgTag: { backgroundColor: TONES.gold, borderRadius: 99, paddingVertical: 3, paddingHorizontal: 9, marginTop: -2 },
   dmgTagT: { color: '#1A1205', fontSize: 12, fontWeight: '900' },
   splash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   splashT: { color: C.lime, fontSize: 44, fontWeight: '900', letterSpacing: -1.5, textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 14, textShadowOffset: { width: 0, height: 4 } },
   comboRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, paddingVertical: 6, paddingHorizontal: 8, marginTop: 4 },
-  comboIc: { width: 32, height: 32, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   comboL: { color: '#fff', fontSize: 14, fontWeight: '800' },
   segs: { flexDirection: 'row', gap: 5, marginTop: 6 },
   seg: { flex: 1, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)' },
@@ -749,7 +736,7 @@ const mkB = () => StyleSheet.create({
   qCardF: { backgroundColor: C.deep, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 14, marginTop: 8 },
   qTF: { color: '#fff', fontSize: 18, fontWeight: '900', lineHeight: 23, letterSpacing: -0.2, marginTop: 3 },
   // Start-Seite
-  hero: { borderRadius: 28, overflow: 'hidden' },
+  hero: { borderRadius: 26, overflow: 'hidden' },
   heroIn: { padding: 18, paddingTop: 8, alignItems: 'center' },
   stageIntro: { alignSelf: 'stretch', height: 200, alignItems: 'center', justifyContent: 'center' },
   heroL: { color: '#FF8A7A', fontSize: 14, fontWeight: '800' },
@@ -759,14 +746,12 @@ const mkB = () => StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 12 },
   chipT: { color: C.ink, fontSize: 14, fontWeight: '800' },
   note: { color: C.mute, fontSize: 14.5, lineHeight: 21, marginTop: 10 },
-  lock: { flexDirection: 'row', gap: 12, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 20, padding: 14, marginTop: 14 },
-  lockIc: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#EF5A45', alignItems: 'center', justifyContent: 'center' },
+  lock: { flexDirection: 'row', gap: 12, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 22, padding: 14, marginTop: 14 },
   lockH: { color: C.ink, fontSize: 16, fontWeight: '900' },
   lockP: { color: C.mute, fontSize: 14, lineHeight: 20, marginTop: 3 },
   lockTrack: { height: 8, borderRadius: 5, backgroundColor: C.line, overflow: 'hidden', marginTop: 10 },
   lockFill: { height: '100%', borderRadius: 5, backgroundColor: C.green },
   rule: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
-  ruleIc: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   ruleT: { flex: 1, color: C.ink, fontSize: 15, fontWeight: '700', lineHeight: 21 },
   warn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.badBg, borderRadius: 18, padding: 14, marginTop: 14, alignSelf: 'stretch' },
   warnT: { flex: 1, color: C.ink, fontSize: 14.5, fontWeight: '700', lineHeight: 20 },
@@ -775,16 +760,12 @@ const mkB = () => StyleSheet.create({
   refillS: { color: C.mute, fontSize: 13, textAlign: 'center', marginTop: 6 },
   wallet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 16 },
   rec: { color: C.green, fontSize: 15, fontWeight: '800', marginTop: 14, textAlign: 'center' },
-  btn: { alignSelf: 'stretch', flexDirection: 'row', gap: 8, backgroundColor: C.accent, borderRadius: 16, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  btn: { alignSelf: 'stretch', flexDirection: 'row', gap: 8, backgroundColor: C.accent, borderRadius: 18, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
   btnAlt: { backgroundColor: C.tile2, marginTop: 10 },
   btnT: { color: C.onAccent, fontSize: 16.5, fontWeight: '900' },
   // Ergebnis
   center: { alignItems: 'center' },
-  trophyBox: { width: 240, height: 220, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  rays: { position: 'absolute', width: 240, height: 240, alignItems: 'center', justifyContent: 'center' },
-  ray: { position: 'absolute', width: 10, height: 240, borderRadius: 5, backgroundColor: C.accent, opacity: 0.14 },
-  trophy: { width: 124, height: 124, borderRadius: 62, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: 'rgba(255,255,255,0.5)' },
-  loseStage: { alignSelf: 'stretch', height: 220, borderRadius: 28, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  loseStage: { alignSelf: 'stretch', height: 220, borderRadius: 26, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   h1: { fontSize: 32, fontWeight: '900', letterSpacing: -1, color: C.ink, textAlign: 'center', marginTop: 14 },
   p: { fontSize: 16, lineHeight: 23, color: C.mute, textAlign: 'center', marginTop: 8, marginBottom: 4 },
   stats: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 16 },

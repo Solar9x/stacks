@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, Icon } from './Icon';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
@@ -145,14 +145,14 @@ export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, expandHisto
           <Text style={p0.hi}>Mein Depot</Text>
           <Text style={p0.sub}>Echte Kurse · virtuelles Geld · Stand {stamp(pf.asOf)}</Text>
         </View>
-        <Tap onPress={reload} style={p.refresh} accessibilityLabel="Aktualisieren"><Ionicons name={loading ? 'hourglass' : 'refresh'} size={20} color={C.ink} /></Tap>
+        <Tap onPress={reload} style={p.refresh} accessibilityLabel="Aktualisieren"><Icon name={loading ? 'hourglass' : 'refresh'} size={20} color={C.ink} /></Tap>
       </View>
 
       <View style={p.hero}>
         <Text style={p.totalL}>GESAMTWERT</Text>
         <Text style={p.totalN}>{money(pf.total)}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
-          <Ionicons name={up ? 'caret-up' : 'caret-down'} size={18} color={up ? C.up : '#FF9D8F'} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 2 }}>
+          <Icon name={up ? 'caret-up' : 'caret-down'} size={13} color={up ? C.up : '#FF9D8F'} />
           <Text style={{ color: up ? C.up : '#FF9D8F', fontWeight: '800' }}> {money(pf.totalPnl, 'EUR', { sign: true })} ({pct(pf.totalPnlPct)}) seit Start</Text>
         </View>
         {pf.holdings.length > 0 && <Text style={p.day}>Heute {money(pf.dayChange, 'EUR', { sign: true })}</Text>}
@@ -188,7 +188,7 @@ export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, expandHisto
         </>
       )}
       <View style={p.coach}>
-        <View style={p.coachIc}><Ionicons name="bulb" size={20} color={C.onLime} /></View>
+        <GlassTile icon="bulb" size={38} />
         <View style={{ flex: 1 }}>
           <Text style={p.coachT}>{tip.text}</Text>
           {tip.lesson && <Text style={p.link} onPress={() => onLearn(tip.lesson!)}>{tip.link}</Text>}
@@ -198,9 +198,9 @@ export function PortfolioScreen({ store, onOpen, onLearn, onMarkets, expandHisto
       <Section t="Positionen" />
       {pf.holdings.length === 0 ? (
         <Tap onPress={onMarkets} style={p.empty}>
-          <Ionicons name="search" size={22} color={C.green} />
+          <Icon name="search" size={22} color={C.green} />
           <Text style={[p.ordT, { flex: 1 }]}>Zu den Märkten und das erste Wertpapier aussuchen</Text>
-          <Ionicons name="chevron-forward" size={18} color={C.mute} />
+          <Icon name="chevron-forward" size={18} color={C.mute} />
         </Tap>
       ) : pf.holdings.map((h) => (
         <Tap key={h.key} onPress={() => onOpen(h.key)} style={p.pos}>
@@ -274,7 +274,6 @@ const mkP = () => StyleSheet.create({
   legV: { color: C.mute, fontWeight: '700', fontSize: 14 },
   hint: { color: C.mute, fontSize: 12.5, lineHeight: 18, marginTop: 8 },
   coach: { flexDirection: 'row', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12, ...lift },
-  coachIc: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   coachT: { color: C.ink, fontSize: 14.5, lineHeight: 20, fontWeight: '700' },
   link: { color: C.green, fontWeight: '900', marginTop: 6, fontSize: 14.5 },
   pos: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10, ...lift },
@@ -282,7 +281,7 @@ const mkP = () => StyleSheet.create({
   posV: { fontSize: 15.5, fontWeight: '900', color: C.ink, fontVariant: ['tabular-nums'] },
   posP: { fontSize: 12.5, fontWeight: '800', marginTop: 1, fontVariant: ['tabular-nums'] },
   sub2: { fontSize: 12.5, color: C.mute, fontWeight: '600', marginTop: 1 },
-  empty: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, borderStyle: 'dashed', padding: 16, marginTop: 10 },
+  empty: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, borderStyle: 'dashed', padding: 16, marginTop: 10 },
   ord: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.line },
   ordIc: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   ordT: { color: C.ink, fontWeight: '800', fontSize: 15 },

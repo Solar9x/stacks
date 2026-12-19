@@ -16,11 +16,13 @@ function splitStyle(style: any) {
   // Soll der Knopf wachsen, muss auch die Fläche darin mitwachsen
   if (outer.flex != null) inner.flex = 1;
   if (outer.flexGrow != null) inner.flexGrow = 1;
+  // Den Fokus-Rahmen im Web zeichnet der Browser um die äußere Fläche. Mit derselben Rundung passt er zum Knopf.
+  if (Platform.OS === 'web' && all.borderRadius != null) outer.borderRadius = all.borderRadius;
   return { outer, inner, opacity: all.opacity };
 }
 
 // Leichtes Eindrücken statt eines harten Sprungs
-export function SpringPressable({ onPress, style, children, disabled, haptic = true, accessibilityLabel }: any) {
+export function SpringPressable({ onPress, style, children, disabled, haptic = true, accessibilityLabel, hitSlop }: any) {
   const scale = useSharedValue(1);
   const dim = useSharedValue(1);
   const { outer, inner, opacity: o } = splitStyle(style);
@@ -32,6 +34,7 @@ export function SpringPressable({ onPress, style, children, disabled, haptic = t
   return (
     <Pressable
       disabled={!!disabled && !nope}
+      hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}

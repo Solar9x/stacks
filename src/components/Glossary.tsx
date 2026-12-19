@@ -1,8 +1,9 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { GlassTile, Icon } from './Icon';
 import { Text, glue } from './Extras';
+import { Sheet, SheetClose } from './Sheet';
 import { SpringPressable as Tap } from './Spring';
 import { C, feedback, onStyles } from '../lib/feedback';
 import { CATS, GLOSSARY, byId, linkify, searchTerms } from '../lib/glossary';
@@ -43,23 +44,25 @@ export function TermText({ text, block, style, linkStyle }: { text: string; bloc
   );
 }
 
-// Inhalt der Erklärung (im Fenster und in der Ebene im Boss-Fight)
-function TermBody({ t, onClose, onRel }: { t: Term; onClose: () => void; onRel: (id: string) => void }) {
+// Kopf und Inhalt der Erklärung (im Fenster und in der Ebene im Boss-Fight)
+const TermHead = ({ t, onClose }: { t: Term; onClose: () => void }) => (
+  <View style={G.head}>
+    <GlassTile icon={CAT_ICON[t.cat] || 'book'} size={52} />
+    <View style={{ flex: 1 }}>
+      <Text style={G.k}>{t.cat.toUpperCase()}</Text>
+      <Text style={G.h}>{t.n}</Text>
+      {t.full ? <Text style={G.full}>{t.full}</Text> : null}
+    </View>
+    <SheetClose onPress={onClose} />
+  </View>
+);
+function TermBody({ t, onRel }: { t: Term; onRel: (id: string) => void }) {
   return (
     <>
-      <View style={G.head}>
-        <View style={G.ic}><Ionicons name={(CAT_ICON[t.cat] || 'book') as any} size={26} color={C.onAccent} /></View>
-        <View style={{ flex: 1 }}>
-          <Text style={G.k}>{t.cat.toUpperCase()}</Text>
-          <Text style={G.h}>{t.n}</Text>
-          {t.full ? <Text style={G.full}>{t.full}</Text> : null}
-        </View>
-        <Pressable onPress={onClose} hitSlop={12} style={G.close} accessibilityLabel="Schließen"><Ionicons name="close" size={20} color={C.ink} /></Pressable>
-      </View>
       <View style={G.short}><Text style={G.shortT}>{t.short}</Text></View>
       <GText skip={t.id} style={G.long}>{t.long}</GText>
       <View style={G.ex}>
-        <Ionicons name="bulb" size={22} color={C.green} />
+        <Icon name="bulb" size={22} color={C.green} />
         <View style={{ flex: 1 }}>
           <Text style={G.exL}>BEISPIEL</Text>
           <Text style={G.exT}>{t.ex}</Text>
@@ -95,7 +98,8 @@ export function TermInline({ onOpen, onSeen }: { onOpen?: (open: boolean) => voi
     <View style={G.inline}>
       <Pressable style={{ flex: 1 }} onPress={() => setId(null)} accessibilityLabel="Schließen" />
       <View style={[G.sheet, { maxHeight: '75%' }]}>
-        <ScrollView showsVerticalScrollIndicator={false}><TermBody t={t} onClose={() => setId(null)} onRel={setId} /></ScrollView>
+        <TermHead t={t} onClose={() => setId(null)} />
+        <ScrollView key={t.id} showsVerticalScrollIndicator={false} style={{ marginTop: 14 }}><TermBody t={t} onRel={setId} /></ScrollView>
       </View>
     </View>
   );
@@ -121,18 +125,9 @@ export function TermSheetHost({ onSeen, onOpen }: { onSeen?: (id: string) => voi
   const close = () => setId(null);
 
   return (
-    <Modal visible={!!cur} animationType="slide" transparent onRequestClose={close}>
-      <View style={G.back}>
-        <Pressable style={{ flex: 1 }} onPress={close} />
-        <View style={G.sheet}>
-          {t && (
-            <ScrollView showsVerticalScrollIndicator={false}>
-              <TermBody t={t} onClose={close} onRel={setId} />
-            </ScrollView>
-          )}
-        </View>
-      </View>
-    </Modal>
+    <Sheet open={!!cur} onClose={close} page={t?.id} head={t ? <TermHead t={t} onClose={close} /> : null}>
+      {t ? <TermBody t={t} onRel={setId} /> : null}
+    </Sheet>
   );
 }
 
@@ -146,7 +141,7 @@ export function GlossaryScreen({ onBack, seen = [] }: { onBack: () => void; seen
   return (
     <View>
       <View style={G.top}>
-        <Tap onPress={onBack} style={G.bk}><Ionicons name="chevron-back" size={22} color={C.ink} /></Tap>
+        <Tap onPress={onBack} style={G.bk}><Icon name="chevron-back" size={22} color={C.ink} /></Tap>
         <View style={{ flex: 1 }}>
           <Text style={G.title}>Glossar</Text>
           <Text style={G.sub}>{GLOSSARY.length} Begriffe · {seen.length} nachgeschlagen</Text>
@@ -154,9 +149,9 @@ export function GlossaryScreen({ onBack, seen = [] }: { onBack: () => void; seen
       </View>
 
       <View style={G.search}>
-        <Ionicons name="search" size={20} color={C.mute} />
+        <Icon name="search" size={20} color={C.mute} />
         <TextInput value={q} onChangeText={setQ} placeholder="Begriff suchen" placeholderTextColor={C.mute} style={G.input} autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
-        {q ? <Pressable onPress={() => setQ('')} hitSlop={10}><Ionicons name="close-circle" size={20} color={C.mute} /></Pressable> : null}
+        {q ? <Pressable onPress={() => setQ('')} hitSlop={10}><Icon name="close-circle" size={20} color={C.mute} /></Pressable> : null}
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingVertical: 12 }}>
@@ -169,7 +164,7 @@ export function GlossaryScreen({ onBack, seen = [] }: { onBack: () => void; seen
 
       {list.length === 0 ? (
         <View style={G.empty}>
-          <Ionicons name="search" size={36} color={C.mute} />
+          <Icon name="search" size={36} color={C.mute} />
           <Text style={G.emptyT}>Nichts gefunden. Probier ein anderes Wort.</Text>
         </View>
       ) : list.map((t) => {
@@ -180,12 +175,12 @@ export function GlossaryScreen({ onBack, seen = [] }: { onBack: () => void; seen
           <View key={t.id}>
             {head ? <Text style={G.letter}>{head}</Text> : null}
             <Tap onPress={() => { Keyboard.dismiss(); openTerm(t.id); }} haptic={false} style={G.row}>
-              <View style={G.rowIc}><Ionicons name={(CAT_ICON[t.cat] || 'book') as any} size={20} color={C.green} /></View>
+              <GlassTile lite icon={CAT_ICON[t.cat] || 'book'} size={42} />
               <View style={{ flex: 1 }}>
                 <Text style={G.rowT}>{t.n}</Text>
                 <Text style={G.rowS} numberOfLines={2}>{t.short}</Text>
               </View>
-              {seen.includes(t.id) ? <Ionicons name="checkmark-circle" size={20} color={C.mint} /> : <Ionicons name="chevron-forward" size={18} color={C.mute} />}
+              {seen.includes(t.id) ? <Icon name="checkmark-circle" size={20} color={C.green} /> : <Icon name="chevron-forward" size={18} color={C.mute} />}
             </Tap>
           </View>
         );
@@ -197,16 +192,13 @@ export function GlossaryScreen({ onBack, seen = [] }: { onBack: () => void; seen
 
 const mkG = () => StyleSheet.create({
   // Erklär-Fenster
-  back: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
   inline: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)', zIndex: 50 },
-  sheet: { maxHeight: '88%', backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 8 },
+  sheet: { backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 8 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  ic: { width: 52, height: 52, borderRadius: 17, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   k: { color: C.green, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   h: { color: C.ink, fontSize: 26, fontWeight: '900', letterSpacing: -0.6 },
   full: { color: C.mute, fontSize: 13.5, fontWeight: '600', marginTop: 1 },
-  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
-  short: { backgroundColor: C.deep, borderRadius: 22, padding: 16, marginTop: 16 },
+  short: { backgroundColor: C.deep, borderRadius: 22, padding: 16 },
   shortT: { color: '#fff', fontSize: 18, fontWeight: '800', lineHeight: 25 },
   long: { color: C.ink, fontSize: 16.5, lineHeight: 24, marginTop: 16, opacity: 0.85 },
   ex: { flexDirection: 'row', gap: 10, backgroundColor: C.tint, borderRadius: 18, padding: 14, marginTop: 16 },
@@ -229,7 +221,6 @@ const mkG = () => StyleSheet.create({
   fchipT: { color: C.ink, fontWeight: '800', fontSize: 14 },
   letter: { color: C.green, fontSize: 13, fontWeight: '900', letterSpacing: 1.2, marginTop: 14, marginBottom: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
-  rowIc: { width: 42, height: 42, borderRadius: 14, backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' },
   rowT: { color: C.ink, fontSize: 16.5, fontWeight: '800' },
   rowS: { color: C.mute, fontSize: 13.5, fontWeight: '500', marginTop: 1 },
   empty: { alignItems: 'center', paddingVertical: 40, gap: 8 },

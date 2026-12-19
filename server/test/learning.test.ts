@@ -49,13 +49,15 @@ describe('lessons and XP', () => {
   });
 
   it('pays level rewards exactly once when XP crosses a level', () => {
-    let r = L.completeLesson(ctx, LESSONS[0].id, 1); // 40 XP -> level 2 (25 XP)
+    let r = L.completeLesson(ctx, LESSONS[0].id, 1); // 40 XP -> level 2
     expect(r.events.levelUp).toEqual({ lv: 2, lines: ['+' + LEVELS[1].coins + ' Münzen'] });
     expect(r.profile.lvlPaid).toBe(2);
-    r = L.completeLesson(ctx, LESSONS[1].id, 1); // 90 XP -> level 3, item panda
+    r = L.completeLesson(ctx, LESSONS[1].id, 1); // 90 XP, chapter 1 is not finished yet
+    expect(r.events.levelUp).toBeNull();
+    r = L.completeLesson(ctx, LESSONS[2].id, 1); // 140 XP and chapter 1 finished -> level 3, item panda
     expect(r.events.levelUp?.lv).toBe(3);
     expect(r.profile.owned).toContain('panda');
-    r = L.completeLesson(ctx, LESSONS[1].id, 1);
+    r = L.completeLesson(ctx, LESSONS[2].id, 1);
     expect(r.events.levelUp).toBeNull();
   });
 

@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from './Icon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './Extras';
 import { Btn, Notice, Segmented } from './ui';
@@ -17,7 +17,7 @@ const EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/i;
 function PressableGoogle({ onPress, busy }: { onPress: () => void; busy: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityState={{ busy, disabled: busy }} accessibilityLabel="Mit Google fortfahren" style={[a.google, busy && { opacity: 0.65 }]}>
-      {busy ? <ActivityIndicator color={C.ink} /> : <Ionicons name="logo-google" size={18} color={C.ink} />}
+      {busy ? <ActivityIndicator color={C.ink} /> : <Icon name="logo-google" size={18} color={C.ink} />}
       <Text style={a.googleT}>{busy ? 'Weiter zu Google…' : 'Mit Google fortfahren'}</Text>
     </Pressable>
   );
@@ -92,10 +92,10 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
     <>
       <Text style={a.lab}>{o.label}</Text>
       <View style={a.field}>
-        <Ionicons name={icon} size={20} color={C.mute} />
+        <Icon name={icon} size={20} color={C.mute} />
         <TextInput value={v} onChangeText={(t) => { set(t); setErr(null); }} placeholder={ph} placeholderTextColor={C.mute} style={a.input}
           secureTextEntry={o.secure && !show} autoCapitalize="none" autoCorrect={false} textContentType={o.type} accessibilityLabel={o.label} onSubmitEditing={ready ? submit : undefined} />
-        {o.secure && <Ionicons name={show ? 'eye-off' : 'eye'} size={20} color={C.mute} onPress={() => setShow(!show)} accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort zeigen'} />}
+        {o.secure && <Pressable onPress={() => setShow(!show)} hitSlop={10} accessibilityRole="button" accessibilityLabel={show ? 'Passwort verbergen' : 'Passwort zeigen'}><Icon name={show ? 'eye-off' : 'eye'} size={20} color={C.mute} /></Pressable>}
       </View>
       {o.hint ? <Text style={a.hint}>{o.hint}</Text> : null}
     </>
@@ -139,7 +139,7 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
             <>
               <Text style={a.lab}>CODE</Text>
               <View style={a.field}>
-                <Ionicons name="keypad" size={20} color={C.mute} />
+                <Icon name="keypad" size={20} color={C.mute} />
                 <TextInput value={code} onChangeText={(t) => { setCode(t.replace(/\D/g, '').slice(0, 6)); setErr(null); }} placeholder="123456" placeholderTextColor={C.mute} style={[a.input, a.code]}
                   keyboardType="number-pad" inputMode="numeric" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} accessibilityLabel="Code aus der Mail" onSubmitEditing={codeReady ? submit : undefined} />
               </View>
@@ -161,7 +161,7 @@ export default function Auth({ onAuthed, offline, startError }: { onAuthed: (u: 
           {challenge && <Btn t="Neuen Code schicken" alt go={() => { setChallenge(null); setCode(''); setSent(null); setErr(null); }} />}
 
           <View style={a.priv}>
-            <Ionicons name="shield-checkmark" size={20} color={C.green} />
+            <Icon name="shield-checkmark" size={20} color={C.green} />
             <Text style={a.privT}>
               Für ein neues Konto schicken wir einen Code an die Adresse, die du angibst. Den gibst du hier ein. Eine Telefonnummer fragen wir nicht. Mit Google bekommen wir nur die Kennung des Google-Kontos und den Vornamen, den Google nennt. Du kannst dein Konto in den Einstellungen jederzeit löschen.
             </Text>
@@ -185,7 +185,7 @@ const mkA = () => StyleSheet.create({
   priv: { flexDirection: 'row', gap: 10, backgroundColor: C.tint, borderRadius: 18, padding: 14, marginTop: 22 },
   privT: { flex: 1, color: C.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
   fine: { color: C.mute, fontSize: 12.5, lineHeight: 18, marginTop: 12, textAlign: 'center' },
-  google: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line, paddingVertical: 14 },
+  google: { marginTop: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, paddingVertical: 14 },
   googleT: { color: C.ink, fontSize: 16, fontWeight: '800' },
   or: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 },
   orLine: { flex: 1, height: 1, backgroundColor: C.line },

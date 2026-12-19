@@ -1,6 +1,7 @@
 // Shop items (bought with learning coins, never with real money). Shared by the app and the server.
 // k = which profile slot the item fills, e = artwork id, c = price in coins.
-export type ShopItem = { id: string; k: 'freeze' | 'heart' | 'avatar' | 'theme' | 'badge'; e: string; n: string; d: string; c: number };
+// lvl = not for sale: the reward for reaching that level (lib/levels.ts). The shop shows the level instead of a price.
+export type ShopItem = { id: string; k: 'freeze' | 'heart' | 'avatar' | 'theme' | 'badge'; e: string; n: string; d: string; c: number; lvl?: number };
 
 export const ITEMS: ShopItem[] = [
   { id: 'freeze', k: 'freeze', e: 'freeze', n: 'Streak-Freeze', d: 'Rettet deine Serie 1 Tag', c: 50 },
@@ -25,6 +26,7 @@ export const ITEMS: ShopItem[] = [
   { id: 'shield', k: 'badge', e: 'shield', n: 'Schild', d: 'Profil-Badge', c: 180 }, { id: 'leaf', k: 'badge', e: 'leaf', n: 'Blatt', d: 'Profil-Badge', c: 200 },
   { id: 'sparkle', k: 'badge', e: 'sparkle', n: 'Funke', d: 'Profil-Badge', c: 220 }, { id: 'bulb', k: 'badge', e: 'bulb', n: 'Idee', d: 'Profil-Badge', c: 240 },
   { id: 'medal', k: 'badge', e: 'medal', n: 'Medaille', d: 'Profil-Badge', c: 650 }, { id: 'planet', k: 'badge', e: 'planet', n: 'Planet', d: 'Profil-Badge', c: 1000 },
+  { id: 'laurel', k: 'badge', e: 'laurel', n: 'Lorbeer', d: 'Profil-Badge', c: 0, lvl: 12 },
 ];
 
 // Value stored in the profile slot when the item is equipped (themes store their id, the rest their artwork).
@@ -33,10 +35,11 @@ export const slotValue = (it: ShopItem) => (it.k === 'theme' ? it.id : it.e);
 export const FREE = new Set(['robot', 'wald']);
 
 // Rarity of a profile badge (0 = plain, 3 = legendary), by price: below 150 coins plain, below 400 rare, below 900 epic, from 900 legendary.
+// Badges you can only earn with a level are always legendary.
 // The shop shows no label for it: rarer badges simply get more shine (components/BadgeArt.tsx). Unknown badges count as plain.
 // Prices follow the coins you earn by learning: after chapter 1 a plain badge is in reach, legendary ones take about half the path.
 // server/test/badges.test.ts checks this against the real rewards of lessons, chests, levels, missions and achievements.
 export const badgeTier = (id: string) => {
-  const c = ITEMS.find((it) => it.k === 'badge' && it.e === id)?.c ?? 0;
-  return c >= 900 ? 3 : c >= 400 ? 2 : c >= 150 ? 1 : 0;
+  const it = ITEMS.find((x) => x.k === 'badge' && x.e === id), c = it?.c ?? 0;
+  return it?.lvl || c >= 900 ? 3 : c >= 400 ? 2 : c >= 150 ? 1 : 0;
 };

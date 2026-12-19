@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, GoBadge, Icon, onGlass, toneInk, TONES } from './Icon';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from './Extras';
@@ -37,7 +37,7 @@ function Bg({ id, a, b }: { id: string; a: string; b: string }) {
   );
 }
 
-// Das Zeitportal: gestrichelte Ringe drehen sich gegeneinander, in der Mitte leuchtet das Symbol
+// Das Zeitportal: feine Ringe drehen sich gegeneinander, in der Mitte leuchtet das Symbol auf dunklem Glas
 function Portal({ size, color, icon, fast }: { size: number; color: string; icon: string; fast?: boolean }) {
   const a = useRef(new Animated.Value(0)).current, b = useRef(new Animated.Value(0)).current, p = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -50,24 +50,22 @@ function Portal({ size, color, icon, fast }: { size: number; color: string; icon
   }, [fast]);
   const rot = (v: Animated.Value, dir: number) => v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', dir * 360 + 'deg'] });
   const ring = (k: number, v: Animated.Value, dir: number, dashed: boolean, op: number) => (
-    <Animated.View style={{ position: 'absolute', width: size * k, height: size * k, borderRadius: (size * k) / 2, borderWidth: 3, borderStyle: dashed ? 'dashed' : 'solid', borderColor: color, opacity: op, transform: [{ rotate: rot(v, dir) }] }} />
+    <Animated.View style={{ position: 'absolute', width: size * k, height: size * k, borderRadius: (size * k) / 2, borderWidth: 2, borderStyle: dashed ? 'dashed' : 'solid', borderColor: color, opacity: op, transform: [{ rotate: rot(v, dir) }] }} />
   );
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: color, opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.07, 0.2] }), transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.05] }) }] }} />
-      {ring(0.96, a, 1, true, 0.75)}
-      {ring(0.78, b, -1, true, 0.55)}
-      {ring(0.62, a, -1, false, 0.3)}
-      <View style={{ width: size * 0.44, height: size * 0.44, borderRadius: size, backgroundColor: color, alignItems: 'center', justifyContent: 'center', shadowColor: color, shadowOpacity: 0.7, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 6 }}>
-        <Ionicons name={icon as any} size={Math.round(size * 0.21)} color={C.onLime} />
-      </View>
+      {ring(0.96, a, 1, true, 0.55)}
+      {ring(0.78, b, -1, true, 0.4)}
+      {ring(0.62, a, -1, false, 0.2)}
+      <GlassTile round icon={icon} tone={color} size={Math.round(size * 0.46)} style={{ borderRadius: size, shadowColor: color, shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 0 } }} />
     </View>
   );
 }
 
-const Stars = ({ n, size = 15, off }: { n: number; size?: number; off?: string }) => (
+const Stars = ({ n, size = 15, off, color = TONES.gold }: { n: number; size?: number; off?: string; color?: string }) => (
   <View style={{ flexDirection: 'row', gap: 2 }}>
-    {[1, 2, 3].map((k) => <Ionicons key={k} name={k <= n ? 'star' : 'star-outline'} size={size} color={k <= n ? '#FFC94A' : off || C.mute} />)}
+    {[1, 2, 3].map((k) => <Icon key={k} name={k <= n ? 'star' : 'star-outline'} size={size} color={k <= n ? color : off || C.mute} />)}
   </View>
 );
 
@@ -81,7 +79,7 @@ function BigStar({ on, delay }: { on: boolean; delay: number }) {
   }, []);
   return (
     <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-40deg', '0deg'] }) }] }}>
-      <Ionicons name={on ? 'star' : 'star-outline'} size={50} color={on ? '#FFC94A' : 'rgba(255,255,255,0.35)'} />
+      <Icon name={on ? 'star' : 'star-outline'} size={50} color={on ? TONES.gold : 'rgba(255,255,255,0.35)'} />
     </Animated.View>
   );
 }
@@ -91,7 +89,7 @@ const CONF = Array.from({ length: 18 }, (_, i) => ({ x: (i * 41 + 5) % 96, s: (i
 function Confetti() {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.linear, useNativeDriver: ND }).start(); }, []);
-  const cols = [C.lime, '#FFC94A', C.accent2, '#2F80ED', '#FF8A7A', '#FFFFFF'];
+  const cols = [C.lime, TONES.gold, C.accent2, '#FFFFFF'];
   return (
     <View pointerEvents="none" style={T.confetti}>
       {CONF.map((c, i) => (
@@ -217,10 +215,10 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
     Promise.resolve(act.mission(m.id, stars)).then((r: any) => setReward(r ? { xp: r.events.xp, coins: r.events.coins } : { xp: 0, coins: 0 })).catch(() => setReward({ xp: 0, coins: 0 }));
   };
 
-  const close = <Tap onPress={onClose} style={T.close} accessibilityLabel="Schließen"><Ionicons name="close" size={22} color="#fff" /></Tap>;
+  const close = <Tap onPress={onClose} style={T.close} accessibilityLabel="Schließen"><Icon name="close" size={22} color="#fff" /></Tap>;
   const noLives = (
     <View style={T.noLives}>
-      <Ionicons name="heart-dislike" size={22} color="#FF8A7A" />
+      <Icon name="heart-dislike" size={22} color="#FF8A7A" />
       <Text style={T.noLivesT}>Deine Leben sind leer. Alle 15 Minuten kommt eins zurück, oder du füllst sie im Shop mit Münzen auf.</Text>
     </View>
   );
@@ -244,14 +242,14 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
         </View>
         <FadeUp i={12}>
           <View style={T.infoRow}>
-            <View style={T.info}><Ionicons name="wallet" size={18} color={C.lime} /><Text style={T.infoT}>{m.setup}</Text></View>
-            <View style={T.info}><Ionicons name="time" size={18} color={C.lime} /><Text style={T.infoT}>{m.steps} {UNIT_N[m.unit]} im Zeitraffer</Text></View>
+            <View style={T.info}><Icon name="wallet" size={18} color={C.lime} /><Text style={T.infoT}>{m.setup}</Text></View>
+            <View style={T.info}><Icon name="time" size={18} color={C.lime} /><Text style={T.infoT}>{m.steps} {UNIT_N[m.unit]} im Zeitraffer</Text></View>
           </View>
-          <View style={T.goal}><Ionicons name="school" size={20} color={C.onLime} /><View style={{ flex: 1 }}><Text style={T.goalL}>Das übst du</Text><Text style={T.goalT}>{m.goal}</Text></View></View>
+          <View style={[T.goal, { marginTop: 10 }]}><GlassTile icon="school" size={40} /><View style={{ flex: 1 }}><Text style={T.goalL}>Das übst du</Text><Text style={T.goalT}>{m.goal}</Text></View></View>
           <Text style={T.lessonLink}>Passt zur Lektion „{lessonTitle(m.lesson)}“</Text>
         </FadeUp>
         {alive ? null : noLives}
-        <Tap onPress={launch} disabled={!alive} style={[T.go, !alive && { opacity: 0.45 }]}><Ionicons name="flash" size={20} color={C.onLime} /><Text style={T.goT}>Zeitmaschine starten</Text></Tap>
+        <Tap onPress={launch} disabled={!alive} style={[T.go, !alive && { opacity: 0.45 }]}><Icon name="flash" size={20} color={C.onLime} /><Text style={T.goT}>Zeitmaschine starten</Text></Tap>
       </ScrollView>
     );
   } else if (phase === 'play') {
@@ -260,7 +258,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
     const ch = change(v, ref);
     const up = v >= ref;
     const trend = i >= 3 ? change(run.v[i], run.v[i - 3]) : 0;
-    const mood = trend > 0.01 ? ['sunny', '#FFC94A'] : trend < -0.01 ? ['thunderstorm', '#9DB4FF'] : ['partly-sunny', '#D6E2DC'];
+    const mood = trend > 0.01 ? ['sunny', 'gold'] : trend < -0.01 ? ['thunderstorm', 'ice'] : ['partly-sunny', '#D6E2DC'];
     const news = [...run.marks].filter((k) => k.at <= i).slice(-2).reverse();
     const cur = newsAt !== null ? run.marks.find((k) => k.at === newsAt) : null;
     const one = allInOne(m, picks); // alles in einer Firma: Klumpenrisiko-Hinweis
@@ -273,8 +271,8 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
       <View key="play" style={[T.pad, { flex: 1 }]}>
         <View style={T.topRow}>
           {close}
-          <View style={T.timePill}><Ionicons name="hourglass" size={15} color={C.lime} /><Text style={T.timeT}>{m.label ? m.label(i) : m.unit + ' ' + i}</Text>{!m.label || m.label(i).startsWith(m.unit) ? <Text style={T.timeOf}> / {last}</Text> : null}</View>
-          <Tap onPress={() => { feedback.tap(); setFast((f) => !f); }} style={[T.speed, fast && T.speedOn]} accessibilityLabel="Tempo"><Ionicons name="play-forward" size={15} color={fast ? C.onLime : '#fff'} /><Text style={[T.speedT, fast && { color: C.onLime }]}>{fast ? '3x' : '1x'}</Text></Tap>
+          <View style={T.timePill}><Icon name="hourglass" size={15} color={C.lime} /><Text style={T.timeT}>{m.label ? m.label(i) : m.unit + ' ' + i}</Text>{!m.label || m.label(i).startsWith(m.unit) ? <Text style={T.timeOf}> / {last}</Text> : null}</View>
+          <Tap onPress={() => { feedback.tap(); setFast((f) => !f); }} style={[T.speed, fast && T.speedOn]} accessibilityLabel="Tempo"><Icon name="play-forward" size={15} color={fast ? C.onLime : '#fff'} /><Text style={[T.speedT, fast && { color: C.onLime }]}>{fast ? '3x' : '1x'}</Text></Tap>
         </View>
         <View style={T.timeTrack}><View style={[T.timeFill, { width: ((i / last) * 100 + '%') as any }]} /></View>
 
@@ -286,11 +284,11 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
                 <Text style={T.valL}>Dein Geld</Text>
                 <Text style={T.valN}>{eur(v)}</Text>
               </View>
-              <View style={[T.mood]}><Ionicons name={mood[0] as any} size={30} color={mood[1]} /></View>
+              <GlassTile icon={mood[0]} tone={mood[1]} size={52} />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
               <View style={[T.chg, { backgroundColor: up ? 'rgba(93,222,154,0.22)' : 'rgba(255,122,110,0.25)' }]}>
-                <Ionicons name={up ? 'trending-up' : 'trending-down'} size={14} color={up ? '#5DDE9A' : '#FF9D8F'} />
+                <Icon name={up ? 'trending-up' : 'trending-down'} size={14} color={up ? '#5DDE9A' : '#FF9D8F'} />
                 <Text style={[T.chgT, { color: up ? '#5DDE9A' : '#FF9D8F' }]}>{pctT(ch)}</Text>
               </View>
               <Text style={T.valS}>{paid !== undefined ? 'eingezahlt: ' + eur(paid) : 'seit dem Start'}</Text>
@@ -310,7 +308,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
 
         {one ? (
           <FadeUp i={0}>
-            <View style={T.oneCard}><Ionicons name="alert-circle" size={20} color="#FFC94A" /><Text style={T.oneT}>{ONE_CARD}</Text></View>
+            <View style={T.oneCard}><Icon name="alert-circle" size={20} color={TONES.gold} /><Text style={T.oneT}>{ONE_CARD}</Text></View>
           </FadeUp>
         ) : null}
 
@@ -318,7 +316,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
           {cur ? (
             <PopIn key={'news' + cur.at} style={T.newsBig}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={[T.newsIc, { backgroundColor: cur.up ? 'rgba(93,222,154,0.2)' : 'rgba(255,122,110,0.22)' }]}><Ionicons name={cur.icon as any} size={18} color={cur.up ? C.mint : C.coral} /></View>
+                <GlassTile icon={cur.icon} tone={cur.up ? 'mint' : 'coral'} size={36} />
                 <View style={{ flex: 1 }}><Text style={T.newsL}>Nachricht · {m.label ? m.label(cur.at) : ''}</Text><Text style={T.newsT}>{cur.text}</Text></View>
               </View>
               <Text style={T.newsWhy}><Text style={T.newsWhyL}>Das heißt: </Text>{cur.why}</Text>
@@ -326,7 +324,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
           ) : news.length ? news.map((k, n) => (
             <FadeUp key={k.at} i={0}>
               <View style={[T.news, n > 0 && { opacity: 0.55 }]}>
-                <View style={[T.newsIc, { backgroundColor: k.up ? 'rgba(93,222,154,0.2)' : 'rgba(255,122,110,0.22)' }]}><Ionicons name={k.icon as any} size={18} color={k.up ? C.mint : C.coral} /></View>
+                <GlassTile icon={k.icon} tone={k.up ? 'mint' : 'coral'} size={36} />
                 <View style={{ flex: 1 }}><Text style={T.newsL}>{m.label ? m.label(k.at) : ''}</Text><Text style={T.newsT}>{k.text}</Text></View>
               </View>
             </FadeUp>
@@ -336,11 +334,11 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
         <View style={{ flex: 1 }} />
         {cur ? (
           <Tap onPress={() => { feedback.tap(); setNewsAt(null); setPlaying(true); }} style={T.go} accessibilityLabel="Verstanden, weiter">
-            <Ionicons name="play" size={20} color={C.onLime} />
+            <Icon name="play" size={20} color={C.onLime} />
             <Text style={T.goT}>Verstanden, weiter</Text>
           </Tap>
-        ) : <Tap onPress={() => { feedback.tap(); setPlaying((p) => !p); }} style={[T.go, !playing && T.goPaused]} accessibilityLabel={playing ? 'Anhalten' : 'Weiter vorspulen'}>
-          <Ionicons name={playing ? 'pause' : 'play'} size={20} color={C.onLime} />
+        ) : <Tap onPress={() => { feedback.tap(); setPlaying((p) => !p); }} style={T.go} accessibilityLabel={playing ? 'Anhalten' : 'Weiter vorspulen'}>
+          <Icon name={playing ? 'pause' : 'play'} size={20} color={C.onLime} />
           <Text style={T.goT}>{playing ? 'Anhalten' : 'Weiter vorspulen'}</Text>
         </Tap>}
       </View>
@@ -373,32 +371,32 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
           {/* Schlanke Auswertung: Ergebnis (oben), Dividenden-Hinweis und ein Merksatz */}
           <FadeUp i={10}>
             <View style={T.divRow}>
-              <View style={T.divIc}><Ionicons name="gift" size={18} color="#FFC94A" /></View>
+              <GlassTile icon="gift" tone="gold" size={38} />
               <View style={{ flex: 1 }}><Text style={T.divL}>Dividende</Text><Text style={T.divT}>{m.div}</Text></View>
             </View>
           </FadeUp>
 
           <FadeUp i={12}>
-            <View style={T.take}><Ionicons name="bulb" size={22} color={C.onLime} /><View style={{ flex: 1 }}><Text style={T.goalL}>Merksatz</Text><Text style={T.goalT}>{m.takeaway}</Text></View></View>
+            <View style={T.goal}><GlassTile icon="bulb" size={40} /><View style={{ flex: 1 }}><Text style={T.goalL}>Merksatz</Text><Text style={T.goalT}>{m.takeaway}</Text></View></View>
             <Text style={T.note}>{(m.note ? m.note + ' ' : '') + 'Lern-Beispiel, keine echten Kurse. Keine Anlageberatung.'}</Text>
             {reward === null ? <Text style={T.note}>Belohnung wird gespeichert …</Text>
-              : reward.coins || reward.xp ? <PopIn style={T.reward}><Ionicons name="cash" size={18} color="#3A2600" /><Text style={T.rewardT}>{reward.coins ? '+' + reward.coins + ' Münzen' : ''}{reward.coins && reward.xp ? ' · ' : ''}{reward.xp ? '+' + reward.xp + ' XP' : ''}</Text></PopIn>
+              : reward.coins || reward.xp ? <PopIn style={T.reward}><Icon name="coins" size={18} color={TONES.gold} /><Text style={T.rewardT}>{reward.coins ? '+' + reward.coins + ' Münzen' : ''}{reward.coins && reward.xp ? ' · ' : ''}{reward.xp ? '+' + reward.xp + ' XP' : ''}</Text></PopIn>
               : <Text style={T.note}>{best >= 3 ? 'Du hast hier schon alle 3 Sterne. Neue Münzen gibt es in anderen Missionen und Lektionen.' : stars <= best ? 'Für neue Münzen brauchst du mehr Sterne als dein Bestwert.' : ''}</Text>}
           </FadeUp>
 
           {/* „Was wäre wenn?“ bleibt zugeklappt, damit die Auswertung kurz bleibt. Aufgeklappt zeigt es die anderen Wege. */}
           <FadeUp i={14}>
             <Tap onPress={() => { feedback.tap(); setCmp((c) => !c); }} style={T.cmpBtn} accessibilityLabel={cmp ? 'Vergleich zuklappen' : 'Andere Wege vergleichen'}>
-              <Ionicons name="git-compare" size={18} color="#fff" />
+              <Icon name="git-compare" size={18} color="#fff" />
               <Text style={T.cmpT}>Was wäre wenn? Andere Wege vergleichen</Text>
-              <Ionicons name={cmp ? 'chevron-up' : 'chevron-down'} size={18} color="rgba(255,255,255,0.7)" />
+              <Icon name={cmp ? 'chevron-up' : 'chevron-down'} size={18} color="rgba(255,255,255,0.7)" />
             </Tap>
             {cmp ? (
               <View style={T.whatIf}>
                 {alt.map((a, k) => (
                   <View key={a.c.id} style={[T.altRow, a.mine && T.altMine]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <View style={[T.altIc, { backgroundColor: gradeColor(a.stars) }]}><Ionicons name={a.c.icon as any} size={14} color="#fff" /></View>
+                      <GlassTile icon={a.c.icon} tone={onGlass(gradeColor(a.stars))} size={28} />
                       <Text style={T.altT}>{a.c.t}</Text>
                       {a.mine ? <View style={T.mineTag}><Text style={T.mineT}>Deine Wahl</Text></View> : null}
                     </View>
@@ -415,11 +413,11 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
           </FadeUp>
 
           {alive ? null : noLives}
-          {stars < 3 ? <Tap onPress={launch} disabled={!alive} style={[T.go, !alive && { opacity: 0.45 }]}><Ionicons name="refresh" size={20} color={C.onLime} /><Text style={T.goT}>Nochmal reisen und anders entscheiden</Text></Tap>
-            : <Tap onPress={launch} disabled={!alive} style={[T.go, T.goAlt, !alive && { opacity: 0.45 }]}><Ionicons name="refresh" size={20} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Andere Wege ausprobieren</Text></Tap>}
-          <Tap onPress={() => onLesson(m.lesson)} style={[T.go, T.goAlt]}><Ionicons name="book" size={18} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Lektion „{lessonTitle(m.lesson)}“</Text></Tap>
+          {stars < 3 ? <Tap onPress={launch} disabled={!alive} style={[T.go, !alive && { opacity: 0.45 }]}><Icon name="refresh" size={20} color={C.onLime} /><Text style={T.goT}>Nochmal reisen und anders entscheiden</Text></Tap>
+            : <Tap onPress={launch} disabled={!alive} style={[T.go, T.goAlt, !alive && { opacity: 0.45 }]}><Icon name="refresh" size={20} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Andere Wege ausprobieren</Text></Tap>}
+          <Tap onPress={() => onLesson(m.lesson)} style={[T.go, T.goAlt]}><Icon name="book" size={18} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>Lektion „{lessonTitle(m.lesson)}“</Text></Tap>
           {/* Brücke in die echte Welt: hier ausgedacht und vorgespult, dort echt und in normalem Tempo */}
-          {real ? <Tap onPress={() => onReal!(real.key)} style={[T.go, T.goAlt]}><Ionicons name="pulse" size={18} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>{real.label}</Text></Tap> : null}
+          {real ? <Tap onPress={() => onReal!(real.key)} style={[T.go, T.goAlt]}><Icon name="pulse" size={18} color="#fff" /><Text style={[T.goT, { color: '#fff' }]}>{real.label}</Text></Tap> : null}
           <Tap onPress={onClose} style={[T.go, T.goGhost]}><Text style={[T.goT, { color: 'rgba(255,255,255,0.8)' }]}>Fertig</Text></Tap>
         </ScrollView>
         {stars === 3 ? <Confetti /> : null}
@@ -435,7 +433,7 @@ function MissionPlay({ m, best, nr, act, onClose, onLesson, onReal }: { m: Missi
         // Entscheidung: kein zweites Fenster, sondern eine Ebene im selben Fenster (sonst kann das iPhone einfrieren)
         <View style={T.overlay}>
           <PopIn key={ask.id} style={T.decCard}>
-            <View style={[T.decIc, { backgroundColor: m.c[0] }]}><Ionicons name={ask.icon as any} size={30} color="#fff" /></View>
+            <View style={T.decIc}><GlassTile icon={ask.icon} size={62} /></View>
             <View style={T.decHearts}><QuizHeart hearts={hv.hearts} hits={hits} inf={hv.inf} style={T.decHeartT} /></View>
             <Text style={T.decKick}>Entscheidung · {m.label ? m.label(i) : ''}</Text>
             <Text style={T.decH}>{ask.title}</Text>
@@ -474,9 +472,9 @@ function DecChoice({ t, sub, icon, state, disabled, onPress }: { t: string; sub:
   return (
     <FeedbackFx state={st} radius={18} style={{ marginTop: 8 }}>
       <Tap onPress={onPress} disabled={disabled} style={[T.choice, st === 'ok' && T.choiceOk, st === 'bad' && T.choiceBad]} accessibilityLabel={t + (state === 'ok' ? ', richtig' : state === 'bad' ? ', falsch' : '')}>
-        <View style={[T.choiceIc, on && { backgroundColor: 'rgba(255,255,255,0.2)' }]}><Ionicons name={icon as any} size={20} color={col} /></View>
+        <View style={[T.choiceIc, on && { backgroundColor: 'rgba(255,255,255,0.2)' }]}><Icon name={icon} size={20} color={col} /></View>
         <View style={{ flex: 1 }}><Text style={[T.choiceT, { color: col }]}>{t}</Text><Text style={[T.choiceS, on && { color: 'rgba(255,255,255,0.85)' }]}>{sub}</Text></View>
-        <Ionicons name={st === 'ok' ? 'checkmark-circle' : st === 'bad' ? 'close-circle' : 'chevron-forward'} size={on ? 24 : 18} color={on ? '#fff' : C.mute} />
+        <Icon name={st === 'ok' ? 'checkmark-circle' : st === 'bad' ? 'close-circle' : 'chevron-forward'} size={on ? 24 : 18} color={on ? '#fff' : C.mute} />
       </Tap>
     </FeedbackFx>
   );
@@ -513,7 +511,7 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onSheet, req, on
           <Text style={T.heroP}>Erlebe in einer Minute, was an der Börse sonst Monate oder Jahre dauert.</Text>
           <View style={T.heroChips}>
             {[['thunderstorm', 'Crashs'], ['flame', 'Hypes'], ['snow', 'Zinseszins'], ['receipt', 'Kosten']].map(([ic, t]) => (
-              <View key={t} style={T.heroChip}><Ionicons name={ic as any} size={13} color={C.lime} /><Text style={T.heroChipT}>{t}</Text></View>
+              <View key={t} style={T.heroChip}><Icon name={ic} size={14} color={C.lime} /><Text style={T.heroChipT}>{t}</Text></View>
             ))}
           </View>
         </View>
@@ -525,12 +523,12 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onSheet, req, on
           ['hourglass', 'In der Zeitreise spulst du vor: ein Crash, ein Hype, 30 Jahre Zinseszins, alles in einer Minute.'],
           ['git-branch', 'An einer spannenden Stelle entscheidest du. Am Ende siehst du, was die anderen Wege gebracht hätten.'],
         ].map(([ic, t]) => (
-          <View key={ic} style={T.whyRow}><View style={T.whyIc}><Ionicons name={ic as any} size={17} color={C.onAccent} /></View><Text style={T.whyT}>{t}</Text></View>
+          <View key={ic} style={T.whyRow}><GlassTile icon={ic} size={32} /><Text style={T.whyT}>{t}</Text></View>
         ))}
       </View>
 
       <View style={T.progress}>
-        <Ionicons name="star" size={22} color="#FFC94A" />
+        <GlassTile icon="star" tone="gold" size={40} />
         <View style={{ flex: 1 }}>
           <Text style={T.progT}>{stars} von {MAX_STARS} Sternen</Text>
           <View style={T.progTrack}><View style={[T.progFill, { width: ((stars / MAX_STARS) * 100 + '%') as any }]} /></View>
@@ -543,23 +541,22 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onSheet, req, on
         <View style={T.spine} />
         {MISSIONS.map((m, k) => {
           const ok = canPlay(m.lesson), b = best(m.id), isNext = next?.id === m.id;
+          const tone = !ok ? 'off' : b >= 3 ? 'gold' : 'accent'; // ein Farbton pro Karte: Gold heißt alle 3 Sterne
           return (
             <FadeUp key={m.id} i={k + 2}>
-              <Tap onPress={() => (ok ? setOpen(m) : goLesson(m.lesson))} style={[T.card, isNext && T.cardNext, !ok && { opacity: 0.6 }]} accessibilityLabel={m.n}>
-                <View style={[T.node, { backgroundColor: ok ? m.c[0] : C.tile2 }]}>
-                  <Ionicons name={(ok ? m.icon : 'lock-closed') as any} size={22} color={ok ? '#fff' : C.mute} />
-                </View>
+              <Tap onPress={() => (ok ? setOpen(m) : goLesson(m.lesson))} style={[T.card, isNext && T.cardNext]} accessibilityLabel={m.n + (ok ? ', ' + b + ' von 3 Sternen' : ', noch gesperrt')}>
+                <GlassTile icon={m.icon} tone={tone} lock={!ok} size={52} />
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={T.cardK}>Mission {k + 1}</Text>
                     {isNext ? <View style={T.newTag}><Text style={T.newTagT}>Neu</Text></View> : null}
-                    {ok ? <View style={{ marginLeft: 'auto' }}><Stars n={b} /></View> : null}
+                    {ok ? <View style={{ marginLeft: 'auto' }}><Stars n={b} color={toneInk(tone)} /></View> : null}
                   </View>
-                  <Text style={T.cardT}>{m.n}</Text>
+                  <Text style={[T.cardT, !ok && { color: C.mute }]}>{m.n}</Text>
                   <Text style={T.cardS}>{ok ? m.pitch : 'Wird frei mit der Lektion „' + lessonTitle(m.lesson) + '“'}</Text>
                   {ok ? <Text style={T.cardL}>Lektion „{lessonTitle(m.lesson)}“</Text> : null}
                 </View>
-                <Ionicons name={ok ? 'play-circle' : 'book'} size={28} color={ok ? C.green : C.mute} />
+                <GoBadge icon={ok ? 'play' : 'chevron-forward'} quiet={!ok} />
               </Tap>
             </FadeUp>
           );
@@ -577,7 +574,7 @@ export default function TimeTravel({ P, act, canPlay, onLesson, onSheet, req, on
 
 const mkT = () => StyleSheet.create({
   // Startseite
-  hero: { borderRadius: 28, overflow: 'hidden' },
+  hero: { borderRadius: 26, overflow: 'hidden' },
   heroIn: { alignItems: 'center', padding: 20, paddingTop: 16 },
   heroH: { color: '#fff', fontSize: 32, fontWeight: '900', letterSpacing: -1, marginTop: 6 },
   heroP: { color: 'rgba(235,240,255,0.85)', fontSize: 15.5, lineHeight: 22, textAlign: 'center', marginTop: 4, fontWeight: '600' },
@@ -586,18 +583,16 @@ const mkT = () => StyleSheet.create({
   heroChipT: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
   why: { backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 14, gap: 10 },
   whyRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  whyIc: { width: 30, height: 30, borderRadius: 10, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   whyT: { flex: 1, color: C.ink, fontSize: 14.5, lineHeight: 20, fontWeight: '600' },
-  progress: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12 },
+  progress: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 12 },
   progT: { color: C.ink, fontSize: 16, fontWeight: '900' },
   progTrack: { height: 9, borderRadius: 5, backgroundColor: C.line, overflow: 'hidden', marginTop: 6 },
-  progFill: { height: '100%', borderRadius: 5, backgroundColor: '#FFC94A' },
+  progFill: { height: '100%', borderRadius: 5, backgroundColor: C.sun },
   progS: { color: C.mute, fontSize: 12, fontWeight: '800', textAlign: 'right' },
   secH: { color: C.ink, fontSize: 22, fontWeight: '900', letterSpacing: -0.5, marginTop: 22, marginBottom: 4 },
-  spine: { position: 'absolute', left: 37, top: 20, bottom: 20, width: 3, borderRadius: 2, backgroundColor: C.line },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1.5, borderColor: C.line, padding: 12, marginTop: 10 },
-  cardNext: { borderColor: C.accent, borderWidth: 2 },
-  node: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: C.card },
+  spine: { position: 'absolute', left: 38, top: 20, bottom: 20, width: 2, backgroundColor: C.line },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 10 },
+  cardNext: { borderColor: C.accent },
   cardK: { color: C.mute, fontSize: 12.5, fontWeight: '800' },
   cardT: { color: C.ink, fontSize: 17, fontWeight: '900', letterSpacing: -0.3 },
   cardS: { color: C.mute, fontSize: 13.5, lineHeight: 18, fontWeight: '600', marginTop: 2 },
@@ -618,12 +613,11 @@ const mkT = () => StyleSheet.create({
   infoRow: { flexDirection: 'row', gap: 8, marginTop: 16 },
   info: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 11 },
   infoT: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '800', lineHeight: 17 },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 18, padding: 14, marginTop: 10 },
-  goalL: { color: alpha(C.onLime, 0.78), fontSize: 12.5, fontWeight: '900' },
-  goalT: { color: C.onLime, fontSize: 15.5, fontWeight: '800', lineHeight: 21, marginTop: 1 },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: alpha(C.lime, 0.1), borderWidth: 1, borderColor: alpha(C.lime, 0.45), borderRadius: 18, padding: 14, marginTop: 16 }, // Lernziel und Merksatz
+  goalL: { color: C.lime, fontSize: 12.5, fontWeight: '900' },
+  goalT: { color: '#fff', fontSize: 15.5, fontWeight: '800', lineHeight: 21, marginTop: 1 },
   lessonLink: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 10 },
   go: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.lime, borderRadius: 18, paddingVertical: 16, marginTop: 16, alignSelf: 'stretch' },
-  goPaused: { backgroundColor: '#FFC94A' },
   goAlt: { backgroundColor: 'rgba(255,255,255,0.12)', marginTop: 10 },
   goGhost: { backgroundColor: 'transparent', marginTop: 4 },
   goT: { color: C.onLime, fontSize: 16.5, fontWeight: '900' },
@@ -635,11 +629,10 @@ const mkT = () => StyleSheet.create({
   speedT: { color: '#fff', fontSize: 14, fontWeight: '900' },
   timeTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden', marginBottom: 10 },
   timeFill: { height: '100%', borderRadius: 3, backgroundColor: C.lime },
-  valueCard: { borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  valueCard: { borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   valL: { color: 'rgba(255,255,255,0.75)', fontSize: 13.5, fontWeight: '800' },
   valN: { color: '#fff', fontSize: 36, fontWeight: '900', letterSpacing: -1.2 },
   valS: { color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '700' },
-  mood: { width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(0,0,0,0.22)', alignItems: 'center', justifyContent: 'center' },
   chg: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 99, paddingVertical: 4, paddingHorizontal: 9 },
   chgT: { fontSize: 13.5, fontWeight: '900' },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
@@ -647,14 +640,13 @@ const mkT = () => StyleSheet.create({
   legDash: { width: 14, height: 0, borderTopWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.6)', marginLeft: 8 },
   legT: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '700' },
   news: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 10, marginTop: 6 },
-  newsIc: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   newsL: { color: 'rgba(255,255,255,0.55)', fontSize: 11.5, fontWeight: '800' },
   newsT: { color: '#fff', fontSize: 14.5, fontWeight: '800', lineHeight: 19 },
   waitT: { color: 'rgba(255,255,255,0.55)', fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 16 },
   // Entscheidung
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(4,6,12,0.72)', justifyContent: 'center', padding: 18 },
-  decCard: { backgroundColor: C.card, borderRadius: 28, padding: 18, paddingTop: 0, alignItems: 'stretch' },
-  decIc: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginTop: -32, borderWidth: 4, borderColor: C.card },
+  decCard: { backgroundColor: C.card, borderRadius: 32, borderWidth: 1, borderColor: C.line, padding: 18, paddingTop: 0, alignItems: 'stretch' },
+  decIc: { alignSelf: 'center', marginTop: -34, padding: 4, borderRadius: 23, backgroundColor: C.card },
   decKick: { color: C.mute, fontSize: 12.5, fontWeight: '800', textAlign: 'center', marginTop: 8 },
   decH: { color: C.ink, fontSize: 22, fontWeight: '900', letterSpacing: -0.5, textAlign: 'center', marginTop: 2 },
   decP: { color: C.mute, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 4, marginBottom: 6, fontWeight: '600' },
@@ -675,13 +667,12 @@ const mkT = () => StyleSheet.create({
   decHint: { color: C.mute, fontSize: 12.5, fontWeight: '700', textAlign: 'center', marginTop: 12 },
   // Auswertung
   endHint: { color: 'rgba(255,255,255,0.55)', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 4 },
-  endSub: { color: 'rgba(255,255,255,0.65)', fontSize: 14, fontWeight: '700', marginTop: 2 },
+  endSub: { color: 'rgba(255,255,255,0.65)', fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 2 },
   resCard: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 22, padding: 16, marginTop: 16 },
   verdict: { color: '#fff', fontSize: 15.5, lineHeight: 22, fontWeight: '700', marginTop: 10 },
   whatIf: { gap: 8, marginTop: 8 },
   altRow: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, padding: 11, borderWidth: 1.5, borderColor: 'transparent' },
   altMine: { borderColor: C.lime },
-  altIc: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   altT: { flexShrink: 1, color: '#fff', fontSize: 14, fontWeight: '800' },
   mineTag: { backgroundColor: C.lime, borderRadius: 99, paddingVertical: 2, paddingHorizontal: 7 },
   mineT: { color: C.onLime, fontSize: 10.5, fontWeight: '900' },
@@ -689,21 +680,19 @@ const mkT = () => StyleSheet.create({
   barFill: { height: '100%', borderRadius: 5 },
   altS: { color: 'rgba(255,255,255,0.65)', fontSize: 12.5, fontWeight: '700', marginTop: 5 },
   altN: { color: '#fff', fontSize: 14, fontWeight: '900', minWidth: 64, textAlign: 'right' },
-  take: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.lime, borderRadius: 18, padding: 14, marginTop: 16 },
-  oneCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,201,74,0.14)', borderWidth: 1, borderColor: 'rgba(255,201,74,0.38)', borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, marginTop: 10 },
+  oneCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: alpha(TONES.gold, 0.12), borderWidth: 1, borderColor: alpha(TONES.gold, 0.38), borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, marginTop: 10 },
   oneT: { flex: 1, color: '#fff', fontSize: 13.5, lineHeight: 18, fontWeight: '800' },
   newsBig: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 18, padding: 12, marginTop: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   newsWhy: { color: '#fff', fontSize: 14.5, lineHeight: 20, fontWeight: '700', marginTop: 10 },
-  newsWhyL: { color: '#FFC94A', fontWeight: '900' },
+  newsWhyL: { color: TONES.gold, fontWeight: '900' },
   divRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 18, padding: 14, marginTop: 10 },
-  divIc: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(255,201,74,0.18)', alignItems: 'center', justifyContent: 'center' },
   divL: { color: 'rgba(255,255,255,0.6)', fontSize: 12.5, fontWeight: '900' },
   divT: { color: '#fff', fontSize: 14.5, lineHeight: 20, fontWeight: '700', marginTop: 1 },
   cmpBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 16, paddingVertical: 13, paddingHorizontal: 14, marginTop: 14 },
   cmpT: { flex: 1, color: '#fff', fontSize: 14.5, fontWeight: '800' },
   note: { color: 'rgba(255,255,255,0.55)', fontSize: 12.5, lineHeight: 17, textAlign: 'center', marginTop: 10 },
-  reward: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', backgroundColor: '#FFC94A', borderRadius: 99, paddingVertical: 8, paddingHorizontal: 16, marginTop: 12 },
-  rewardT: { color: '#3A2600', fontSize: 15, fontWeight: '900' },
+  reward: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 99, paddingVertical: 8, paddingHorizontal: 16, marginTop: 12 },
+  rewardT: { color: '#fff', fontSize: 15, fontWeight: '900' },
   confetti: { position: 'absolute', top: 0, left: 0, right: 0, height: 640 },
 });
 let T: any;

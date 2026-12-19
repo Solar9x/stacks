@@ -5,7 +5,7 @@ import { loseReward, winReward, BOSS_HEARTS } from '../../../src/lib/boss';
 import { CHAPTERS, unlocked } from '../../../src/lib/chapters';
 import { DRILL_XP, isDrillId } from '../../../src/lib/drills';
 import { GLOSSARY } from '../../../src/lib/glossary';
-import { LEVELS, levelOf } from '../../../src/lib/levels';
+import { levelOf, levelPay, withLevelItems } from '../../../src/lib/levels';
 import { DAILY_GOALS, dayNumber, emptyProfile, freshProfile, markActive, rollover, type Profile } from '../../../src/lib/profile';
 import { FREE, ITEMS, slotValue } from '../../../src/lib/shop';
 import { missionById, missionReward } from '../../../src/lib/timetravel';
@@ -72,21 +72,16 @@ function grant(c: Ctx, p: Profile, ev: Events, source: string, ref: string | nul
   return n;
 }
 
+// Neue Level und ihre Belohnungen (Regeln: src/lib/levels.ts). Bezahlt wird jedes Level nur einmal, lvlPaid merkt sich das.
+// false: Mit Konto zeigt die App keine Zeitreise, darum zählen hier nur XP und Kapitel.
 function levelUps(c: Ctx, p: Profile, ev: Events): Profile {
-  const xl = levelOf(p.xp);
-  if (xl <= (p.lvlPaid || 1)) return p;
-  let coins = 0;
-  const items: string[] = [], lines: string[] = [];
-  for (let k = p.lvlPaid || 1; k < xl; k++) {
-    const l = LEVELS[k];
-    coins += l.coins;
-    lines.push('+' + l.coins + ' Münzen' + (l.itemName ? ' und ' + l.itemName : ''));
-    if (l.item) items.push(l.item);
-  }
-  ev.levelUp = { lv: xl, lines };
-  ev.coins += coins;
-  if (coins) rewardEvent(c, 'level', String(xl), 0, coins);
-  return { ...p, lvlPaid: xl, coins: p.coins + coins, owned: [...new Set([...p.owned, ...items])] };
+  const paid = p.lvlPaid || 1, lv = levelOf(p, false), owned = withLevelItems(p.owned, paid);
+  if (lv <= paid) return owned === p.owned ? p : { ...p, owned };
+  const pay = levelPay(paid, lv, owned);
+  ev.levelUp = { lv, lines: pay.lines };
+  ev.coins += pay.coins;
+  if (pay.coins) rewardEvent(c, 'level', String(lv), 0, pay.coins);
+  return { ...p, lvlPaid: lv, coins: p.coins + pay.coins, owned: [...owned, ...pay.items] };
 }
 
 export function achievements(c: Ctx, p: Profile, ev: Events): Profile {
@@ -215,6 +210,7 @@ export function shop(c: Ctx, itemId: string) {
   return action(c, (p) => {
     const has = p.owned.includes(it.id) || FREE.has(it.id);
     if (it.k !== 'freeze' && has) return { ...p, [it.k]: slotValue(it) };
+    if (it.lvl) throw new LearningError(403, 'level_only', 'Das gibt es nur als Belohnung für Level ' + it.lvl + '.');
     if (p.coins < it.c) throw new LearningError(409, 'no_coins', 'Nicht genug Münzen.');
     c.db.prepare('INSERT INTO reward_events (user_id, ts, day, source, ref, xp, coins) VALUES (?, ?, ?, ?, ?, ?, ?)').run(c.userId, c.now, today(c), 'shop', it.id, 0, -it.c);
     if (it.k === 'heart') return { ...p, coins: p.coins - it.c }; // Leben liegen auf dem Gerät; der Server zieht nur die Münzen ab

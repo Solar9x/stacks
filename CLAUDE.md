@@ -12,6 +12,8 @@ Lernpfad mit 13 Kapiteln und 46 Lektionen plus Übungsdepot mit Spielgeld. Leits
 - Kapitel, Schatztruhen, Boss-Fights und Freischalten: src/lib/chapters.ts. Truhen gibt es nur an ihrem Platz im Lernpfad, nie nach einer beliebigen Lektion.
 - Zeitreise (geführte Missionen mit Beispiel-Kursen, Sterne für gute Entscheidungen): src/lib/timetravel.ts, src/components/TimeTravel.tsx.
 - Echte Märkte (Spielgeld-Depot mit echten Kursen, Aufgaben): src/lib/realMarket.ts, src/lib/marketLearn.ts, src/components/RealMarkets.tsx. Spielgeld: 250 € zum Start, dann +250 € pro geschafftem Kapitel (playBudget, syncBudget). Kaufen und Verkaufen über src/components/TradeSheet.tsx.
+- Symbole: Alle Symbole kommen aus src/components/Icon.tsx (Icon, GlassTile, GoBadge, Emblem, GoldMedal), nie direkt aus Ionicons oder Lucide. server/test/icons.test.ts prüft das.
+- Level: src/lib/levels.ts (XP plus abgeschlossene Kapitel, Missionen und Sterne), Anzeige in src/components/Levels.tsx.
 - Weitere: src/lib/shop.ts (Shop), src/lib/hearts.ts (Leben), src/lib/feedback.ts (Farben, Töne), src/components/Extras.tsx (Mehr, Einstellungen, Entwickler-Modus).
 - server/ ist für das spätere divito Plus (Konten, Echtzeit-Kurse) und im Lokal-Modus aus.
 

@@ -2,7 +2,7 @@
 // Echte Kurse ohne Konto: 15 bekannte Werte, eine einfache Aktienseite und ein Spielgeld-Depot auf dem Gerät.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Image, Platform, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { GlassTile, GoBadge, Icon, toneInk } from './Icon';
 import { SvgXml } from 'react-native-svg';
 import { Text } from './Extras';
 import { GText } from './Glossary';
@@ -12,6 +12,7 @@ import { PriceChart } from './PriceChart';
 import { DayCard, HowTo, MoodCard, TaskCard } from './MarketLearn';
 import { TradeSheet, type TradeAsk } from './TradeSheet';
 import { C, onStyles, sound } from '../lib/feedback';
+import { alpha } from '../lib/themes';
 import { CHAPTERS } from '../lib/chapters';
 import { date, money, pct, stamp } from '../lib/format';
 import { LESSONS } from './Lessons';
@@ -84,7 +85,7 @@ function Logo({ x, path, size = 44 }: { x: R.Starter; path?: string | null; size
   if (url && art?.kind === 'svg') {
     return <View style={[box, s.logoBox]}><SvgXml xml={art.xml} width={inner} height={inner} onError={() => setBroken(true)} /></View>;
   }
-  return <View style={box}><Ionicons name={x.icon as any} size={Math.round(size / 2)} color={C.ink} /></View>;
+  return <GlassTile icon={x.icon} size={size} />;
 }
 
 export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState, toast, onProgress, req, onReqDone, scroll, onSheet }: Props) {
@@ -167,7 +168,7 @@ export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState,
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Text style={[s.h1, { flex: 1 }]}>Echte Märkte</Text>
-        {lrn.intro ? <Tap onPress={() => setHelp((x) => !x)} style={s.help} accessibilityLabel="So liest du diese Seite"><Ionicons name="help" size={20} color={C.ink} /></Tap> : null}
+        {lrn.intro ? <Tap onPress={() => setHelp((x) => !x)} style={s.help} accessibilityLabel="So liest du diese Seite"><Icon name="help" size={20} color={C.ink} /></Tap> : null}
       </View>
       <Text style={s.sub}>Echte Kurse, aber nur Spielgeld.</Text>
       {!lrn.intro || help ? <FadeUp><HowTo onClose={() => { setHelp(false); if (!lrn.intro) track(lrn, { intro: true }, dep); }} /></FadeUp> : null}
@@ -181,10 +182,10 @@ export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState,
           <View style={s.tile}><Text style={s.tileL}>{v.gain <= -0.005 ? 'MINUS' : 'PLUS'}</Text><Text style={[s.tileN, { color: v.gain >= 0.005 ? C.mint : v.gain <= -0.005 ? C.coral : '#fff' }]}>{money(v.gain, 'EUR', { sign: true })}</Text></View>
         </View>
         <View style={s.tip}>
-          <Ionicons name="school" size={17} color={C.lime} style={{ marginTop: 1 }} />
+          <Icon name="school" size={17} color={C.lime} style={{ marginTop: 1 }} />
           <Text style={s.tipT}>{bud.next ? 'Kapitel „' + bud.next.n + '“ schaffen: +' + money(R.BUDGET_STEP) + ' Spielgeld' : 'Du hast dir alles Spielgeld erlernt: ' + money(bud.target)}</Text>
         </View>
-        {tip ? <View style={s.tip}><Ionicons name="bulb" size={17} color={C.lime} style={{ marginTop: 1 }} /><Text style={s.tipT}>{tip}</Text></View> : null}
+        {tip ? <View style={s.tip}><Icon name="bulb" size={17} color={C.lime} style={{ marginTop: 1 }} /><Text style={s.tipT}>{tip}</Text></View> : null}
       </FadeUp>
 
       {lrn.intro && !lrn.hidden ? <FadeUp i={1}><TaskCard done={lrn.done} onHide={() => track(lrn, { hidden: true }, dep)} /></FadeUp> : null}
@@ -219,12 +220,12 @@ export function RealMarkets({ unlocked, onLesson, onPath, onTravel, lessonState,
       ))}
 
       <Tap onPress={onTravel} style={[s.row, { marginTop: 14 }]} accessibilityLabel="Zur Zeitreise">
-        <View style={s.ico}><Ionicons name="hourglass" size={22} color={C.green} /></View>
+        <GlassTile icon="hourglass" size={44} />
         <View style={{ flex: 1 }}>
           <Text style={s.name}>Hier passiert dir zu wenig?</Text>
           <Text style={s.meta}>In der Zeitreise erlebst du Monate in einer Minute.</Text>
         </View>
-        <Ionicons name="chevron-forward" size={20} color={C.mute} />
+        <Icon name="chevron-forward" size={20} color={C.mute} />
       </Tap>
       <Disclaimer extra="Kurse können verzögert sein. Die Umrechnung in Euro ist vereinfacht." />
     </View>
@@ -239,9 +240,9 @@ function BudgetGift({ news, onClose }: { news: R.BudgetNews; onClose: () => void
     : 'Statt 10.000 € auf einmal wächst dein Spielgeld jetzt mit jedem Kapitel. Deine Käufe bleiben, wie sie sind.';
   return (
     <PopIn style={s.gift}>
-      <View style={s.giftIc}><Ionicons name={news.kind === 'rule' ? 'school' : 'gift'} size={22} color="#3A2600" /></View>
+      <GlassTile icon={news.kind === 'rule' ? 'school' : 'gift'} tone="gold" size={44} />
       <View style={{ flex: 1 }}><Text style={s.giftH}>{title}</Text><Text style={s.giftT}>{text}</Text></View>
-      <Tap onPress={onClose} style={s.giftX} accessibilityLabel="Hinweis schließen"><Ionicons name="close" size={18} color={C.mute} /></Tap>
+      <Tap onPress={onClose} style={s.giftX} accessibilityLabel="Hinweis schließen"><Icon name="close" size={18} color={C.mute} /></Tap>
     </PopIn>
   );
 }
@@ -249,7 +250,7 @@ function BudgetGift({ news, onClose }: { news: R.BudgetNews; onClose: () => void
 function Locked({ onLesson, onPath }: { onLesson: () => void; onPath: () => void }) {
   return (
     <View style={{ paddingTop: 40, alignItems: 'center' }}>
-      <View style={s.lock}><Ionicons name="lock-closed" size={40} color={C.lime} /></View>
+      <GlassTile icon="lock-closed" size={84} />
       <Text style={[s.h1, { textAlign: 'center', marginTop: 16 }]}>Echte Kurse</Text>
       <Text style={[s.sub, { textAlign: 'center', maxWidth: 420 }]}>
         Hier siehst du bald echte Kurse von Apple, Nike, Coca-Cola und mehr. Vorher lernst du, wie man einen Chart liest: mit der Lektion „{lessonTitle(R.UNLOCK_LESSON)}“.
@@ -270,7 +271,7 @@ function Status({ q, onRetry }: { q: R.Loaded<R.Quotes>; onRetry: () => void }) 
     <View style={s.status}>
       <View style={[s.dot, { backgroundColor: col }]} />
       <Text style={[s.statusT, { flex: 1 }]}>{text}</Text>
-      <Tap onPress={onRetry} accessibilityLabel="Kurse neu laden"><Ionicons name="refresh" size={20} color={C.ink} /></Tap>
+      <Tap onPress={onRetry} accessibilityLabel="Kurse neu laden"><Icon name="refresh" size={20} color={C.ink} /></Tap>
     </View>
   );
 }
@@ -333,7 +334,7 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
 
   return (
     <View>
-      <Tap onPress={onBack} style={s.back} accessibilityLabel="Zurück"><Ionicons name="chevron-back" size={22} color={C.ink} /><Text style={s.backT}>Märkte</Text></Tap>
+      <Tap onPress={onBack} style={s.back} accessibilityLabel="Zurück"><Icon name="chevron-back" size={22} color={C.ink} /><Text style={s.backT}>Märkte</Text></Tap>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}>
         <Logo x={x} path={quotes.data?.logos?.[k]} size={52} />
         <View style={{ flex: 1 }}>
@@ -353,7 +354,7 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
       <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ flex: 1 }}><Segmented small items={[['1M', '1 Monat'], ['6M', '6 Monate'], ['1Y', '1 Jahr']]} value={range} onChange={(v) => { setRange(v); if (v === '1Y') onYear(); }} /></View>
         <Tap onPress={() => setCandles((v) => !v)} style={[s.kind, candles && s.kindOn]} accessibilityLabel={candles ? 'Kerzen ausschalten' : 'Kerzen einschalten'}>
-          <Ionicons name="stats-chart" size={14} color={candles ? C.onAccent : C.mute} />
+          <Icon name="stats-chart" size={14} color={candles ? C.onAccent : C.mute} />
           <Text style={[s.kindT, candles && { color: C.onAccent }]}>Kerzen</Text>
         </Tap>
       </View>
@@ -364,7 +365,7 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
             <Text style={s.cap}>{candles ? L.candleText(shown, weekly) : L.rangeText(shown, range, h.data.currency)}</Text>
             {h.source === 'saved' ? <Text style={s.meta}>Gerade keine Verbindung. Verlauf vom {date(h.data.savedAt)}.</Text> : null}
             <View style={s.look}>
-              <Ionicons name="eye" size={18} color={C.green} style={{ marginTop: 1 }} />
+              <Icon name="eye" size={18} color={C.green} style={{ marginTop: 1 }} />
               <Text style={s.lookT}><Text style={{ fontWeight: '900', color: C.ink }}>Schau genau hin: </Text>{x.look}</Text>
             </View>
           </>
@@ -436,19 +437,19 @@ function Detail({ k, quotes, dep, canTrade, pxOf, lesson, onBack, onLesson, onDe
 
 // Die passende Lektion. Ist sie noch nicht dran, steht nur da, wann sie kommt. Man wird nicht weggeschickt.
 function LessonCard({ x, state, onPress }: { x: R.Starter; state: LessonState; onPress: () => void }) {
-  const off = state === 'locked', fg = off ? C.ink : C.onAccent;
+  const off = state === 'locked', done = state === 'done';
   const body = (
     <>
-      <Ionicons name={off ? 'lock-closed' : 'school'} size={22} color={off ? C.mute : fg} />
+      <GlassTile icon="school" size={42} lock={off} />
       <View style={{ flex: 1 }}>
-        <Text style={[s.lessonL, { color: off ? C.mute : fg }]}>{off ? 'DIE LEKTION DAZU KOMMT IN KAPITEL ' + chapterNo(x.lesson) : state === 'done' ? 'LEKTION GESCHAFFT' : 'PASST ZUR LEKTION'}</Text>
-        <Text style={[s.lessonT, { color: fg }]}>{lessonTitle(x.lesson)}</Text>
-        <Text style={[s.lessonX, { color: fg }]}>{x.link}</Text>
+        <Text style={[s.lessonL, off && { color: C.mute }]}>{off ? 'LEKTION DAZU IN KAPITEL ' + chapterNo(x.lesson) : done ? 'LEKTION GESCHAFFT' : 'PASST ZUR LEKTION'}</Text>
+        <Text style={s.lessonT}>{lessonTitle(x.lesson)}</Text>
+        <Text style={s.lessonX}>{x.link}</Text>
       </View>
-      {off ? null : <Ionicons name={state === 'done' ? 'refresh' : 'chevron-forward'} size={20} color={fg} />}
+      {off ? null : <GoBadge quiet={done} size={34} />}
     </>
   );
-  if (off) return <View style={[s.lesson, s.lessonOff]}>{body}</View>;
+  if (off) return <View style={s.lesson}>{body}</View>;
   return <Tap onPress={onPress} style={s.lesson} accessibilityLabel={'Lektion ' + lessonTitle(x.lesson)}>{body}</Tap>;
 }
 
@@ -459,7 +460,7 @@ const mk = () => StyleSheet.create({
   secS: { fontSize: 13.5, color: C.mute, marginTop: -6, marginBottom: 10 },
   body: { fontSize: 15, color: C.ink, lineHeight: 21 },
   meta: { fontSize: 13, color: C.mute, marginTop: 2 },
-  total: { backgroundColor: C.deep, borderRadius: 24, padding: 18, marginTop: 16 },
+  total: { backgroundColor: C.deep, borderRadius: 22, padding: 18, marginTop: 16 },
   totalL: { color: C.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   totalN: { color: '#fff', fontSize: 34, fontWeight: '900', letterSpacing: -1, marginVertical: 2 },
   two: { flexDirection: 'row', gap: 10, marginTop: 12 },
@@ -467,8 +468,7 @@ const mk = () => StyleSheet.create({
   tileL: { color: C.lime, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   tileN: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 2 },
   tip: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12 },
-  gift: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 20, padding: 14, marginTop: 14, borderWidth: 1.5, borderColor: '#FFC94A' },
-  giftIc: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#FFC94A', alignItems: 'center', justifyContent: 'center' },
+  gift: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, padding: 14, marginTop: 14, borderWidth: 1.5, borderColor: alpha(toneInk('gold'), 0.5) },
   giftH: { color: C.ink, fontSize: 16.5, fontWeight: '900' },
   giftT: { color: C.mute, fontSize: 13.5, lineHeight: 19, fontWeight: '600', marginTop: 2 },
   giftX: { padding: 6, alignSelf: 'flex-start' },
@@ -485,18 +485,17 @@ const mk = () => StyleSheet.create({
   px: { fontSize: 16, fontWeight: '800', color: C.ink },
   big: { fontSize: 34, fontWeight: '900', color: C.ink, letterSpacing: -1 },
   chart: { marginTop: 10, minHeight: 200, justifyContent: 'center', backgroundColor: C.card, borderRadius: 18, padding: 10, borderWidth: 1, borderColor: C.line },
-  wait: { minHeight: 132, marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
+  wait: { minHeight: 132, marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' },
   kind: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: C.tile, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 11 },
   kindOn: { backgroundColor: C.accent },
   kindT: { color: C.mute, fontSize: 13, fontWeight: '700' },
   cap: { color: C.ink, fontSize: 14, lineHeight: 20, fontWeight: '600', marginTop: 10, opacity: 0.85 },
   look: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderTopWidth: 1, borderTopColor: C.line, marginTop: 10, paddingTop: 10 },
   lookT: { flex: 1, color: C.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' },
-  lesson: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.accent, borderRadius: 18, padding: 14, marginTop: 16 },
-  lessonL: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: C.onAccent, opacity: 0.75 },
-  lessonT: { fontSize: 16, fontWeight: '900', color: C.onAccent, marginTop: 1 },
-  lessonX: { fontSize: 13.5, color: C.onAccent, marginTop: 3, lineHeight: 18 },
-  lessonOff: { backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  lesson: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.card, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, marginTop: 16 },
+  lessonL: { fontSize: 11, fontWeight: '800', letterSpacing: 1, color: C.green },
+  lessonT: { fontSize: 16, fontWeight: '900', color: C.ink, marginTop: 1 },
+  lessonX: { fontSize: 13.5, color: C.mute, marginTop: 3, lineHeight: 18 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   chip: { backgroundColor: C.tile, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 10, minWidth: 68, alignItems: 'center', borderWidth: 1, borderColor: C.line }, // vier passen auch auf schmale Handys in eine Zeile
   chipT: { fontSize: 16, fontWeight: '800', color: C.ink },
@@ -508,7 +507,6 @@ const mk = () => StyleSheet.create({
   fieldErr: { color: C.coral, fontSize: 13, fontWeight: '700', marginTop: 6 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', paddingVertical: 6 },
   backT: { fontSize: 15, fontWeight: '700', color: C.ink },
-  lock: { width: 84, height: 84, borderRadius: 28, backgroundColor: C.deep, alignItems: 'center', justifyContent: 'center' },
 });
 let s: ReturnType<typeof mk>;
 onStyles(() => { s = mk(); });

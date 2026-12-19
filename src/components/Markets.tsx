@@ -1,7 +1,7 @@
 'use no memo'; // Damit sich der Dark Mode sofort überall ändert
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Icon } from './Icon';
 import { Text } from './Extras';
 import { SpringPressable as Tap } from './Spring';
 import { AssetLogo, Change, Loading, Notice, Section } from './ui';
@@ -139,9 +139,9 @@ export function Markets({ cfg, open, watchFirst }: { cfg: ServerConfig; open: (k
       )}
 
       <View style={m.search}>
-        <Ionicons name="search" size={20} color={C.mute} />
+        <Icon name="search" size={20} color={C.mute} />
         <TextInput value={qText} onChangeText={onSearch} placeholder="Firma, ETF, Krypto oder Kürzel" placeholderTextColor={C.mute} style={m.searchIn} autoCorrect={false} autoCapitalize="none" accessibilityLabel="Wertpapiere suchen" />
-        {qText ? <Ionicons name="close-circle" size={20} color={C.mute} onPress={() => onSearch('')} /> : null}
+        {qText ? <Pressable onPress={() => onSearch('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Suche leeren"><Icon name="close-circle" size={20} color={C.mute} /></Pressable> : null}
       </View>
 
       {results !== null ? (

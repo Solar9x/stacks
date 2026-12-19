@@ -43,7 +43,7 @@ export const THEMES: Record<string, Theme> = {
     light: { green: '#AD3A0C', accent: '#C2410C', accent2: '#B4356E', deep: '#4A1838', dark: '#2F0E24' },
   },
   neon: {
-    id: 'neon', icon: 'sparkles', hue: 170, tone: 1.9, glow: '#12C98F',
+    id: 'neon', icon: 'pulse', hue: 170, tone: 1.9, glow: '#12C98F',
     lime: '#45FFC4', onLime: '#00261B', cta: ['#8BFFE0', '#2FF0B0'], bar: ['#00C08A', '#3DFFC1', '#D2FFF1'], path: ['#00845F', '#007D83', '#0D68A6', '#4450B4'],
     dark: { green: '#62F3C6', accent2: '#5CE4FF', deep: '#0A2A22', dark: '#05160F' },
     light: { green: '#006E54', accent: '#007759', accent2: '#0E7490', deep: '#04382B', dark: '#02241B' },
